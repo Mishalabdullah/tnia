@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Tnia — Interview with confidence.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+
+/* ═══════════════════════════════════════
+   RESET & TOKENS
+═══════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary:     #1D4ED8;
+  --primary-hover:#1E40AF;
+  --primary-soft: #DBEAFE;
+  --primary-mist: #EFF6FF;
+  --ink:         #0F172A;
+  --ink-2:       #1E293B;
+  --ink-3:       #475569;
+  --muted:       #64748B;
+  --faint:       #94A3B8;
+  --border:      #E5E7EB;
+  --border-soft: #F1F5F9;
+  --bg:          #F8FAFC;
+  --white:       #FFFFFF;
+  --success:     #16A34A;
+  --warning:     #F59E0B;
+  --error:       #DC2626;
+
+  --r:    8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+}
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--white);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+::selection { background: var(--primary-soft); color: var(--primary); }
+
+/* ═══════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════ */
+@keyframes appear {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-10px); }
+}
+@keyframes waveBar {
+  0%, 100% { transform: scaleY(0.25); }
+  50%      { transform: scaleY(1); }
+}
+@keyframes cursor-blink {
+  0%, 60% { opacity: 1; }
+  61%, 100% { opacity: 0; }
+}
+@keyframes softPulse {
+  0%, 100% { opacity: 0.8; }
+  50%      { opacity: 0.3; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes slideTag {
+  from { opacity: 0; transform: translateX(-8px) scale(0.96); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.reveal { animation: appear 0.55s cubic-bezier(0.16,1,0.3,1) both; animation-play-state: paused; }
+.reveal.d1 { animation-delay: 0.06s; }
+.reveal.d2 { animation-delay: 0.14s; }
+.reveal.d3 { animation-delay: 0.24s; }
+.reveal.d4 { animation-delay: 0.36s; }
+.reveal.d5 { animation-delay: 0.50s; }
+
+/* ═══════════════════════════════════════
+   NAV
+═══════════════════════════════════════ */
+.site-nav {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(255,255,255,.92);
+  backdrop-filter: blur(16px) saturate(1.5);
+  border-bottom: 1px solid var(--border);
+}
+.site-nav-inner {
+  max-width: 1100px; margin: 0 auto;
+  padding: 0 28px; height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.brand {
+  display: flex; align-items: center; gap: 9px;
+  text-decoration: none; color: var(--ink);
+  font-family: 'Sora', sans-serif;
+  font-weight: 600; font-size: 18px; letter-spacing: -0.02em;
+}
+.brand-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  background: var(--primary); display: grid; place-items: center;
+  position: relative;
+}
+.brand-icon svg { display: block; }
+.nav-mid {
+  display: flex; gap: 32px; list-style: none;
+}
+.nav-mid a {
+  color: var(--ink-3); text-decoration: none;
+  font-size: 14px; font-weight: 500;
+  transition: color 0.15s;
+}
+.nav-mid a:hover { color: var(--ink); }
+.nav-end { display: flex; align-items: center; gap: 8px; }
+.nav-login {
+  color: var(--ink-3); font-size: 14px; font-weight: 500;
+  text-decoration: none; padding: 7px 14px; border-radius: 8px;
+  transition: 0.15s;
+}
+.nav-login:hover { color: var(--ink); background: var(--bg); }
+
+/* ═══════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════ */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 600; text-decoration: none;
+  border: none; cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16,1,0.3,1);
+  border-radius: 10px; font-size: 14px;
+  line-height: 1;
+}
+.btn-primary {
+  background: var(--primary); color: #fff;
+  padding: 12px 24px;
+  box-shadow: 0 1px 3px rgba(29,78,216,.15), 0 4px 12px rgba(29,78,216,.1);
+}
+.btn-primary:hover {
+  background: var(--primary-hover); transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(29,78,216,.2);
+}
+.btn-outline {
+  background: transparent; color: var(--ink);
+  padding: 11px 22px;
+  border: 1.5px solid var(--border);
+}
+.btn-outline:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-1px); }
+.btn-lg { padding: 14px 28px; font-size: 15px; border-radius: 12px; }
+.btn-sm { padding: 8px 16px; font-size: 13px; }
+.btn-white { background: #fff; color: var(--primary); }
+.btn-white:hover { background: var(--primary-mist); transform: translateY(-1px); }
+.btn-ghost {
+  background: rgba(255,255,255,.1); color: rgba(255,255,255,.85);
+  border: 1px solid rgba(255,255,255,.18); padding: 13px 26px;
+}
+.btn-ghost:hover { background: rgba(255,255,255,.18); transform: translateY(-1px); }
+
+/* ═══════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════ */
+.section { padding: 100px 28px; position: relative; }
+.section-alt { background: var(--bg); }
+.section-dark { background: var(--ink); color: #fff; }
+.container { max-width: 1100px; margin: 0 auto; position: relative; }
+.container-narrow { max-width: 620px; margin: 0 auto; position: relative; }
+
+/* ═══════════════════════════════════════
+   TYPOGRAPHY
+═══════════════════════════════════════ */
+.label {
+  font-size: 13px; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--primary); margin-bottom: 14px;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.label::before {
+  content: ''; width: 20px; height: 2px;
+  background: var(--primary); border-radius: 1px;
+}
+.heading {
+  font-family: 'Sora', sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--ink); line-height: 1.15;
+}
+.heading em { font-style: normal; color: var(--primary); }
+.heading-hero { font-size: clamp(44px, 5.5vw, 68px); font-weight: 600; }
+.heading-section { font-size: clamp(28px, 3.2vw, 40px); font-weight: 600; margin-bottom: 12px; }
+.subtitle {
+  font-size: 16px; color: var(--ink-3);
+  line-height: 1.7; max-width: 460px;
+}
+.text-center { text-align: center; }
+.text-center .subtitle { margin: 0 auto; }
+.text-center .label { justify-content: center; }
+
+/* ═══════════════════════════════════════
+   HERO
+═══════════════════════════════════════ */
+.hero {
+  padding: 80px 28px 100px;
+  position: relative; overflow: hidden;
+  background: var(--white);
+}
+/* Subtle geometric accent */
+.hero::before {
+  content: '';
+  position: absolute; top: -40%; right: -10%;
+  width: 700px; height: 700px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(29,78,216,.04) 0%, transparent 70%);
+  z-index: 0;
+}
+.hero::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 1px; background: var(--border);
+}
+.hero-grid {
+  position: relative; z-index: 1;
+  max-width: 1100px; margin: 0 auto;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 64px; align-items: center;
+}
+.hero-copy { max-width: 480px; }
+.hero-copy .label { margin-bottom: 20px; }
+.hero-copy .heading-hero { margin-bottom: 20px; }
+.hero-copy .subtitle { margin-bottom: 32px; max-width: 400px; }
+.hero-actions { display: flex; gap: 10px; margin-bottom: 40px; flex-wrap: wrap; }
+
+/* Trust */
+.trust { display: flex; align-items: center; gap: 14px; }
+.trust-stack { display: flex; }
+.trust-stack span {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 2.5px solid var(--white);
+  font-size: 10px; font-weight: 700;
+  display: grid; place-items: center;
+  margin-left: -8px;
+}
+.trust-stack span:first-child { margin-left: 0; }
+.ts-a { background: var(--primary-soft); color: var(--primary); }
+.ts-b { background: #D1FAE5; color: #065F46; }
+.ts-c { background: #FEF3C7; color: #92400E; }
+.ts-d { background: #EDE9FE; color: #6D28D9; }
+.trust-text { font-size: 13px; color: var(--muted); }
+.trust-text strong { color: var(--ink-3); font-weight: 600; }
+.trust-sep { width: 1px; height: 14px; background: var(--border); }
+
+/* ═══════════════════════════════════════
+   HERO CARD
+═══════════════════════════════════════ */
+.hero-vis { position: relative; display: flex; justify-content: center; min-height: 480px; }
+
+.mock-card {
+  background: var(--white);
+  border-radius: var(--r-xl);
+  border: 1px solid var(--border);
+  width: 100%; max-width: 380px;
+  overflow: hidden;
+  box-shadow:
+    0 1px 3px rgba(0,0,0,.04),
+    0 8px 24px rgba(0,0,0,.06),
+    0 24px 48px rgba(15,23,42,.06);
+  animation: float 5s ease-in-out infinite;
+  position: relative; z-index: 2;
+  transition: box-shadow 0.4s;
+}
+.mock-card:hover {
+  box-shadow:
+    0 1px 3px rgba(0,0,0,.04),
+    0 12px 32px rgba(0,0,0,.08),
+    0 32px 64px rgba(29,78,216,.06);
+}
+
+.mc-head {
+  background: linear-gradient(155deg, #1E3A8A 0%, var(--primary) 100%);
+  padding: 22px 20px 18px;
+  position: relative;
+}
+.mc-head::after {
+  content: '';
+  position: absolute; top: 0; right: 0; bottom: 0; width: 40%;
+  background: radial-gradient(circle at 80% 30%, rgba(255,255,255,.07), transparent 60%);
+}
+.mc-row { display: flex; align-items: center; gap: 13px; position: relative; z-index: 1; }
+.mc-avatar {
+  width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%;
+  background: rgba(255,255,255,.1);
+  display: grid; place-items: center;
+  position: relative;
+}
+.mc-avatar::after {
+  content: ''; position: absolute; inset: -3px;
+  border-radius: 50%; border: 1px solid rgba(255,255,255,.12);
+}
+.mc-avatar svg { display: block; }
+.mc-name { font-weight: 600; font-size: 14.5px; color: #fff; letter-spacing: -0.01em; }
+.mc-role { font-size: 11.5px; color: rgba(255,255,255,.5); margin-bottom: 6px; }
+.mc-live {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 100px; padding: 2px 10px;
+  font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,.75);
+}
+.mc-dot { width: 5px; height: 5px; border-radius: 50%; background: #4ADE80; animation: softPulse 1.6s infinite; }
+.mc-wave { margin-left: auto; display: flex; align-items: center; gap: 2.5px; height: 22px; }
+.mc-wave span {
+  display: block; width: 2.5px; border-radius: 1.5px;
+  background: rgba(255,255,255,.35);
+  animation: waveBar 1.1s ease-in-out infinite;
+}
+.mc-wave span:nth-child(1) { height: 6px;  animation-delay: 0s; }
+.mc-wave span:nth-child(2) { height: 14px; animation-delay: 0.1s; }
+.mc-wave span:nth-child(3) { height: 20px; animation-delay: 0.2s; }
+.mc-wave span:nth-child(4) { height: 12px; animation-delay: 0.3s; }
+.mc-wave span:nth-child(5) { height: 16px; animation-delay: 0.4s; }
+
+.mc-body { padding: 18px 18px 14px; }
+.mc-qlabel {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--primary); margin-bottom: 6px;
+}
+.mc-question {
+  font-family: 'Sora', sans-serif; font-size: 13.5px;
+  line-height: 1.5; color: var(--ink); margin-bottom: 10px; font-weight: 500;
+}
+.mc-answer {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 12px;
+  font-size: 12px; color: var(--ink-3); line-height: 1.6;
+  margin-bottom: 12px;
+}
+.mc-cursor { display: inline-block; width: 1.5px; height: 10px; background: var(--primary); vertical-align: text-bottom; animation: cursor-blink 1.2s step-end infinite; }
+
+.mc-scores {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+}
+.mc-sc {
+  background: var(--primary-mist); border-radius: 7px; padding: 8px 10px;
+}
+.mc-sc-label { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary); margin-bottom: 4px; }
+.mc-sc-track { height: 3px; border-radius: 3px; background: rgba(29,78,216,.1); margin-bottom: 3px; overflow: hidden; }
+.mc-sc-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--primary), #3B82F6); }
+.mc-sc-val { font-size: 14px; font-weight: 700; color: var(--ink); }
+
+.mc-foot {
+  border-top: 1px solid var(--border); padding: 12px 18px;
+  display: flex; gap: 6px;
+}
+.mc-foot button {
+  flex: 1; padding: 9px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  font-family: 'Plus Jakarta Sans', sans-serif; transition: 0.15s; border: none;
+}
+.mc-end { background: var(--bg); color: var(--ink-3); }
+.mc-end:hover { background: var(--border); color: var(--ink); }
+.mc-next { background: var(--primary); color: #fff; box-shadow: 0 2px 8px rgba(29,78,216,.18); }
+.mc-next:hover { background: var(--primary-hover); }
+
+/* Floating chips */
+.float-chip {
+  position: absolute;
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-md); box-shadow: 0 4px 20px rgba(0,0,0,.07);
+  padding: 11px 15px; display: flex; align-items: center; gap: 10px;
+  animation: appear 0.5s both; font-size: 13px;
+}
+.fc-1 { top: 16px; left: -20px; animation-delay: 0.8s; z-index: 3; }
+.fc-2 { bottom: 56px; left: -28px; animation-delay: 1s; z-index: 3; }
+.fc-icon {
+  width: 32px; height: 32px; border-radius: 8px;
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.fc-icon-a { background: var(--primary-soft); color: var(--primary); }
+.fc-icon-b { background: #DCFCE7; color: var(--success); }
+.fc-label { font-weight: 600; color: var(--ink); }
+.fc-sub { font-size: 11.5px; color: var(--muted); }
+
+/* ═══════════════════════════════════════
+   HOW IT WORKS
+═══════════════════════════════════════ */
+.steps {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 0; max-width: 960px; margin: 0 auto;
+}
+.step {
+  padding: 40px 32px;
+  position: relative;
+}
+.step + .step::before {
+  content: '';
+  position: absolute; left: 0; top: 40px; bottom: 40px;
+  width: 1px; background: var(--border);
+}
+.step-num {
+  font-family: 'Sora', sans-serif;
+  font-size: 48px; font-weight: 300;
+  color: var(--border); line-height: 1;
+  margin-bottom: 18px; letter-spacing: -0.04em;
+}
+.step h3 {
+  font-family: 'Sora', sans-serif;
+  font-size: 18px; font-weight: 600; color: var(--ink);
+  letter-spacing: -0.02em; margin-bottom: 8px; line-height: 1.3;
+}
+.step p { font-size: 14px; color: var(--ink-3); line-height: 1.7; }
+
+/* ═══════════════════════════════════════
+   JD SECTION (dark)
+═══════════════════════════════════════ */
+.jd-split {
+  max-width: 1100px; margin: 0 auto;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 72px; align-items: center;
+}
+.jd-copy .label { color: rgba(255,255,255,.35); }
+.jd-copy .label::before { background: rgba(255,255,255,.2); }
+.jd-copy .heading { color: #fff; }
+.jd-copy .heading em { color: #60A5FA; }
+.jd-copy .subtitle { color: rgba(255,255,255,.45); margin-bottom: 28px; }
+
+.jd-bullets { margin-bottom: 32px; }
+.jd-bl {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 13px 0; border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.jd-bl:last-child { border-bottom: none; }
+.jd-bl-dot { width: 6px; height: 6px; border-radius: 50%; background: #60A5FA; flex-shrink: 0; margin-top: 7px; }
+.jd-bl h4 { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.85); }
+.jd-bl p { font-size: 13px; color: rgba(255,255,255,.35); line-height: 1.5; margin-top: 2px; }
+
+/* Editor */
+.editor {
+  background: #fff; border-radius: var(--r-xl);
+  box-shadow: 0 24px 64px rgba(0,0,0,.35);
+  overflow: hidden;
+}
+.editor-bar {
+  background: #F9FAFB; padding: 12px 16px;
+  display: flex; align-items: center; gap: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.dots { display: flex; gap: 5px; }
+.dots span { width: 10px; height: 10px; border-radius: 50%; }
+.dot-r { background: #FF5F57; } .dot-y { background: #FFBD2E; } .dot-g { background: #28CA41; }
+.editor-title { font-size: 12px; color: var(--faint); margin-left: 8px; }
+.editor-body { padding: 20px; }
+.ed-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--primary); margin-bottom: 8px;
+}
+.ed-textarea {
+  width: 100%; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+  font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px;
+  color: var(--ink-2); line-height: 1.6; resize: none; outline: none;
+  min-height: 100px; transition: 0.2s;
+}
+.ed-textarea::placeholder { color: var(--faint); }
+.ed-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29,78,216,.08); }
+.ed-parsing {
+  display: none; align-items: center; gap: 8px;
+  background: var(--primary-mist); border: 1px solid var(--primary-soft);
+  border-radius: 8px; padding: 10px 14px; margin: 8px 0;
+  font-size: 13px; color: var(--primary); font-weight: 500;
+}
+.ed-spin {
+  width: 13px; height: 13px; border-radius: 50%;
+  border: 2px solid var(--primary-soft); border-top-color: var(--primary);
+  animation: spin 0.7s linear infinite; flex-shrink: 0;
+}
+.ed-tags { display: none; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.ed-tag {
+  background: var(--primary-mist); color: var(--primary);
+  border: 1px solid var(--primary-soft);
+  font-size: 12px; font-weight: 500;
+  padding: 4px 12px; border-radius: 100px;
+  animation: slideTag 0.3s both;
+}
+.ed-go {
+  width: 100%; margin-top: 10px;
+  background: var(--primary); color: #fff;
+  border: none; border-radius: 10px; padding: 13px;
+  font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 600;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px;
+  transition: 0.2s; box-shadow: 0 2px 12px rgba(29,78,216,.18);
+}
+.ed-go:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(29,78,216,.25); }
+
+/* ═══════════════════════════════════════
+   FEATURES
+═══════════════════════════════════════ */
+.feat-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+}
+.feat {
+  padding: 40px 28px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  transition: background 0.2s;
+}
+.feat:nth-child(3n) { border-right: none; }
+.feat:nth-child(n+4) { border-bottom: none; }
+.feat:hover { background: var(--primary-mist); }
+.feat-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  margin-bottom: 20px; display: grid; place-items: center;
+}
+.fi-blue    { background: var(--primary); }
+.fi-green   { background: #059669; }
+.fi-amber   { background: #D97706; }
+.fi-violet  { background: #7C3AED; }
+.fi-sky     { background: #0284C7; }
+.fi-rose    { background: #E11D48; }
+.feat h3 {
+  font-family: 'Sora', sans-serif;
+  font-size: 17px; font-weight: 600; color: var(--ink);
+  letter-spacing: -0.01em; margin-bottom: 8px; line-height: 1.3;
+}
+.feat p { font-size: 14px; color: var(--ink-3); line-height: 1.7; }
+
+/* ═══════════════════════════════════════
+   STATS + TESTIMONIALS
+═══════════════════════════════════════ */
+.stats {
+  display: flex; justify-content: center; gap: 0;
+  margin-bottom: 72px;
+  border: 1px solid var(--border); border-radius: var(--r-lg);
+  overflow: hidden; background: var(--white);
+}
+.stat-item {
+  flex: 1; padding: 32px 24px; text-align: center;
+  border-right: 1px solid var(--border);
+  transition: background 0.2s;
+}
+.stat-item:last-child { border-right: none; }
+.stat-item:hover { background: var(--primary-mist); }
+.stat-num {
+  font-family: 'Sora', sans-serif;
+  font-size: 36px; font-weight: 600; letter-spacing: -0.03em;
+  color: var(--primary); line-height: 1; margin-bottom: 4px;
+}
+.stat-desc { font-size: 13px; color: var(--muted); }
+
+.testi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.testi {
+  background: var(--white); border-radius: var(--r-lg);
+  border: 1px solid var(--border); padding: 28px;
+  transition: all 0.2s; position: relative;
+}
+.testi:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,.06); border-color: rgba(29,78,216,.15); }
+.testi-q {
+  font-family: 'Sora', sans-serif;
+  font-size: 36px; color: var(--primary-soft); line-height: 1;
+  margin-bottom: 4px; font-weight: 600;
+}
+.testi-text {
+  font-size: 14px; line-height: 1.75; color: var(--ink-3);
+  margin-bottom: 20px;
+}
+.testi-who { display: flex; align-items: center; gap: 10px; }
+.testi-av {
+  width: 34px; height: 34px; border-radius: 50%;
+  font-size: 11px; font-weight: 700;
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.tav-a { background: var(--primary-soft); color: var(--primary); }
+.tav-b { background: #D1FAE5; color: #065F46; }
+.tav-c { background: #EDE9FE; color: #6D28D9; }
+.testi-name { font-weight: 600; font-size: 13px; color: var(--ink); }
+.testi-role { font-size: 12px; color: var(--muted); }
+
+/* ═══════════════════════════════════════
+   TEAMS
+═══════════════════════════════════════ */
+.teams-split {
+  max-width: 1100px; margin: 0 auto;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 64px; align-items: center;
+}
+.teams-list { margin: 24px 0 32px; }
+.teams-li {
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 11px 0; border-bottom: 1px solid var(--border);
+  font-size: 14px; color: var(--ink-3); line-height: 1.5;
+}
+.teams-li:last-child { border-bottom: none; }
+.teams-li::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--primary); flex-shrink: 0; margin-top: 8px;
+}
+
+/* Dashboard card */
+.dash {
+  background: var(--white); border-radius: var(--r-xl);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(0,0,0,.06);
+  overflow: hidden;
+}
+.dash-top {
+  background: var(--bg); border-bottom: 1px solid var(--border);
+  padding: 14px 18px; display: flex; align-items: center; justify-content: space-between;
+}
+.dash-top-title { font-weight: 600; font-size: 14px; color: var(--ink); }
+.dash-top-tag {
+  background: var(--primary-mist); color: var(--primary);
+  font-size: 11px; font-weight: 600;
+  padding: 3px 10px; border-radius: 100px; border: 1px solid var(--primary-soft);
+}
+.dash-inner { padding: 16px; }
+.dash-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint);
+}
+.dash-entries { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.dash-entry {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--bg); transition: 0.15s;
+}
+.dash-entry:hover { background: var(--primary-mist); }
+.dash-av {
+  width: 30px; height: 30px; border-radius: 50%;
+  font-size: 10px; font-weight: 700;
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.dash-av-a { background: var(--primary-soft); color: var(--primary); }
+.dash-av-b { background: #D1FAE5; color: #065F46; }
+.dash-av-c { background: #EDE9FE; color: #6D28D9; }
+.dash-av-d { background: #FEF3C7; color: #92400E; }
+.dash-person { flex: 1; }
+.dash-pname { font-weight: 500; font-size: 13px; color: var(--ink); }
+.dash-prole { font-size: 11px; color: var(--muted); }
+.dash-prog { width: 64px; height: 3px; border-radius: 3px; background: var(--border); overflow: hidden; flex-shrink: 0; }
+.dash-prog-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--primary), #3B82F6); }
+.dash-sc { font-size: 13px; font-weight: 700; color: var(--primary); width: 24px; text-align: right; flex-shrink: 0; }
+
+.dash-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dash-kpi {
+  background: var(--bg); border-radius: 10px; padding: 14px; text-align: center;
+}
+.dash-kpi-val {
+  font-family: 'Sora', sans-serif; font-size: 22px; font-weight: 600;
+  color: var(--ink); margin-bottom: 2px;
+}
+.dash-kpi-val.accent { color: var(--primary); }
+.dash-kpi-lbl { font-size: 11px; color: var(--muted); }
+
+/* ═══════════════════════════════════════
+   PRICING
+═══════════════════════════════════════ */
+.pricing-row {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 16px; max-width: 880px; margin: 0 auto;
+}
+.plan {
+  border-radius: var(--r-lg); border: 1px solid var(--border);
+  padding: 32px 24px; background: var(--white);
+  transition: 0.25s; position: relative;
+}
+.plan:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,.06); }
+.plan.pop {
+  background: var(--primary); border-color: var(--primary);
+  box-shadow: 0 8px 32px rgba(29,78,216,.2);
+}
+.plan.pop:hover { box-shadow: 0 16px 48px rgba(29,78,216,.28); }
+.plan-badge {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: #fff;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+  padding: 3px 14px; border-radius: 100px;
+}
+.plan-tier { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+.pop .plan-tier { color: rgba(255,255,255,.5); }
+.plan-price { display: flex; align-items: baseline; gap: 4px; margin-bottom: 8px; }
+.plan-amt { font-family: 'Sora', sans-serif; font-size: 44px; font-weight: 600; color: var(--ink); line-height: 1; }
+.pop .plan-amt { color: #fff; }
+.plan-per { font-size: 14px; color: var(--muted); }
+.pop .plan-per { color: rgba(255,255,255,.4); }
+.plan-blurb { font-size: 13px; color: var(--ink-3); margin-bottom: 22px; line-height: 1.5; }
+.pop .plan-blurb { color: rgba(255,255,255,.45); }
+.plan-hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+.pop .plan-hr { border-color: rgba(255,255,255,.1); }
+.plan-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 22px; }
+.plan-li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); }
+.pop .plan-li { color: rgba(255,255,255,.75); }
+.plan-check {
+  width: 18px; height: 18px; border-radius: 5px;
+  background: var(--primary-mist); border: 1px solid var(--primary-soft);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.plan-check svg { display: block; }
+.pop .plan-check { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.15); }
+.plan-check.off { background: var(--bg); border-color: var(--border); }
+.plan-li.dim { color: var(--faint); }
+.plan .btn { width: 100%; justify-content: center; }
+.pop .btn-outline { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.2); }
+.pop .btn-outline:hover { background: rgba(255,255,255,.18); color: #fff; }
+
+/* ═══════════════════════════════════════
+   FAQ
+═══════════════════════════════════════ */
+.faq-list { max-width: 600px; margin: 0 auto; }
+.faq-item { border-bottom: 1px solid var(--border); }
+.faq-item:first-child { border-top: 1px solid var(--border); }
+.faq-q {
+  width: 100%; display: flex; align-items: center;
+  justify-content: space-between; gap: 14px;
+  padding: 20px 0; background: none; border: none;
+  cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 15px; font-weight: 500; color: var(--ink);
+  text-align: left; transition: 0.15s;
+}
+.faq-q:hover { color: var(--primary); }
+.faq-plus {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--border); display: grid; place-items: center;
+  flex-shrink: 0; transition: 0.25s; color: var(--faint);
+}
+.faq-item.open .faq-plus {
+  background: var(--primary); border-color: var(--primary); color: #fff;
+  transform: rotate(45deg);
+}
+.faq-a {
+  display: none; padding: 0 0 20px;
+  font-size: 14px; color: var(--ink-3); line-height: 1.75;
+}
+.faq-item.open .faq-a { display: block; }
+
+.note-box {
+  margin-top: 40px; padding: 16px 22px;
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--white);
+  font-size: 13px; color: var(--muted); text-align: center;
+}
+
+/* ═══════════════════════════════════════
+   CTA BAND
+═══════════════════════════════════════ */
+.cta-band {
+  background: var(--primary);
+  padding: 96px 28px; position: relative; overflow: hidden;
+}
+.cta-band::before {
+  content: '';
+  position: absolute; top: -50%; left: 50%; transform: translateX(-50%);
+  width: 600px; height: 600px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(96,165,250,.3), transparent 65%);
+}
+.cta-band-inner {
+  position: relative; z-index: 1;
+  max-width: 560px; margin: 0 auto; text-align: center;
+}
+.cta-band .heading { color: #fff; margin-bottom: 14px; }
+.cta-band .heading em { color: rgba(255,255,255,.55); }
+.cta-band .subtitle { color: rgba(255,255,255,.5); max-width: 100%; margin: 0 auto 32px; text-align: center; }
+.cta-band-btns { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+/* ═══════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════ */
+.site-foot {
+  background: var(--ink); color: rgba(255,255,255,.35);
+  padding: 56px 28px 28px;
+}
+.foot-frame { max-width: 1100px; margin: 0 auto; }
+.foot-top {
+  display: grid; grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 40px; padding-bottom: 40px;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+  margin-bottom: 24px;
+}
+.foot-brand .brand { color: #fff; font-size: 18px; margin-bottom: 10px; display: inline-flex; }
+.foot-brand p { font-size: 13px; line-height: 1.7; max-width: 220px; }
+.foot-col h5 { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.65); margin-bottom: 14px; }
+.foot-col a {
+  display: block; color: rgba(255,255,255,.35);
+  text-decoration: none; font-size: 13px;
+  margin-bottom: 8px; transition: 0.15s;
+}
+.foot-col a:hover { color: rgba(255,255,255,.75); }
+.foot-bottom {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px;
+}
+.foot-socials { display: flex; gap: 6px; }
+.foot-soc {
+  width: 30px; height: 30px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,.08);
+  color: rgba(255,255,255,.35); text-decoration: none;
+  display: grid; place-items: center; transition: 0.15s;
+}
+.foot-soc:hover { background: rgba(255,255,255,.06); color: rgba(255,255,255,.7); }
+
+/* ═══════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════ */
+@media (max-width: 960px) {
+  .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+  .hero-copy { max-width: 100%; }
+  .steps { grid-template-columns: 1fr; }
+  .step + .step::before { display: none; }
+  .jd-split { grid-template-columns: 1fr; }
+  .feat-grid { grid-template-columns: repeat(2, 1fr); }
+  .feat:nth-child(3n) { border-right: 1px solid var(--border); }
+  .feat:nth-child(2n) { border-right: none; }
+  .feat:nth-child(n+4) { border-bottom: 1px solid var(--border); }
+  .feat:nth-child(n+5) { border-bottom: none; }
+  .stats { flex-wrap: wrap; }
+  .stat-item { flex-basis: 50%; }
+  .stat-item:nth-child(2) { border-right: none; }
+  .stat-item:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
+  .testi-row { grid-template-columns: 1fr; }
+  .teams-split { grid-template-columns: 1fr; }
+  .pricing-row { grid-template-columns: 1fr; max-width: 340px; }
+  .foot-top { grid-template-columns: 1fr 1fr; gap: 28px; }
+  .nav-mid { display: none; }
+  .fc-1, .fc-2 { display: none; }
+}
+
+@media (max-width: 580px) {
+  .section { padding: 72px 20px; }
+  .hero { padding: 56px 20px 72px; }
+  .feat-grid { grid-template-columns: 1fr; }
+  .feat:nth-child(n) { border-right: none; border-bottom: 1px solid var(--border); }
+  .feat:last-child { border-bottom: none; }
+  .foot-top { grid-template-columns: 1fr; }
+  .cta-band { padding: 72px 20px; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="#" class="brand">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 128 128" fill="none">
+          <rect x="20" y="30" width="88" height="18" rx="9" fill="white"/>
+          <rect x="52" y="30" width="18" height="72" rx="9" fill="white"/>
+        </svg>
+      </div>
+      Tnia
+    </a>
+    <ul class="nav-mid">
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#teams">For Teams</a></li>
+    </ul>
+    <div class="nav-end">
+      <a href="#" class="nav-login">Sign in</a>
+      <a href="#" class="btn btn-primary btn-sm">Start free</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <div class="label reveal d1">AI interview coaching</div>
+      <h1 class="heading heading-hero reveal d2">Interview<br>with <em>confidence.</em></h1>
+      <p class="subtitle reveal d3">Paste any job description. Practice with a realistic AI interviewer. Get scored feedback that sharpens every answer.</p>
+      <div class="hero-actions reveal d4">
+        <a href="#jd" class="btn btn-primary btn-lg">Start free — no card needed</a>
+        <a href="#teams" class="btn btn-outline btn-lg">Book a demo</a>
+      </div>
+      <div class="trust reveal d5">
+        <div class="trust-stack">
+          <span class="ts-a">AK</span>
+          <span class="ts-b">MS</span>
+          <span class="ts-c">PR</span>
+          <span class="ts-d">JD</span>
+        </div>
+        <div class="trust-text"><strong>5,000+</strong> candidates coached</div>
+        <span class="trust-sep"></span>
+        <div class="trust-text"><strong>4.9</strong> / 5</div>
+      </div>
+    </div>
+
+    <div class="hero-vis reveal d3">
+      <!-- Floating chips -->
+      <div class="float-chip fc-1">
+        <div class="fc-icon fc-icon-a">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div>
+          <div class="fc-label">JD parsed</div>
+          <div class="fc-sub">Senior PM · Stripe</div>
+        </div>
+      </div>
+      <div class="float-chip fc-2">
+        <div class="fc-icon fc-icon-b">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        </div>
+        <div>
+          <div class="fc-label">Score: 88 / 100</div>
+          <div class="fc-sub">+12 from last session</div>
+        </div>
+      </div>
+
+      <!-- Product mockup card -->
+      <div class="mock-card">
+        <div class="mc-head">
+          <div class="mc-row">
+            <div class="mc-avatar">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                <circle cx="16" cy="16" r="16" fill="rgba(255,255,255,.08)"/>
+                <circle cx="16" cy="13" r="7" fill="rgba(255,255,255,.2)"/>
+                <ellipse cx="16" cy="27" rx="10" ry="5" fill="rgba(255,255,255,.15)"/>
+              </svg>
+            </div>
+            <div>
+              <div class="mc-name">Tnia</div>
+              <div class="mc-role">AI Interview Coach</div>
+              <div class="mc-live"><span class="mc-dot"></span> In session</div>
+            </div>
+            <div class="mc-wave">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+        <div class="mc-body">
+          <div class="mc-qlabel">Question 3 of 8</div>
+          <div class="mc-question">Describe a time you used data to drive a product decision. What was the outcome?</div>
+          <div class="mc-answer">At my previous company, we noticed a significant drop in day-30 retention. I pulled funnel data and identified our onboarding as the primary cause — we were losing 40% of users...<span class="mc-cursor"></span></div>
+          <div class="mc-scores">
+            <div class="mc-sc"><div class="mc-sc-label">Clarity</div><div class="mc-sc-track"><div class="mc-sc-fill" style="width:88%"></div></div><div class="mc-sc-val">88</div></div>
+            <div class="mc-sc"><div class="mc-sc-label">STAR</div><div class="mc-sc-track"><div class="mc-sc-fill" style="width:74%"></div></div><div class="mc-sc-val">74</div></div>
+            <div class="mc-sc"><div class="mc-sc-label">Impact</div><div class="mc-sc-track"><div class="mc-sc-fill" style="width:91%"></div></div><div class="mc-sc-val">91</div></div>
+            <div class="mc-sc"><div class="mc-sc-label">Confidence</div><div class="mc-sc-track"><div class="mc-sc-fill" style="width:82%"></div></div><div class="mc-sc-val">82</div></div>
+          </div>
+        </div>
+        <div class="mc-foot">
+          <button class="mc-end">End session</button>
+          <button class="mc-next">Next question</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="section section-alt" id="how">
+  <div class="container">
+    <div class="text-center" style="margin-bottom: 52px;">
+      <div class="label">How it works</div>
+      <h2 class="heading heading-section reveal">From job listing to <em>interview-ready</em></h2>
+      <p class="subtitle reveal d1">No setup required. Paste, practice, and improve — in under five minutes.</p>
+    </div>
+    <div class="steps reveal d2">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3>Paste your job description</h3>
+        <p>Drop in any JD. Tnia extracts role, seniority, skills, and company context instantly.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3>Interview with your AI coach</h3>
+        <p>Tailored questions adapt in real time. Respond by voice or text — follow-ups dig deeper based on your answers.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3>Receive structured feedback</h3>
+        <p>Scored on clarity, STAR structure, impact, and confidence with actionable coaching on every answer.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- JD SECTION -->
+<section class="section section-dark" id="jd">
+  <div class="jd-split">
+    <div class="jd-copy">
+      <div class="label reveal">Powered by AI</div>
+      <h2 class="heading heading-section reveal d1">Your JD becomes<br>your <em>interview.</em></h2>
+      <p class="subtitle reveal d2">Tnia reads any job description and generates a full interview — tailored questions, evaluation rubric, and all.</p>
+      <div class="jd-bullets reveal d3">
+        <div class="jd-bl">
+          <div class="jd-bl-dot"></div>
+          <div><h4>Smart JD parsing</h4><p>Extracts role, seniority, tech stack, and soft skills from any format.</p></div>
+        </div>
+        <div class="jd-bl">
+          <div class="jd-bl-dot"></div>
+          <div><h4>Realistic AI interviewer</h4><p>Adapts follow-ups based on how you answer — like a real hiring manager.</p></div>
+        </div>
+        <div class="jd-bl">
+          <div class="jd-bl-dot"></div>
+          <div><h4>Role-calibrated scoring</h4><p>Benchmarked against what hiring panels actually look for in that role.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="reveal d2">
+      <div class="editor">
+        <div class="editor-bar">
+          <div class="dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+          <span class="editor-title">Tnia — New session</span>
+        </div>
+        <div class="editor-body">
+          <div class="ed-label">Paste your Job Description</div>
+          <textarea class="ed-textarea" id="jdInput" placeholder="e.g. Senior Product Manager at Stripe — Own the payments infrastructure roadmap, collaborate with engineering leads across 3 time zones..."></textarea>
+          <div class="ed-parsing" id="jdParsing"><div class="ed-spin"></div> Analyzing your job description...</div>
+          <div class="ed-tags" id="jdTags">
+            <span class="ed-tag">Senior PM</span>
+            <span class="ed-tag" style="animation-delay:.06s">Payments</span>
+            <span class="ed-tag" style="animation-delay:.12s">Stakeholder mgmt</span>
+            <span class="ed-tag" style="animation-delay:.18s">Data-driven</span>
+            <span class="ed-tag" style="animation-delay:.24s">Roadmapping</span>
+          </div>
+          <button class="ed-go" id="jdBtn" onclick="runJd()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Analyze &amp; start interview
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <div class="container">
+    <div class="text-center" style="margin-bottom: 52px;">
+      <div class="label">Features</div>
+      <h2 class="heading heading-section reveal">Everything to <em>nail the interview</em></h2>
+      <p class="subtitle reveal d1">Built around how real hiring panels evaluate candidates.</p>
+    </div>
+    <div class="feat-grid reveal d2">
+      <div class="feat">
+        <div class="feat-icon fi-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></div>
+        <h3>Voice practice</h3>
+        <p>Answer by voice with real-time transcription. Tnia measures pace, filler words, and confidence automatically.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon fi-green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
+        <h3>STAR scoring</h3>
+        <p>Every answer evaluated on Situation, Task, Action, and Result — with coaching tips to strengthen each.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon fi-amber"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg></div>
+        <h3>Adaptive follow-ups</h3>
+        <p>Digs deeper based on what you say — like a seasoned interviewer. No two sessions are the same.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon fi-violet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+        <h3>Resume insights</h3>
+        <p>Upload your resume alongside the JD. Tnia surfaces gaps interviewers are most likely to probe.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon fi-sky"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></div>
+        <h3>Progress tracking</h3>
+        <p>See scores improve session by session. Focus on competencies that matter most for your target role.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-icon fi-rose"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></div>
+        <h3>10,000+ questions</h3>
+        <p>Across engineering, product, design, data, and sales — indexed by seniority and company type.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SOCIAL PROOF -->
+<section class="section section-alt">
+  <div class="container">
+    <div class="stats reveal d1">
+      <div class="stat-item"><div class="stat-num">5K+</div><div class="stat-desc">Candidates coached</div></div>
+      <div class="stat-item"><div class="stat-num">92%</div><div class="stat-desc">Feel more confident</div></div>
+      <div class="stat-item"><div class="stat-num">+18%</div><div class="stat-desc">Score improvement</div></div>
+      <div class="stat-item"><div class="stat-num">4.9</div><div class="stat-desc">User rating</div></div>
+    </div>
+    <div class="text-center" style="margin-bottom: 40px;">
+      <div class="label">Testimonials</div>
+      <h2 class="heading heading-section reveal">What candidates say</h2>
+    </div>
+    <div class="testi-row">
+      <div class="testi reveal d1">
+        <div class="testi-q">"</div>
+        <p class="testi-text">I pasted the Stripe PM JD and had 8 perfectly relevant questions in under a minute. The STAR feedback was more detailed than any human mock interview I'd done.</p>
+        <div class="testi-who"><div class="testi-av tav-a">AK</div><div><div class="testi-name">Arya Kiran</div><div class="testi-role">PM, now at Stripe</div></div></div>
+      </div>
+      <div class="testi reveal d2">
+        <div class="testi-q">"</div>
+        <p class="testi-text">Voice analysis caught I was saying "um" constantly. Three sessions later, nearly gone. Tnia showed me things about my speech I had no idea about.</p>
+        <div class="testi-who"><div class="testi-av tav-b">MS</div><div><div class="testi-name">Maya Singh</div><div class="testi-role">SWE, now at Google</div></div></div>
+      </div>
+      <div class="testi reveal d3">
+        <div class="testi-q">"</div>
+        <p class="testi-text">48 hours before a Director interview. Tnia analyzed the JD, gave targeted questions, and coached weak areas. I got the offer the following week.</p>
+        <div class="testi-who"><div class="testi-av tav-c">PR</div><div><div class="testi-name">Priya Rao</div><div class="testi-role">Design Director, now at Figma</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TEAMS -->
+<section class="section" id="teams">
+  <div class="teams-split">
+    <div>
+      <div class="label reveal">For teams</div>
+      <h2 class="heading heading-section reveal d1">Scale hiring with<br><em>consistent scoring.</em></h2>
+      <p class="subtitle reveal d2" style="margin-bottom:0;">Run bootcamps, assessments, and cohort prep — all scored against the same rubric.</p>
+      <div class="teams-list reveal d3">
+        <div class="teams-li">Role-based rubrics and shared analytics</div>
+        <div class="teams-li">Cohort bootcamps with individual tracking</div>
+        <div class="teams-li">Structured, bias-aware scoring</div>
+        <div class="teams-li">Custom question banks for exact roles</div>
+        <div class="teams-li">SSO, privacy controls, enterprise support</div>
+      </div>
+      <a href="#" class="btn btn-primary btn-lg reveal d4">Book a demo</a>
+    </div>
+    <div class="reveal d2">
+      <div class="dash">
+        <div class="dash-top">
+          <span class="dash-top-title">Cohort Analytics — Spring 2025</span>
+          <span class="dash-top-tag">Teams</span>
+        </div>
+        <div class="dash-inner">
+          <div class="dash-hdr"><span>Candidates</span><span style="font-weight:400;text-transform:none;letter-spacing:0">12 candidates · 3 roles</span></div>
+          <div class="dash-entries">
+            <div class="dash-entry"><div class="dash-av dash-av-a">AK</div><div class="dash-person"><div class="dash-pname">Arya K.</div><div class="dash-prole">Senior PM</div></div><div class="dash-prog"><div class="dash-prog-fill" style="width:91%"></div></div><div class="dash-sc">91</div></div>
+            <div class="dash-entry"><div class="dash-av dash-av-b">MS</div><div class="dash-person"><div class="dash-pname">Maya S.</div><div class="dash-prole">SWE — Backend</div></div><div class="dash-prog"><div class="dash-prog-fill" style="width:86%"></div></div><div class="dash-sc">86</div></div>
+            <div class="dash-entry"><div class="dash-av dash-av-c">PR</div><div class="dash-person"><div class="dash-pname">Priya R.</div><div class="dash-prole">Design Lead</div></div><div class="dash-prog"><div class="dash-prog-fill" style="width:79%"></div></div><div class="dash-sc">79</div></div>
+            <div class="dash-entry"><div class="dash-av dash-av-d">JD</div><div class="dash-person"><div class="dash-pname">James D.</div><div class="dash-prole">Senior PM</div></div><div class="dash-prog"><div class="dash-prog-fill" style="width:73%"></div></div><div class="dash-sc">73</div></div>
+          </div>
+          <div class="dash-kpis">
+            <div class="dash-kpi"><div class="dash-kpi-val accent">82</div><div class="dash-kpi-lbl">Avg. score</div></div>
+            <div class="dash-kpi"><div class="dash-kpi-val">94%</div><div class="dash-kpi-lbl">Completion</div></div>
+            <div class="dash-kpi"><div class="dash-kpi-val accent">+21%</div><div class="dash-kpi-lbl">Improvement</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="section section-alt" id="pricing">
+  <div class="container">
+    <div class="text-center" style="margin-bottom: 52px;">
+      <div class="label">Pricing</div>
+      <h2 class="heading heading-section reveal">Start free. <em>Upgrade when ready.</em></h2>
+      <p class="subtitle reveal d1">No credit card required. Cancel anytime.</p>
+    </div>
+    <div class="pricing-row">
+      <div class="plan reveal d1">
+        <div class="plan-tier">Free</div>
+        <div class="plan-price"><span class="plan-amt">$0</span><span class="plan-per">/ mo</span></div>
+        <div class="plan-blurb">Try Tnia before your next interview.</div>
+        <hr class="plan-hr"/>
+        <div class="plan-list">
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>3 sessions / month</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>JD question generation</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Written feedback</div>
+          <div class="plan-li dim"><span class="plan-check off"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round"/></svg></span>Voice analysis</div>
+          <div class="plan-li dim"><span class="plan-check off"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round"/></svg></span>Progress tracking</div>
+        </div>
+        <a href="#" class="btn btn-outline">Get started free</a>
+      </div>
+      <div class="plan pop reveal d2">
+        <div class="plan-badge">Most popular</div>
+        <div class="plan-tier">Pro</div>
+        <div class="plan-price"><span class="plan-amt">$19</span><span class="plan-per">/ mo</span></div>
+        <div class="plan-blurb">Unlimited coaching for serious candidates.</div>
+        <hr class="plan-hr"/>
+        <div class="plan-list">
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Unlimited sessions</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>JD + resume analysis</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Voice + transcripts</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>STAR scoring</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Progress dashboard</div>
+        </div>
+        <a href="#" class="btn btn-outline">Start 7-day trial</a>
+      </div>
+      <div class="plan reveal d3">
+        <div class="plan-tier">Teams</div>
+        <div class="plan-price"><span class="plan-amt" style="font-size:28px">Custom</span></div>
+        <div class="plan-blurb">For bootcamps, universities, and hiring at scale.</div>
+        <hr class="plan-hr"/>
+        <div class="plan-list">
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Everything in Pro</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Custom rubrics</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Cohort analytics</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>SSO + admin controls</div>
+          <div class="plan-li"><span class="plan-check"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#1D4ED8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Dedicated support</div>
+        </div>
+        <a href="#" class="btn btn-outline">Contact sales</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section" id="faq">
+  <div class="container-narrow">
+    <div class="text-center" style="margin-bottom:44px;">
+      <div class="label">FAQ</div>
+      <h2 class="heading heading-section reveal">Common questions</h2>
+    </div>
+    <div class="faq-list">
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">How accurate is the feedback?<div class="faq-plus"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div></button>
+        <div class="faq-a">Tnia's evaluation is calibrated against rubrics used by hiring managers at top companies. Scoring covers clarity, STAR structure, impact, and communication — all with actionable coaching notes. Voice sessions also analyze pace, filler words, and vocal confidence.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">Can I practice with my voice?<div class="faq-plus"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div></button>
+        <div class="faq-a">Yes. Pro users can answer entirely by voice. Tnia transcribes in real time, analyzes speech patterns, and incorporates everything into feedback. It replicates a real interview without the pressure.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">Do you store my recordings?<div class="faq-plus"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div></button>
+        <div class="faq-a">Voice recordings are processed for transcription then deleted within 24 hours. Transcripts and scores are saved for progress tracking and you can delete everything from your dashboard at any time.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">What roles does Tnia support?<div class="faq-plus"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div></button>
+        <div class="faq-a">Any role you can paste a JD for — engineering, product, design, data, sales, marketing, and operations. Over 10,000 questions across all functions and seniority levels.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">Is there a Pro trial?<div class="faq-plus"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div></button>
+        <div class="faq-a">Yes — 7 days free, no card required. Full access to voice analysis, unlimited sessions, and the progress dashboard. Continue at $19/mo or return to Free.</div>
+      </div>
+    </div>
+    <div class="note-box">Your sessions are private. Delete all data from your account at any time.</div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-band">
+  <div class="cta-band-inner">
+    <h2 class="heading heading-section">Ready to interview<br>with <em>confidence?</em></h2>
+    <p class="subtitle">Join 5,000+ candidates who leveled up with Tnia.</p>
+    <div class="cta-band-btns">
+      <a href="#" class="btn btn-white btn-lg">Start free — no card needed</a>
+      <a href="#" class="btn btn-ghost btn-lg">Book a demo</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="site-foot">
+  <div class="foot-frame">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a href="#" class="brand">
+          <div class="brand-icon"><svg width="14" height="14" viewBox="0 0 128 128" fill="none"><rect x="20" y="30" width="88" height="18" rx="9" fill="white"/><rect x="52" y="30" width="18" height="72" rx="9" fill="white"/></svg></div>
+          Tnia
+        </a>
+        <p>Your AI interview coach. Practice smarter, get hired faster.</p>
+      </div>
+      <div class="foot-col"><h5>Product</h5><a href="#">Features</a><a href="#">Pricing</a><a href="#">For Teams</a><a href="#">Changelog</a></div>
+      <div class="foot-col"><h5>Company</h5><a href="#">About</a><a href="#">Blog</a><a href="#">Careers</a><a href="#">Contact</a></div>
+      <div class="foot-col"><h5>Legal</h5><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Security</a></div>
+    </div>
+    <div class="foot-bottom">
+      <span>&copy; 2025 Tnia, Inc.</span>
+      <div class="foot-socials">
+        <a class="foot-soc" href="#" aria-label="Twitter"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+        <a class="foot-soc" href="#" aria-label="LinkedIn"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+function toggleFaq(btn) {
+  const item = btn.closest('.faq-item');
+  const open = item.classList.contains('open');
+  document.querySelectorAll('.faq-item').forEach(i => i.classList.remove('open'));
+  if (!open) item.classList.add('open');
+}
+
+function runJd() {
+  const input = document.getElementById('jdInput');
+  const parsing = document.getElementById('jdParsing');
+  const tags = document.getElementById('jdTags');
+  const btn = document.getElementById('jdBtn');
+  if (!input.value.trim()) {
+    input.focus();
+    input.style.borderColor = '#EF4444';
+    input.style.boxShadow = '0 0 0 3px rgba(239,68,68,.1)';
+    setTimeout(() => { input.style.borderColor = ''; input.style.boxShadow = ''; }, 1400);
+    return;
+  }
+  btn.style.opacity = '0.6'; btn.disabled = true;
+  parsing.style.display = 'flex'; tags.style.display = 'none';
+  setTimeout(() => {
+    parsing.style.display = 'none'; tags.style.display = 'flex';
+    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg> Interview ready';
+    btn.style.background = '#16A34A'; btn.style.opacity = '1';
+    setTimeout(() => {
+      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> Analyze &amp; start interview';
+      btn.style.background = ''; btn.disabled = false;
+    }, 2200);
+  }, 1800);
+}
+
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.style.animationPlayState = 'running'; });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => { el.style.animationPlayState = 'paused'; io.observe(el); });
+</script>
+</body>
+</html>
