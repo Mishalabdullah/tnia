@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { ModalProvider } from "@/components/ModalContext";
+import TallyModal from "@/components/TallyModal";
 
 export const metadata: Metadata = {
   title: "Tnia — Interview with confidence.",
@@ -13,7 +15,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <ModalProvider>
+          {children}
+          <TallyModal />
+        </ModalProvider>
+      </body>
     </html>
   );
 }

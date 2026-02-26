@@ -1,3 +1,6 @@
+"use client";
+import { useModal } from "@/components/ModalContext";
+
 const CheckIcon = ({ color = "#1D4ED8" }: { color?: string }) => (
   <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
     <path d="M2 6l3 3 5-5" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -62,6 +65,7 @@ const plans = [
 ];
 
 export default function Pricing() {
+  const { open } = useModal();
   return (
     <section id="pricing" className="bg-[#F8FAFC] py-24 px-7">
       <div className="max-w-[1100px] mx-auto">
@@ -144,16 +148,16 @@ export default function Pricing() {
                 ))}
               </div>
 
-              <a
-                href="#"
-                className={`w-full flex items-center justify-center font-['Plus_Jakarta_Sans'] font-semibold no-underline px-[22px] py-[11px] rounded-[10px] text-[14px] leading-none border-[1.5px] transition-all duration-200 hover:-translate-y-px ${
+              <button
+                onClick={open}
+                className={`w-full flex items-center justify-center font-['Plus_Jakarta_Sans'] font-semibold px-[22px] py-[11px] rounded-[10px] text-[14px] leading-none border-[1.5px] transition-all duration-200 hover:-translate-y-px cursor-pointer ${
                   plan.pop
                     ? "bg-white/10 text-white border-white/20 hover:bg-white/18"
                     : "bg-transparent text-[#0F172A] border-gray-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
                 }`}
               >
                 {plan.cta}
-              </a>
+              </button>
             </div>
           ))}
         </div>

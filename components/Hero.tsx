@@ -1,4 +1,8 @@
+"use client";
+import { useModal } from "@/components/ModalContext";
+
 export default function Hero() {
+  const { open } = useModal();
   return (
     <section className="relative overflow-hidden bg-white px-7 pt-20 pb-24 before:content-[''] before:absolute before:top-[-40%] before:right-[-10%] before:w-[700px] before:h-[700px] before:rounded-full before:bg-[radial-gradient(circle,rgba(29,78,216,.04)_0%,transparent_70%)] before:z-0 after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-px after:bg-gray-200">
       <div className="relative z-10 max-w-[1100px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
@@ -14,18 +18,18 @@ export default function Hero() {
             Paste any job description. Practice with a realistic AI interviewer. Get scored feedback that sharpens every answer.
           </p>
           <div className="flex gap-2.5 mb-10 flex-wrap">
-            <a
-              href="#jd"
-              className="inline-flex items-center gap-[7px] font-['Plus_Jakarta_Sans'] font-semibold no-underline bg-[#1D4ED8] text-white px-7 py-[14px] rounded-[12px] text-[15px] leading-none transition-all duration-200 shadow-[0_1px_3px_rgba(29,78,216,.15),0_4px_12px_rgba(29,78,216,.1)] hover:bg-[#1E40AF] hover:-translate-y-px hover:shadow-[0_4px_20px_rgba(29,78,216,.2)]"
+            <button
+              onClick={open}
+              className="inline-flex items-center gap-[7px] font-['Plus_Jakarta_Sans'] font-semibold bg-[#1D4ED8] text-white px-7 py-[14px] rounded-[12px] text-[15px] leading-none transition-all duration-200 shadow-[0_1px_3px_rgba(29,78,216,.15),0_4px_12px_rgba(29,78,216,.1)] hover:bg-[#1E40AF] hover:-translate-y-px hover:shadow-[0_4px_20px_rgba(29,78,216,.2)] border-none cursor-pointer"
             >
               Start free — no card needed
-            </a>
-            <a
-              href="#teams"
-              className="inline-flex items-center gap-[7px] font-['Plus_Jakarta_Sans'] font-semibold no-underline bg-transparent text-[#0F172A] px-[22px] py-[13px] rounded-[12px] text-[15px] leading-none border-[1.5px] border-gray-200 transition-all duration-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] hover:-translate-y-px"
+            </button>
+            <button
+              onClick={open}
+              className="inline-flex items-center gap-[7px] font-['Plus_Jakarta_Sans'] font-semibold bg-transparent text-[#0F172A] px-[22px] py-[13px] rounded-[12px] text-[15px] leading-none border-[1.5px] border-gray-200 transition-all duration-200 hover:border-[#1D4ED8] hover:text-[#1D4ED8] hover:-translate-y-px cursor-pointer"
             >
-            View Demo
-            </a>
+              View Demo
+            </button>
           </div>
 
           {/* Trust           <div className="flex items-center gap-[14px]">
