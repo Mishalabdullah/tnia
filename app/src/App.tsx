@@ -8,6 +8,8 @@ import Icon from "./Icon";
 import "./App.css";
 
 const harnesses = Object.values(providers);
+// A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
+const chatPromptVersion = 2;
 
 function newId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
@@ -352,8 +354,7 @@ function App() {
       folderId: activeFolderId(), workingDirectory: null, provider: selected, model: model(), sessionId: null, messages: [],
     };
     const { id } = item;
-    // A CLI can keep the old system prompt when it resumes a pre-update session.
-    const sessionId = item.chatOnlySession ? item.sessionId : null;
+    const sessionId = item.chatPromptVersion === chatPromptVersion ? item.sessionId : null;
     const history = sessionId ? [] : item.messages
       .filter(({ role }) => role !== "notice")
       .slice(-12)
@@ -384,7 +385,7 @@ function App() {
       const events = new Channel<TurnEvent>();
       events.onmessage = (event) => {
         if (event.kind === "session") {
-          updateChat(id, (previous) => ({ ...previous, sessionId: event.id, chatOnlySession: true }));
+          updateChat(id, (previous) => ({ ...previous, sessionId: event.id, chatPromptVersion }));
         } else {
           setRunning((items) => {
             const pending = items[id];
@@ -403,7 +404,7 @@ function App() {
       });
       updateChat(id, (previous) => ({
         ...previous,
-        ...(result.sessionId ? { sessionId: result.sessionId, chatOnlySession: true } : {}),
+        ...(result.sessionId ? { sessionId: result.sessionId, chatPromptVersion } : {}),
         messages: [
           ...previous.messages,
           ...(result.text ? [{ role: "assistant" as const, text: result.text }] : []),

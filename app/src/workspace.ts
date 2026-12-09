@@ -28,7 +28,7 @@ export type Chat = {
   provider: Provider;
   model: string | null;
   sessionId: string | null;
-  chatOnlySession?: true;
+  chatPromptVersion?: number;
   messages: { role: "user" | "assistant" | "notice"; text: string }[];
 };
 export type ModelOption = { id: string; name: string };
@@ -85,7 +85,9 @@ function isChat(value: unknown): value is StoredChat {
     && (value.projectId == null || typeof value.projectId === "string")
     && (value.workingDirectory == null || typeof value.workingDirectory === "string")
     && (value.sessionId === null || typeof value.sessionId === "string") && isProvider(value.provider)
-    && (value.chatOnlySession === undefined || value.chatOnlySession === true)
+    && (value.chatPromptVersion === undefined || (
+      typeof value.chatPromptVersion === "number" && Number.isSafeInteger(value.chatPromptVersion)
+    ))
     && (value.model == null || typeof value.model === "string")
     && Array.isArray(value.messages) && value.messages.every((message: unknown) =>
       object(message) && (message.role === "user" || message.role === "assistant" || message.role === "notice")
