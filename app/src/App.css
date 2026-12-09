@@ -727,6 +727,35 @@ svg {
   line-height: 1.62;
 }
 
+.empty-connect {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: 24px;
+  padding: 8px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-md);
+  background: rgba(66, 133, 244, 0.14);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.empty-connect:hover:not(:disabled) {
+  background: rgba(66, 133, 244, 0.24);
+}
+
+.empty-connect:disabled {
+  opacity: 0.5;
+}
+
+.empty-connect svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
 .suggestions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -862,6 +891,152 @@ svg {
 
 .message-user .message-label {
   padding-right: 4px;
+}
+
+.a2ui-surface,
+.a2ui-card {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+}
+
+.a2ui-surface {
+  margin: 10px 0;
+  background: rgba(66, 133, 244, 0.06);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.a2ui-column,
+.a2ui-slider {
+  display: grid;
+  gap: 10px;
+}
+
+.a2ui-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+}
+
+.a2ui-slider output {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.a2ui-slider input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.a2ui-chart {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+
+.a2ui-row > .a2ui-chart {
+  flex: 1 1 17rem;
+  align-self: stretch;
+}
+
+.a2ui-chart figcaption {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.a2ui-chart ul {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: var(--text-soft);
+}
+
+.a2ui-bar-chart ul,
+.a2ui-pie-layout {
+  margin-top: 12px;
+}
+
+.a2ui-bar-chart li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.a2ui-chart-value {
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.a2ui-bar-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--border-strong);
+}
+
+.a2ui-bar,
+.a2ui-bar-zero {
+  position: absolute;
+  height: 100%;
+}
+
+.a2ui-bar {
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.a2ui-bar-zero {
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--muted);
+}
+
+.a2ui-pie-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.a2ui-pie {
+  width: min(100%, 124px);
+  aspect-ratio: 1;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.a2ui-pie-legend {
+  flex: 1 1 128px;
+  min-width: 0;
+}
+
+.a2ui-pie-legend li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) fit-content(55%);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.a2ui-pie-key {
+  height: 8px;
+  align-self: center;
+  border-radius: 2px;
+}
+
+.a2ui-pie-legend .a2ui-chart-value span {
+  color: var(--muted);
 }
 
 .message-user .message-text {

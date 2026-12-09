@@ -1,6 +1,6 @@
 # TNIA
 
-TNIA is a desktop app for Codex, Claude Code, Google Antigravity, and OpenCode. It launches the installed CLIs and uses their existing accounts and settings.
+TNIA is a desktop chat app for Codex, Claude Code, Google Antigravity, and OpenCode. It launches the installed CLIs using their existing sign-ins.
 
 ## Run the desktop app
 
@@ -15,7 +15,15 @@ On macOS, run desktop development from Terminal.app or a plain Ghostty tab outsi
 
 1. Install and sign in to the CLIs you want to use in your terminal.
 2. Open **Settings** in TNIA and click **Connect** next to each harness you want to use. If TNIA cannot find a CLI, enter its absolute executable path and try again. Antigravity requires `agy` version 1.5.24 or later.
-3. Choose a connected harness and search its models in the top bar. Select **CLI default** to use the harness’s configured model. Reopen a chat from the sidebar to continue the same CLI session.
+3. Choose a connected harness and search its models in the top bar. Select **CLI default** to let the CLI choose a model. Reopen a chat from the sidebar to continue its CLI session.
+
+## Chat with interactive previews
+
+Ask to see a pie chart, bar graph, or slider to get an [A2UI](https://a2ui.org/quickstart/) preview in the reply. The **Compare two charts** starter requests both charts with the same example. Slider changes stay in the preview and do not send another message.
+
+All four CLIs receive the shared [system prompt](system-prompt.md) and [A2UI catalog instructions](src-tauri/a2ui-prompt.md). TNIA starts each CLI with chat-only restrictions, so an assistant can discuss a plan without editing project files. Antigravity uses TNIA's own working directory to load the chat agent. OpenCode uses its existing sign-in with a separate configuration directory, so user plugins and MCP servers do not load through TNIA.
+
+When you continue a chat from before this update, TNIA starts a new CLI session with recent messages as context. The full transcript stays in TNIA.
 
 ## Organize chats
 
@@ -28,5 +36,3 @@ On macOS, run desktop development from Terminal.app or a plain Ghostty tab outsi
 Folders organize chats in TNIA. Moving a chat leaves its CLI session and working directory unchanged.
 
 TNIA saves folders, transcripts, drafts, connections, and model choices in `tnia.sqlite` in the desktop app’s data folder. The database stays on your device. Each CLI continues to manage its own credentials and session history.
-
-The app uses headless CLI mode. For tool actions that require interactive approval, use the provider’s terminal interface or configure its permissions there.

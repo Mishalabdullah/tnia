@@ -2,7 +2,7 @@ export const providers = {
   codex: { id: "codex", name: "Codex", binary: "codex", description: "Uses your existing OpenAI Codex CLI sign-in." },
   claude: { id: "claude", name: "Claude Code", binary: "claude", description: "Uses your existing Anthropic Claude Code sign-in." },
   antigravity: { id: "antigravity", name: "Antigravity", binary: "agy", description: "Uses your existing Google Antigravity CLI sign-in." },
-  opencode: { id: "opencode", name: "OpenCode", binary: "opencode", description: "Uses your existing OpenCode providers and configuration." },
+  opencode: { id: "opencode", name: "OpenCode", binary: "opencode", description: "Uses your existing OpenCode sign-in. Custom models defined in OpenCode configuration do not appear here." },
 } as const;
 
 export type Provider = keyof typeof providers;
@@ -28,6 +28,7 @@ export type Chat = {
   provider: Provider;
   model: string | null;
   sessionId: string | null;
+  chatOnlySession?: true;
   messages: { role: "user" | "assistant" | "notice"; text: string }[];
 };
 export type ModelOption = { id: string; name: string };
@@ -84,6 +85,7 @@ function isChat(value: unknown): value is StoredChat {
     && (value.projectId == null || typeof value.projectId === "string")
     && (value.workingDirectory == null || typeof value.workingDirectory === "string")
     && (value.sessionId === null || typeof value.sessionId === "string") && isProvider(value.provider)
+    && (value.chatOnlySession === undefined || value.chatOnlySession === true)
     && (value.model == null || typeof value.model === "string")
     && Array.isArray(value.messages) && value.messages.every((message: unknown) =>
       object(message) && (message.role === "user" || message.role === "assistant" || message.role === "notice")

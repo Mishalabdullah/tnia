@@ -33,12 +33,13 @@ pub async fn connect(
     provider: Provider,
     executable: &Path,
     folder: Option<&Path>,
+    opencode_config: &Path,
 ) -> Result<Vec<ModelOption>, String> {
     match provider {
         Provider::Codex => codex(executable, folder).await,
         Provider::Claude => claude(executable, folder).await,
         Provider::Antigravity => antigravity(executable, folder).await,
-        Provider::OpenCode => opencode(executable, folder).await,
+        Provider::OpenCode => opencode(executable, folder, opencode_config).await,
     }
 }
 
@@ -53,12 +54,10 @@ fn base_command(executable: &Path, folder: Option<&Path>) -> Command {
 
 async fn output(
     provider: &str,
-    executable: &Path,
+    mut command: Command,
     args: &[&str],
-    folder: Option<&Path>,
     limit: Duration,
 ) -> Result<std::process::Output, String> {
-    let mut command = base_command(executable, folder);
     command
         .args(args)
         .stdin(Stdio::null())
@@ -148,9 +147,8 @@ async fn finish_catalog(
 async fn codex(executable: &Path, folder: Option<&Path>) -> Result<Vec<ModelOption>, String> {
     let status = output(
         "Codex",
-        executable,
+        base_command(executable, folder),
         &["login", "status"],
-        folder,
         AUTH_TIMEOUT,
     )
     .await?;
@@ -334,9 +332,8 @@ fn parse_codex_page(result: &Value) -> Result<(Vec<ModelOption>, Option<String>)
 async fn claude(executable: &Path, folder: Option<&Path>) -> Result<Vec<ModelOption>, String> {
     let status = output(
         "Claude Code",
-        executable,
+        base_command(executable, folder),
         &["auth", "status"],
-        folder,
         AUTH_TIMEOUT,
     )
     .await?;
@@ -481,9 +478,8 @@ fn parse_claude_models(message: &Value) -> Result<Vec<ModelOption>, String> {
 async fn antigravity(executable: &Path, folder: Option<&Path>) -> Result<Vec<ModelOption>, String> {
     let output = output(
         "Antigravity",
-        executable,
+        base_command(executable, folder),
         &["models"],
-        folder,
         CATALOG_TIMEOUT,
     )
     .await?;
@@ -520,8 +516,20 @@ fn parse_agy_models(stdout: &str) -> Vec<ModelOption> {
     models
 }
 
-async fn opencode(executable: &Path, folder: Option<&Path>) -> Result<Vec<ModelOption>, String> {
-    let output = output("OpenCode", executable, &["models"], folder, CATALOG_TIMEOUT).await?;
+async fn opencode(
+    executable: &Path,
+    folder: Option<&Path>,
+    config_root: &Path,
+) -> Result<Vec<ModelOption>, String> {
+    let mut command = base_command(executable, folder);
+    crate::providers::isolate_opencode(&mut command, config_root);
+    let output = output(
+        "OpenCode",
+        command,
+        &["--standalone", "models"],
+        CATALOG_TIMEOUT,
+    )
+    .await?;
     if !output.status.success() {
         let detail = output_text(&output);
         return Err(if detail.is_empty() {

@@ -14,6 +14,38 @@ use tokio::{
 
 use crate::discovery;
 
+const CHAT_AGENT: &str = "tnia-chat";
+const SYSTEM_PROMPT: &str = concat!(
+    include_str!("../../system-prompt.md"),
+    "\n",
+    include_str!("../a2ui-prompt.md")
+);
+
+pub fn prepare_chat_workspace(folder: &Path) -> std::io::Result<()> {
+    let agent = folder.join(".agents/agents").join(CHAT_AGENT);
+    std::fs::create_dir_all(&agent)?;
+    let path = agent.join("agent.md");
+    let text = format!(
+        "---\nname: {CHAT_AGENT}\ndescription: TNIA chat\ntools: [finish]\n\
+         commandExecutionPolicy: \"off\"\nsubagent: false\n---\n{SYSTEM_PROMPT}"
+    );
+    if std::fs::read(&path).is_ok_and(|stored| stored == text.as_bytes()) {
+        return Ok(());
+    }
+    std::fs::write(path, text)
+}
+
+pub fn isolate_opencode(command: &mut Command, config_root: &Path) {
+    // Keep OpenCode's credential/data directory, but skip user and project extensions.
+    command
+        .env_remove("OPENCODE_CONFIG")
+        .env_remove("OPENCODE_CONFIG_CONTENT")
+        .env("XDG_CONFIG_HOME", config_root)
+        .env("OPENCODE_CONFIG_DIR", config_root.join("opencode"))
+        .env("OPENCODE_CONFIG_PROJECT_DISABLE", "1")
+        .env("OPENCODE_DISABLE_CLAUDE_CODE", "1");
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
@@ -67,6 +99,7 @@ impl Provider {
         session_id: Option<&str>,
         model: Option<&str>,
         executable: PathBuf,
+        opencode_config: &Path,
     ) -> Command {
         let mut command = Command::from(discovery::command(&executable));
         match self {
@@ -77,6 +110,38 @@ impl Provider {
                     "--skip-git-repo-check",
                     "--color",
                     "never",
+                    "--ignore-user-config",
+                    "--ignore-rules",
+                    "--sandbox",
+                    "read-only",
+                    "-c",
+                    "approval_policy=\"never\"",
+                    "-c",
+                    "mcp_servers={}",
+                    "-c",
+                    "project_doc_max_bytes=0",
+                    "-c",
+                    "web_search=\"disabled\"",
+                ]);
+                for feature in [
+                    "shell_tool",
+                    "unified_exec",
+                    "hooks",
+                    "plugins",
+                    "apps",
+                    "browser_use",
+                    "computer_use",
+                    "multi_agent",
+                    "multi_agent_v2",
+                ] {
+                    command.args(["--disable", feature]);
+                }
+                command.args([
+                    "-c",
+                    &format!(
+                        "instructions={}",
+                        serde_json::Value::String(SYSTEM_PROMPT.into())
+                    ),
                 ]);
                 if let Some(model) = model {
                     command.args(["--model", model]);
@@ -87,7 +152,26 @@ impl Provider {
                 command.arg("-");
             }
             Self::Claude => {
-                command.args(["--print", "--output-format", "stream-json", "--verbose"]);
+                command.args([
+                    "--print",
+                    "--output-format",
+                    "stream-json",
+                    "--verbose",
+                    "--system-prompt",
+                    SYSTEM_PROMPT,
+                    "--permission-mode",
+                    "plan",
+                    "--tools",
+                    "",
+                    "--strict-mcp-config",
+                    "--mcp-config",
+                    r#"{"mcpServers":{}}"#,
+                    "--setting-sources",
+                    "",
+                    "--settings",
+                    r#"{"disableAllHooks":true}"#,
+                    "--disable-slash-commands",
+                ]);
                 if let Some(model) = model {
                     command.args(["--model", model]);
                 }
@@ -101,6 +185,12 @@ impl Provider {
                     "stream-json",
                     "--output-format",
                     "stream-json",
+                    "--agent",
+                    CHAT_AGENT,
+                    "--disable-slash-commands",
+                    "--sandbox",
+                    "--settings",
+                    r#"{"agentMode":"plan","permissions":{"deny":["command(*)","write_file(*)","mcp(*)","execute_url(*)"]}}"#,
                 ]);
                 if let Some(model) = model {
                     command.args(["--model", model]);
@@ -110,7 +200,22 @@ impl Provider {
                 }
             }
             Self::OpenCode => {
-                command.args(["run", "--format", "json"]);
+                isolate_opencode(&mut command, opencode_config);
+                command
+                    .args(["run", "--standalone", "--format", "json", "--agent", CHAT_AGENT])
+                    .env(
+                        "OPENCODE_CONFIG_CONTENT",
+                        serde_json::json!({
+                            "agents": {
+                                CHAT_AGENT: {
+                                    "description": "TNIA chat",
+                                    "mode": "primary",
+                                    "system": SYSTEM_PROMPT,
+                                    "permissions": [{"action": "*", "resource": "*", "effect": "deny"}]
+                                }
+                            }
+                        }).to_string(),
+                    );
                 if let Some(model) = model {
                     command.args(["--model", model]);
                 }
@@ -138,7 +243,7 @@ fn supported_agy_version(version: &str) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct TurnRequest {
     pub id: String,
-    provider: Provider,
+    pub provider: Provider,
     prompt: String,
     pub folder: Option<PathBuf>,
     session_id: Option<String>,
@@ -317,6 +422,7 @@ impl Output {
 pub async fn run(
     request: &TurnRequest,
     folder: &Path,
+    opencode_config: &Path,
     mut cancelled: oneshot::Receiver<()>,
     emit: impl Fn(TurnEvent),
 ) -> Result<TurnResult, String> {
@@ -327,6 +433,7 @@ pub async fn run(
         request.session_id.as_deref(),
         request.model.as_deref(),
         executable,
+        opencode_config,
     );
     command
         .current_dir(folder)

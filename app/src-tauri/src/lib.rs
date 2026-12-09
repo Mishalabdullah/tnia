@@ -52,7 +52,16 @@ async fn connect_provider(
 ) -> Result<Vec<catalog::ModelOption>, String> {
     let folder = workspace_folder(&app, folder.as_deref())?;
     let executable = provider.executable(executable.as_deref()).await?;
-    catalog::connect(provider, &executable, Some(&folder)).await
+    let opencode_config = opencode_config(&app)?;
+    catalog::connect(provider, &executable, Some(&folder), &opencode_config).await
+}
+
+fn opencode_config(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?
+        .join("opencode-config"))
 }
 
 fn workspace_folder(app: &tauri::AppHandle, folder: Option<&Path>) -> Result<PathBuf, String> {
@@ -81,7 +90,16 @@ async fn run_turn(
     events: Channel<TurnEvent>,
 ) -> Result<TurnResult, String> {
     request.validate()?;
-    let folder = workspace_folder(&app, request.folder.as_deref())?;
+    let folder = if request.provider == Provider::Antigravity {
+        // Discover the TNIA agent without copying configuration into a user's project.
+        let folder = workspace_folder(&app, None)?;
+        providers::prepare_chat_workspace(&folder)
+            .map_err(|error| format!("Couldn't prepare Antigravity's chat agent: {error}"))?;
+        folder
+    } else {
+        workspace_folder(&app, request.folder.as_deref())?
+    };
+    let opencode_config = opencode_config(&app)?;
     let running = app.state::<RunningTurns>();
     let (stop, cancelled) = oneshot::channel();
     {
@@ -92,7 +110,7 @@ async fn run_turn(
         turns.insert(request.id.clone(), Some(stop));
     }
 
-    let result = providers::run(&request, &folder, cancelled, |event| {
+    let result = providers::run(&request, &folder, &opencode_config, cancelled, |event| {
         let _ = events.send(event);
     })
     .await;

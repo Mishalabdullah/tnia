@@ -2,6 +2,7 @@ import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount,
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace } from "./workspace";
 import type { Chat, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
+import A2uiMessage from "./A2uiMessage";
 import ChatFolders from "./ChatFolders";
 import Icon from "./Icon";
 import "./App.css";
@@ -14,9 +15,9 @@ function newId() {
 }
 
 const prompts = [
-  { icon: "search", title: "Explore the codebase", prompt: "Give me a tour of this codebase and point out the main entry points." },
-  { icon: "code", title: "Review my changes", prompt: "Review my current changes and flag bugs or missing tests." },
-  { icon: "spark", title: "Plan a feature", prompt: "Help me plan a feature for this project. Start by asking what I want to build." },
+  { icon: "chat", title: "Explain a topic", prompt: "Explain why the Moon has phases in plain language." },
+  { icon: "spark", title: "Compare two charts", prompt: "What's the difference between a pie chart and a bar graph? Show both using the same example." },
+  { icon: "check", title: "Make a plan", prompt: "Help me make a realistic one-week plan to learn a new skill. Ask me which skill first." },
 ] as const;
 
 function App() {
@@ -32,7 +33,7 @@ function App() {
   const [draftFolder, setDraftFolder] = createSignal<string | null>(null);
   const [collapsedFolders, setCollapsedFolders] = createSignal(initial.view.collapsedFolders);
   const [drafts, setDrafts] = createSignal(initial.drafts);
-  const [running, setRunning] = createSignal<Partial<Record<string, { text: string; stopping: boolean }>>>({});
+  const [running, setRunning] = createSignal<Partial<Record<string, { text: string; phase: "streaming" | "stopping" | "saving" }>>>({});
   const [connecting, setConnecting] = createSignal<Partial<Record<Provider, boolean>>>({});
   const [connectionErrors, setConnectionErrors] = createSignal<Partial<Record<Provider, string>>>({});
   const [modelMenu, setModelMenu] = createSignal(false);
@@ -92,6 +93,10 @@ function App() {
   const draftKey = () => chat()?.id ?? `new:${activeFolderId() ?? ""}`;
   const draft = () => drafts()[draftKey()] ?? "";
   const currentRun = () => running()[chat()?.id ?? ""];
+  const activeResponse = () => {
+    const run = currentRun();
+    return run?.phase === "saving" ? undefined : run;
+  };
   const validModel = () => model() === null || connection()?.models.some(({ id }) => id === model());
   const canSend = () => Boolean(desktop && storageReady() && draft().trim() && !currentRun() && connection() && validModel());
   const connectHint = () => {
@@ -343,10 +348,19 @@ function App() {
     const executable = paths()[selected];
     const current = chat();
     const item: Chat = current ?? {
-      id: newId(), title: text.replace(/\s+/g, " ").slice(0, 58),
+      id: newId(), title: Array.from(text.replace(/\s+/g, " ")).slice(0, 58).join(""),
       folderId: activeFolderId(), workingDirectory: null, provider: selected, model: model(), sessionId: null, messages: [],
     };
     const { id } = item;
+    // A CLI can keep the old system prompt when it resumes a pre-update session.
+    const sessionId = item.chatOnlySession ? item.sessionId : null;
+    const history = sessionId ? [] : item.messages
+      .filter(({ role }) => role !== "notice")
+      .slice(-12)
+      .map(({ role, text }) => ({ role, text: Array.from(text).slice(-1_500).join("") }));
+    const prompt = history.length
+      ? `Recent chat history for context (JSON):\n${JSON.stringify(history)}\n\nCurrent user message:\n${text}`
+      : text;
     batch(() => {
       setError("");
       updateDraft("");
@@ -355,12 +369,12 @@ function App() {
         ...items.filter((other) => other.id !== id),
       ]);
       setActiveChat(id);
-      setRunning((items) => ({ ...items, [id]: { text: "", stopping: false } }));
+      setRunning((items) => ({ ...items, [id]: { text: "", phase: "streaming" } }));
     });
 
     try {
       if (!await saveWorkspace(workspace())) throw new Error("The message wasn't sent because TNIA couldn't save it to SQLite.");
-      if (running()[id]?.stopping) {
+      if (running()[id]?.phase === "stopping") {
         updateChat(id, (previous) => ({
           ...previous, messages: [...previous.messages, { role: "notice", text: "Response stopped." }],
         }));
@@ -370,11 +384,11 @@ function App() {
       const events = new Channel<TurnEvent>();
       events.onmessage = (event) => {
         if (event.kind === "session") {
-          updateChat(id, (previous) => ({ ...previous, sessionId: event.id }));
+          updateChat(id, (previous) => ({ ...previous, sessionId: event.id, chatOnlySession: true }));
         } else {
           setRunning((items) => {
             const pending = items[id];
-            if (!pending) return items;
+            if (!pending || pending.phase === "saving") return items;
             return { ...items, [id]: { ...pending, text: pending.text + event.text } };
           });
         }
@@ -382,14 +396,14 @@ function App() {
 
       const result = await invoke<TurnResult>("run_turn", {
         request: {
-          id, provider: selected, prompt: text, folder: item.workingDirectory,
-          sessionId: item.sessionId, executable, model: item.model,
+          id, provider: selected, prompt, folder: item.workingDirectory,
+          sessionId, executable, model: item.model,
         },
         events,
       });
       updateChat(id, (previous) => ({
         ...previous,
-        sessionId: result.sessionId ?? previous.sessionId,
+        ...(result.sessionId ? { sessionId: result.sessionId, chatOnlySession: true } : {}),
         messages: [
           ...previous.messages,
           ...(result.text ? [{ role: "assistant" as const, text: result.text }] : []),
@@ -407,6 +421,7 @@ function App() {
         ],
       }));
     } finally {
+      setRunning((items) => ({ ...items, [id]: { text: "", phase: "saving" } }));
       await saveWorkspace(workspace());
       setRunning(({ [id]: _, ...rest }) => rest);
     }
@@ -415,15 +430,15 @@ function App() {
   async function stop() {
     const id = activeChat();
     const pending = currentRun();
-    if (!id || !pending || pending.stopping) return;
-    setRunning((items) => ({ ...items, [id]: { ...pending, stopping: true } }));
+    if (!id || !pending || pending.phase !== "streaming") return;
+    setRunning((items) => ({ ...items, [id]: { ...pending, phase: "stopping" } }));
     try {
       await invoke("stop_turn", { id });
     } catch (reason) {
       setError(String(reason));
       setRunning((items) => {
         const pending = items[id];
-        return pending ? { ...items, [id]: { ...pending, stopping: false } } : items;
+        return pending?.phase === "stopping" ? { ...items, [id]: { ...pending, phase: "streaming" } } : items;
       });
     }
   }
@@ -551,16 +566,27 @@ function App() {
         </header>
         <Show when={chat()} fallback={
           <section class="empty-state">
-            <span class="empty-mark"><Icon name="terminal" /></span>
+            <span class="empty-mark"><Icon name="chat" /></span>
             <div class="empty-copy">
-              <h1>{folder() ? folder()?.name : "Where should we begin?"}</h1>
-              <p>{folder() ? "Start a new chat in this folder, or drag an existing chat into it." : "Your coding agents, together in one workspace."}</p>
+              <h1>{folder()?.name ?? "What would you like to explore?"}</h1>
+              <p>{!connection()
+                ? "Connect an installed CLI to start chatting with the account you already use."
+                : folder()
+                  ? "New chats you start here are saved in this folder."
+                  : "Ask a question, work through a plan, or see an idea as a chart."}</p>
             </div>
-            <div class="suggestions">
-              <For each={prompts}>{(item) =>
-                <button class="suggestion" disabled={!storageReady()} onClick={() => { updateDraft(item.prompt); focusComposer(); }}><Icon name={item.icon} />{item.title}</button>
-              }</For>
-            </div>
+            <Show when={connection()} fallback={
+              <button type="button" class="empty-connect" disabled={!storageReady()} onClick={openSettings}>
+                <Icon name="settings" /> Connect a provider
+              </button>
+            }>
+              <div class="suggestions">
+                <For each={prompts}>{(item) =>
+                  <button type="button" class="suggestion" disabled={!storageReady()}
+                    onClick={() => { updateDraft(item.prompt); focusComposer(); }}><Icon name={item.icon} />{item.title}</button>
+                }</For>
+              </div>
+            </Show>
           </section>
         }>
           {(item) =>
@@ -569,11 +595,16 @@ function App() {
                 <For each={item().messages}>{(message) =>
                   <article class={`message message-${message.role}`}>
                     <div class="message-label">{message.role === "assistant" ? providers[item().provider].name : message.role === "user" ? "You" : "Run status"}</div>
-                    <div class="message-text">{message.text}</div>
+                    <Show when={message.role === "assistant"} fallback={<div class="message-text">{message.text}</div>}>
+                      <A2uiMessage text={message.text} />
+                    </Show>
                   </article>
                 }</For>
-                <Show when={currentRun()}>
-                  {(run) => <article class="message message-assistant"><div class="message-label">{providers[item().provider].name}</div><div class="message-text">{run().text || (run().stopping ? "Stopping…" : "Working…")}</div></article>}
+                <Show when={activeResponse()}>
+                  {(run) => <article class="message message-assistant">
+                    <div class="message-label">{providers[item().provider].name}</div>
+                    <A2uiMessage text={run().text || (run().phase === "stopping" ? "Stopping…" : "Working…")} streaming />
+                  </article>}
                 </Show>
                 <div ref={transcriptEnd} />
               </div>
@@ -590,7 +621,7 @@ function App() {
             </div>
           </Show>
           <form class="composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-            <textarea ref={editor} aria-label="Message" placeholder="Message your coding agent…" rows={2}
+            <textarea ref={editor} aria-label="Message" placeholder="Ask a question or start a conversation…" rows={2}
               value={draft()} onInput={(event) => updateDraft(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.isComposing && canSend()) {
@@ -602,8 +633,8 @@ function App() {
               <div class="composer-context">
                 <Show when={folder()}>{(item) => <span title={folderPath()}><Icon name={item().icon} /> {item().name}</span>}</Show>
               </div>
-              <Show when={currentRun()} fallback={<button class="send-button" type="submit" aria-label="Send message" title="Send message" disabled={!canSend()}><Icon name="arrow" /></button>}>
-                {(run) => <button class="send-button" type="button" aria-label="Stop response" title="Stop response" disabled={run().stopping} onClick={stop}><Icon name="stop" /></button>}
+              <Show when={activeResponse()} fallback={<button class="send-button" type="submit" aria-label="Send message" title="Send message" disabled={!canSend()}><Icon name="arrow" /></button>}>
+                {(run) => <button class="send-button" type="button" aria-label="Stop response" title="Stop response" disabled={run().phase === "stopping"} onClick={stop}><Icon name="stop" /></button>}
               </Show>
             </div>
           </form>
@@ -621,7 +652,7 @@ function App() {
 
       <dialog class="modal" ref={settings} aria-labelledby="settings-title" onClose={focusComposer}>
         <div class="modal-header">
-          <div><h2 id="settings-title">Provider settings</h2><p>Use the accounts already signed in through your local CLIs.</p></div>
+          <div><h2 id="settings-title">Provider settings</h2><p>Install a supported CLI and sign in there first. TNIA uses that same account.</p></div>
           <button class="icon-button" aria-label="Close settings" onClick={() => settings.close()}><Icon name="close" /></button>
         </div>
         <form onSubmit={(event) => event.preventDefault()}>
