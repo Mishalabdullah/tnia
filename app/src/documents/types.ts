@@ -12,6 +12,7 @@ export type DocumentSummary = { id: string; title: string; kind: DocumentContent
 export type RecoveryDraft = { id: string; baseRevision: number; title: string; content: DocumentContent };
 export type LocalDocument = { summary: DocumentSummary; content: DocumentContent; recovery?: RecoveryDraft };
 export type ArtifactOrigin = { chatId: string; messageId: string; fenceOrdinal: number };
+export type ArtifactOwner = Pick<ArtifactOrigin, "chatId" | "messageId">;
 
 export function validTitle(title: string) {
   return Boolean(title.trim()) && Array.from(title).length <= 120 && !/[\p{Cc}]/u.test(title);

@@ -3,13 +3,11 @@ import { createSignal } from "solid-js";
 import type { Accessor } from "solid-js";
 import { newId } from "../localId";
 import {
-  contentProblem, decodeDocument, decodeSummary, isDocumentRevision, maxHtmlBytes, validTitle,
+  contentProblem, decodeDocument, isDocumentRevision, validTitle,
 } from "./types";
-import type { ArtifactOrigin, DocumentContent, DocumentSummary, LocalDocument } from "./types";
+import type { ArtifactOrigin, ArtifactOwner, DocumentContent, DocumentSummary, LocalDocument } from "./types";
 import type { ArtifactOffer } from "./artifactOffer";
-import { emptyWord, maxDocxBytes } from "./wordModel";
 import { sanitizeWordHtml } from "./wordHtml";
-import { runWordWorker } from "./wordWorkerClient";
 
 type SaveStatus = { kind: "saved" } | { kind: "saving" }
   | { kind: "failed"; message: string; backedUp: boolean }
@@ -33,10 +31,9 @@ type Pane = { kind: "closed" } | { kind: "opening"; title: string }
   | { kind: "open"; session: DocumentSession; autoPreview: boolean };
 
 const untitled = { html: "Untitled HTML", word: "Untitled Word document", pdf: "Untitled PDF" };
-const starter = "<h1>Untitled HTML</h1>\n<p>Start writing here.</p>\n";
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-function createSession(document: LocalDocument, onSaved: (summary: DocumentSummary) => void): DocumentSession {
+function createSession(document: LocalDocument): DocumentSession {
   const { id, kind } = document.summary;
   const draftId = newId();
   const recovered = document.recovery;
@@ -95,7 +92,6 @@ function createSession(document: LocalDocument, onSaved: (summary: DocumentSumma
         saved = snapshot;
         staged = undefined;
         backupId = undefined;
-        onSaved({ id, kind, title: saved.title, revision });
       }
       setStatus({ kind: "saved" });
       return true;
@@ -149,39 +145,12 @@ function createSession(document: LocalDocument, onSaved: (summary: DocumentSumma
   };
 }
 
-export function createDocumentStore() {
-  const [summaries, setSummaries] = createSignal<DocumentSummary[]>([]);
-  const [listError, setListError] = createSignal<string>();
+export function createDocumentStore(onRecoveryCopy?: (summary: DocumentSummary, origin: ArtifactOwner) => Promise<void>) {
   const [pane, setPane] = createSignal<Pane>({ kind: "closed" });
   const sessions = new Map<string, DocumentSession>();
+  const origins = new Map<string, ArtifactOwner>();
   let opening: AbortController | undefined;
   let returnFocus: HTMLElement | undefined;
-
-  function remember(summary: DocumentSummary) {
-    setSummaries((items) => items.some(({ id }) => id === summary.id)
-      ? items.map((item) => item.id === summary.id && item.revision <= summary.revision ? summary : item)
-      : [summary, ...items]);
-  }
-
-  async function loadList() {
-    setListError(undefined);
-    try {
-      const result = await invoke<unknown>("list_documents");
-      if (!Array.isArray(result)) throw new Error("The local document list has an unrecognized format.");
-      const listed = result.map(decodeSummary);
-      setSummaries((items) => {
-        const newer = new Map(items.map((item) => [item.id, item]));
-        const merged = listed.map((item) => {
-          const known = newer.get(item.id);
-          newer.delete(item.id);
-          return known && known.revision > item.revision ? known : item;
-        });
-        return [...newer.values(), ...merged];
-      });
-    } catch (reason) {
-      setListError(errorMessage(reason));
-    }
-  }
 
   function discardSavedSessions() {
     const current = pane();
@@ -203,13 +172,12 @@ export function createDocumentStore() {
     setPane({ kind: "opening", title });
     try {
       const document = await load(request.signal);
-      remember(document.summary);
       if (request.signal.aborted) return;
       const existing = sessions.get(document.summary.id);
       if (existing) {
         activate(existing);
       } else {
-        const session = createSession(document, remember);
+        const session = createSession(document);
         sessions.set(session.id, session);
         activate(session);
       }
@@ -231,7 +199,7 @@ export function createDocumentStore() {
   }
 
   return {
-    summaries, listError, loadList, pane,
+    pane,
     hasUnprotectedDraft: () => Array.from(sessions.values()).some((session) => session.unprotected()),
     async autoOpenWebsite(offer: ArtifactOffer, origin: ArtifactOrigin, stillSelected: () => boolean) {
       const expected = pane();
@@ -240,15 +208,19 @@ export function createDocumentStore() {
       const previousDraft = expected.kind === "open" ? expected.session.draft() : undefined;
       try {
         const document = await create(newId(), { title: offer.title, content: { kind: "html", source: offer.source } }, origin);
-        remember(document.summary);
+        origins.set(document.summary.id, origin);
         if (!stillSelected() || pane() !== expected || (expected.kind === "open"
           && (expected.session.status().kind !== "saved" || expected.session.draft() !== previousDraft))) return;
-        const session = sessions.get(document.summary.id) ?? createSession(document, remember);
+        const session = sessions.get(document.summary.id) ?? createSession(document);
         sessions.set(session.id, session);
         returnFocus = undefined;
         activate(session, true);
       } catch (reason) {
-        if (stillSelected() && pane() === expected) setListError(`Couldn't open the page automatically: ${errorMessage(reason)} Open its artifact card to retry.`);
+        if (stillSelected() && pane() === expected) setPane({
+          kind: "error", title: offer.title,
+          message: `Couldn't open the page automatically: ${errorMessage(reason)} Open its artifact card to retry.`,
+          retry: () => { this.close(false); void this.autoOpenWebsite(offer, origin, stillSelected); },
+        });
       }
     },
     close(restoreFocus = true) {
@@ -259,7 +231,8 @@ export function createDocumentStore() {
       returnFocus = undefined;
       if (restoreFocus) queueMicrotask(() => { if (target?.isConnected) target.focus(); });
     },
-    open(summary: DocumentSummary, trigger: HTMLElement) {
+    open(summary: DocumentSummary, trigger: HTMLElement, origin?: ArtifactOwner) {
+      if (origin) origins.set(summary.id, origin);
       returnFocus = trigger;
       const existing = sessions.get(summary.id);
       if (existing) {
@@ -287,36 +260,15 @@ export function createDocumentStore() {
             sourceId: session.id, document: { id, ...draft, title },
           }))
           : await create(id, { ...draft, title });
-        remember(copy.summary);
+        const origin = origins.get(session.id);
+        if (origin) {
+          if (!onRecoveryCopy) throw new Error("Keep this draft open until its recovery copy can be linked to the chat.");
+          await onRecoveryCopy(copy.summary, origin);
+          origins.set(copy.summary.id, origin);
+        }
         await session.discardBackup();
         sessions.delete(session.id);
         return copy;
-      });
-    },
-    newDocument(kind: "html" | "word", trigger: HTMLElement) {
-      returnFocus = trigger;
-      const id = newId();
-      const content: DocumentContent = kind === "html" ? { kind, source: starter } : emptyWord();
-      void show(untitled[kind], () => create(id, { title: untitled[kind], content }));
-    },
-    importFile(file: File, trigger: HTMLElement) {
-      returnFocus = trigger;
-      const id = newId();
-      void show(file.name, async (signal) => {
-        const name = file.name.replace(/\.(?:html?|docx|pdf)$/i, "").replace(/[\p{Cc}]/gu, " ").trim();
-        if (/\.pdf$/i.test(file.name)) {
-          const title = Array.from(name).slice(0, 120).join("") || untitled.pdf;
-          const { importPdf } = await import("./pdfRuntime");
-          const envelope = await importPdf(file, id, title, signal);
-          signal.throwIfAborted();
-          return decodeDocument(await invoke<unknown>("import_pdf_document", envelope));
-        }
-        const content = await importContent(file, signal);
-        const problem = contentProblem(content);
-        if (problem) throw new Error(problem);
-        const title = Array.from(name).slice(0, 120).join("") || untitled[content.kind];
-        signal.throwIfAborted();
-        return create(id, { title, content });
       });
     },
     openOffer(offer: ArtifactOffer, origin: ArtifactOrigin, trigger: HTMLElement, saveChat: () => Promise<boolean>) {
@@ -336,7 +288,9 @@ export function createDocumentStore() {
           content = { kind: "html", source: offer.source };
         }
         signal.throwIfAborted();
-        return create(id, { title: offer.title, content }, origin);
+        const document = await create(id, { title: offer.title, content }, origin);
+        origins.set(document.summary.id, origin);
+        return document;
       });
     },
   };
@@ -345,24 +299,4 @@ export function createDocumentStore() {
 export function titleChange(raw: string, previous: string, kind: DocumentContent["kind"]) {
   const title = raw.trim() || untitled[kind];
   return validTitle(title) ? title : previous;
-}
-
-async function importContent(file: File, signal: AbortSignal): Promise<DocumentContent> {
-  if (/\.docx$/i.test(file.name)) {
-    if (file.size > maxDocxBytes) throw new Error("Word files must be 8 MiB or smaller.");
-    const converted = await runWordWorker({ kind: "import", bytes: await file.arrayBuffer() }, signal);
-    if (converted.kind !== "imported") throw new Error("The conversion did not return Word content.");
-    const { wordBodyFromSafeHtml } = await import("./wordEditorSchema");
-    return {
-      kind: "word", schemaVersion: 1, body: wordBodyFromSafeHtml(converted.html), warnings: converted.warnings,
-    };
-  }
-  if (!/\.html?$/i.test(file.name)) throw new Error("Choose a .pdf, .docx, .html, or .htm file.");
-  if (file.size > maxHtmlBytes) throw new Error("HTML files must be 256 KiB or smaller.");
-  const bytes = await file.arrayBuffer();
-  try {
-    return { kind: "html", source: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) };
-  } catch {
-    throw new Error("Save the HTML file as UTF-8 and import it again.");
-  }
 }

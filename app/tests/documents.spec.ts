@@ -19,7 +19,20 @@ const offer = [
   "```",
 ].join("\n");
 
-async function openWorkspace(page: Page, response = "", connected = true) {
+const draftOffer = (kind: "html" | "word") => "```tnia-artifact\n" + JSON.stringify({
+  version: 1, kind, title: kind === "html" ? "Untitled HTML" : "Untitled Word document",
+  source: kind === "html" ? "<h1>Untitled HTML</h1>\n<p>Start writing here.</p>\n" : "<p></p>",
+}) + "\n```";
+
+async function createChatArtifact(page: Page) {
+  await page.getByRole("textbox", { name: "Message" }).fill("Create my design");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Preparing artifact…").first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+  await page.getByRole("button", { name: /Open HTML artifact|Open Word draft/ }).click();
+}
+
+async function openWorkspace(page: Page, response = draftOffer("html"), connected = true, harness = false) {
   await page.addInitScript(({ response, connected }) => {
     if (window.top !== window) return;
     type FixtureDocument = LocalDocument & { origin?: ArtifactOrigin };
@@ -40,6 +53,8 @@ async function openWorkspace(page: Page, response = "", connected = true) {
     let failWorkspace = false;
     let holdWorkspace = false;
     let holdUpload = false;
+    let failCreate = false;
+    window.addEventListener("fail-create", () => { failCreate = true; });
     window.addEventListener("fail-workspace-save", () => { failWorkspace = true; });
     window.addEventListener("recover-workspace-save", () => { failWorkspace = false; });
     window.addEventListener("hold-workspace-save", () => { holdWorkspace = true; });
@@ -166,6 +181,7 @@ async function openWorkspace(page: Page, response = "", connected = true) {
             case "open_document":
               return withRecovery(documents[args.id]);
             case "create_document": {
+              if (failCreate) { failCreate = false; throw new Error("Artifact SQLite unavailable"); }
               const { id, title, content, origin } = args.document;
               const previous = origin && Object.values(documents).find((item) =>
                 JSON.stringify(item.origin) === JSON.stringify(origin));
@@ -235,8 +251,8 @@ async function openWorkspace(page: Page, response = "", connected = true) {
       "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-src 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'",
     } });
   });
-  await page.goto("/");
-  await expect(page.getByRole("button", { name: "New HTML" })).toBeEnabled();
+  await page.goto(harness ? "http://127.0.0.1:14826/" : "/");
+  await expect(page.getByRole("button", { name: harness ? "Reader fixture" : "New chat", exact: true })).toBeEnabled();
 }
 
 test("creates, renames, previews and reopens an editable local HTML document", async ({ page }) => {
@@ -247,7 +263,7 @@ test("creates, renames, previews and reopens an editable local HTML document", a
     outbound.push(route.request().url());
     return route.abort();
   });
-  await page.getByRole("button", { name: "New HTML" }).click();
+  await createChatArtifact(page);
   const title = page.getByRole("textbox", { name: "Document title" });
   await title.fill("Release notes");
   await title.press("Enter");
@@ -256,7 +272,7 @@ test("creates, renames, previews and reopens an editable local HTML document", a
     + '<script>document.body.textContent = "Script ran";</script>'
     + '<img src="https://tnia-preview-probe.invalid/image"><a href="https://tnia-preview-probe.invalid/">Link text</a>';
   await source.fill(code);
-  await expect(page.getByRole("button", { name: "Release notes" })).toBeVisible();
+  await expect(page.locator(".sidebar").getByText("Release notes", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("log")).toBeVisible();
 
   await page.getByRole("tab", { name: "Code" }).focus();
@@ -277,16 +293,16 @@ test("creates, renames, previews and reopens an editable local HTML document", a
   await expect(page.getByRole("log")).toBeHidden();
   await page.getByRole("button", { name: "Back to chat" }).click();
   await expect(page.getByRole("log")).toBeVisible();
-  await expect(page.getByRole("button", { name: "New HTML" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Untitled HTML Open HTML artifact" })).toBeFocused();
   await page.reload();
-  await page.getByRole("button", { name: "Release notes" }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue(code);
 });
 
 test("resizes real pane bounds with pointer capture and keyboard, persists preference and fits narrow mode", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await openWorkspace(page);
-  await page.getByRole("button", { name: "New HTML" }).click();
+  await createChatArtifact(page);
   const divider = page.getByRole("separator", { name: "Resize document pane" });
   const pane = page.getByRole("complementary", { name: "Document pane" });
   await divider.focus();
@@ -307,7 +323,7 @@ test("resizes real pane bounds with pointer capture and keyboard, persists prefe
   await expect.poll(async () => Math.round((await pane.boundingBox())?.width ?? 0)).toBe(543);
   await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-workspace") ?? "{}").workspace?.view.documentWidth)).toBe(543);
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML", exact: false }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(pane).toHaveCSS("flex-basis", "543px");
   await page.setViewportSize({ width: 1000, height: 800 });
   await expect.poll(async () => Math.round((await pane.boundingBox())?.width ?? 0)).toBeLessThan(543);
@@ -324,7 +340,7 @@ test("fixture-isolated preview visibly retains root/body CSS, grids and colors w
   await openWorkspace(page);
   const outbound: string[] = [];
   await page.route("https://preview-security.invalid/**", (route) => { outbound.push(route.request().url()); return route.abort(); });
-  await page.getByRole("button", { name: "New HTML" }).click();
+  await createChatArtifact(page);
   await page.getByRole("textbox", { name: "HTML source" }).fill(`<!doctype html><html class="theme"><head><style>
     @import "https://preview-security.invalid/import";
     @font-face {font-family:bad;src:url(https://preview-security.invalid/font)}
@@ -579,34 +595,34 @@ test("PDF attachment timeout covers stalled text extraction after successful loa
 
 test("recovers a backed-up draft after a write failure and reload", async ({ page }) => {
   await openWorkspace(page);
-  await page.getByRole("button", { name: "New HTML" }).click();
+  await createChatArtifact(page);
   const source = page.getByRole("textbox", { name: "HTML source" });
   await expect(source).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("fail-save")));
   await source.fill("<p>Keep my draft</p>");
   await expect(page.getByRole("alert")).toContainText("SQLite temporarily unavailable");
   await page.getByRole("button", { name: "Back to chat" }).click();
-  await page.getByRole("button", { name: "Untitled HTML" }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>Keep my draft</p>");
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML" }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>Keep my draft</p>");
   await expect(page.getByText("Recovered draft", { exact: true })).toBeVisible();
   await source.fill("<p>Latest recovered draft</p>");
   await expect(page.getByText("Recovered draft", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML" }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>Latest recovered draft</p>");
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByText("Saved on this Mac")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML" }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>Latest recovered draft</p>");
 });
 
 test("warns when draft staging fails and retries without losing the visible edits", async ({ page }) => {
   await openWorkspace(page);
-  await page.getByRole("button", { name: "New HTML" }).click();
+  await createChatArtifact(page);
   const source = page.getByRole("textbox", { name: "HTML source" });
   await expect(source).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("fail-stage")));
@@ -619,32 +635,144 @@ test("warns when draft staging fails and retries without losing the visible edit
   });
   expect(protectedUnload).toBe(true);
   await page.getByRole("button", { name: "Back to chat" }).click();
-  await page.getByRole("button", { name: "Untitled HTML" }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>Not yet backed up</p>");
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByText("Saved on this Mac")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML" }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>Not yet backed up</p>");
 });
 
 test("preserves the newer saved version and lets a recovered conflict become a copy", async ({ page }) => {
   await openWorkspace(page);
-  await page.getByRole("button", { name: "New HTML" }).click();
+  await createChatArtifact(page);
   const source = page.getByRole("textbox", { name: "HTML source" });
   await expect(source).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("external-document-save")));
   await source.fill("<p>Local conflicting edit</p>");
   await expect(page.getByRole("alert")).toContainText("A newer saved version exists");
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML", exact: true }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>Local conflicting edit</p>");
   await expect(page.getByRole("button", { name: "Retry save" })).toHaveCount(0);
   await page.getByRole("button", { name: "Save edits as copy" }).click();
   await expect(page.getByRole("textbox", { name: "Document title" })).toHaveValue("Untitled HTML (copy)");
   await expect(source).toHaveValue("<p>Local conflicting edit</p>");
-  await page.getByRole("button", { name: "Untitled HTML", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Untitled HTML (copy) Open recovery copy" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to chat" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Untitled HTML (copy) Open recovery copy" }).click();
+  await expect(source).toHaveValue("<p>Local conflicting edit</p>");
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue("<p>External winner</p>");
+});
+
+for (const request of ["Create a landing page for my product", "Design a UI card"]) {
+  test(`${request}: opens a styled chat-owned artifact without a global library`, async ({ page }) => {
+    const response = "```tnia-artifact\n" + JSON.stringify({
+      version: 1, kind: "html", title: "Product design",
+      source: "<!doctype html><html><head><style>body{background:#123456;color:white}.card{display:grid;padding:24px}</style></head><body><main class='card'><h1>Product design</h1><p>Made for this chat</p></main></body></html>",
+    }) + "\n```";
+    await openWorkspace(page, response);
+    const orphan = {
+      summary: { id: "a".repeat(32), title: "Stored orphan", kind: "html", revision: 1 },
+      content: { kind: "html", source: "<p>Do not delete me</p>" },
+    };
+    await page.evaluate((orphan) => sessionStorage.setItem("fixture-documents", JSON.stringify({ [orphan.summary.id]: orphan })), orphan);
+    await page.reload();
+    const sidebar = page.locator(".sidebar");
+    const noLibrary = async () => {
+      await expect(sidebar.getByText(/^(Documents|New HTML|New Word|Import file…|Stored orphan|Product design)$/)).toHaveCount(0);
+      await expect(sidebar.locator(".document-navigation,.document-list,.document-link")).toHaveCount(0);
+      await expect(page.getByLabel("Select an HTML, Word, or PDF file")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeVisible();
+    };
+    await noLibrary();
+    await page.getByRole("textbox", { name: "Message" }).fill(request);
+    await page.getByRole("button", { name: "Send message" }).click();
+    const pane = page.getByRole("complementary", { name: "Document pane" });
+    await expect(page.getByText("Preparing artifact…")).toBeVisible();
+    await expect(pane).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+    await expect(pane).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
+    const preview = page.frameLocator('iframe[title="HTML preview"]');
+    await expect(preview.locator("body")).toHaveCSS("background-color", "rgb(18, 52, 86)");
+    await expect(preview.locator(".card")).toHaveCSS("display", "grid");
+    await noLibrary();
+    await page.getByRole("tab", { name: "Code", exact: true }).click();
+    const source = page.getByRole("textbox", { name: "HTML source" });
+    await source.fill("<h1>My saved design</h1>");
+    await expect(page.getByText("Saved on this Mac")).toBeVisible();
+    await page.getByRole("button", { name: "Back to chat" }).click();
+    const card = page.getByRole("button", { name: "Product design Open HTML artifact" });
+    await card.click();
+    await expect(source).toHaveValue("<h1>My saved design</h1>");
+    await page.getByRole("button", { name: "New chat", exact: true }).click();
+    await expect(pane).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    await page.getByRole("textbox", { name: "Message" }).fill("Another chat");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Preparing artifact…")).toBeVisible();
+    await page.getByRole("button", { name: "Test chat", exact: true }).click();
+    await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+    await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
+    await expect(pane).toHaveCount(0);
+    await card.click();
+    await expect(source).toHaveValue("<h1>My saved design</h1>");
+    await page.getByRole("button", { name: "Another chat", exact: true }).click();
+    await expect(pane).toHaveCount(0);
+    await card.click();
+    await expect(source).not.toHaveValue("<h1>My saved design</h1>");
+    await page.getByRole("button", { name: "Test chat", exact: true }).click();
+    await expect(pane).toHaveCount(0);
+    await page.reload();
+    await card.click();
+    await expect(source).toHaveValue("<h1>My saved design</h1>");
+    const documents = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-documents") ?? "{}"));
+    expect(documents[orphan.summary.id]).toEqual(orphan);
+    expect(Object.values(documents)).toHaveLength(3);
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-commands") ?? "[]").includes("list_documents"))).toBe(false);
+    await noLibrary();
+  });
+}
+
+test("automatic artifact failures appear in the viewer and retry through the owning card", async ({ page }) => {
+  await openWorkspace(page, offer);
+  await page.evaluate(() => window.dispatchEvent(new Event("fail-create")));
+  await page.getByRole("textbox", { name: "Message" }).fill("Design my landing page");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Preparing artifact…").first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+  await expect(page.getByRole("alert")).toContainText("Artifact SQLite unavailable");
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Back to chat" }).click();
+  await page.getByRole("button", { name: "Launch page Open HTML artifact" }).click();
+  await expect(page.getByRole("textbox", { name: "HTML source" })).toHaveValue("<h1>Offer body</h1>");
+});
+
+test("failed chat linking retains the original recovery draft until a copy is safely linked", async ({ page }) => {
+  await openWorkspace(page);
+  await createChatArtifact(page);
+  const source = page.getByRole("textbox", { name: "HTML source" });
+  await page.evaluate(() => window.dispatchEvent(new Event("external-document-save")));
+  await source.fill("<p>Never lose this conflict</p>");
+  await expect(page.getByRole("alert")).toContainText("A newer saved version exists");
+  await page.evaluate(() => window.dispatchEvent(new Event("fail-workspace-save")));
+  await page.getByRole("button", { name: "Save edits as copy" }).click();
+  await expect(page.getByText("Save the chat before closing this recovery copy.", { exact: false })).toBeVisible();
+  const drafts = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-drafts") ?? "{}"));
+  expect(JSON.stringify(drafts)).toContain("Never lose this conflict");
+  await page.reload();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
+  await expect(source).toHaveValue("<p>Never lose this conflict</p>");
+  await page.getByRole("button", { name: "Save edits as copy" }).click();
+  await expect(page.getByRole("button", { name: "Untitled HTML (copy) Open recovery copy" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Untitled HTML (copy) Open recovery copy" }).click();
+  await expect(source).toHaveValue("<p>Never lose this conflict</p>");
 });
 
 test("opens only valid completed offers explicitly and reuses the edited artifact", async ({ page }) => {
@@ -669,7 +797,7 @@ test("opens only valid completed offers explicitly and reuses the edited artifac
   await page.reload();
   await card.click();
   await expect(source).toHaveValue("<h1>My edited copy</h1>");
-  await expect(page.getByRole("button", { name: "Launch page", exact: true })).toHaveCount(1);
+  await expect(page.locator(".sidebar").getByRole("button", { name: "Launch page", exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Back to chat" }).click();
   await message.fill("Continue");
@@ -695,7 +823,7 @@ test("does not enable artifact offers on a stopped response", async ({ page }) =
 });
 
 test("imports only explicitly chosen, bounded UTF-8 HTML", async ({ page }) => {
-  await openWorkspace(page);
+  await openWorkspace(page, "", false, true);
   const picker = page.getByLabel("Select an HTML, Word, or PDF file");
   await picker.setInputFiles({ name: "oversize.html", mimeType: "text/html", buffer: Buffer.alloc(256 * 1024 + 1) });
   await expect(page.getByRole("alert")).toContainText("256 KiB");
@@ -705,10 +833,10 @@ test("imports only explicitly chosen, bounded UTF-8 HTML", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "HTML source" })).toHaveValue("  <h1>Café</h1>\n\n");
 });
 
-test("creates, formats, saves and reopens a Word draft without a provider", async ({ page }) => {
+test("formats, saves and reopens a chat-owned Word draft", async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 520 });
-  await openWorkspace(page, "", false);
-  await page.getByRole("button", { name: "New Word" }).click();
+  await openWorkspace(page, draftOffer("word"));
+  await createChatArtifact(page);
   const title = page.getByRole("textbox", { name: "Document title" });
   await title.fill("Local report");
   await title.press("Enter");
@@ -724,14 +852,14 @@ test("creates, formats, saves and reopens a Word draft without a provider", asyn
   await expect(body.locator("strong")).toHaveText("Bold draft");
   await expect(page.getByText("Saved on this Mac")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Local report", exact: true }).click();
+  await page.getByRole("button", { name: "Untitled Word document Open Word draft" }).click();
   await expect(title).toHaveValue("Local report");
   await expect(body.locator("strong")).toHaveText("Bold draft");
 });
 
 test("imports a Word package, edits it, exports real DOCX and imports the copy", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const source = await Packer.toBuffer(new Document({
     sections: [{ children: [
       new Paragraph({ text: "Original heading", heading: HeadingLevel.HEADING_1 }),
@@ -783,14 +911,14 @@ test("imports a Word package, edits it, exports real DOCX and imports the copy",
 
 test("discarding a recovered draft requires confirmation and retains the saved version", async ({ page }) => {
   await openWorkspace(page);
-  await page.getByRole("button", { name: "New HTML" }).click();
+  await createChatArtifact(page);
   const source = page.getByRole("textbox", { name: "HTML source" });
   await expect(source).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("fail-save")));
   await source.fill("<p>Abandoned edit</p>");
   await expect(page.getByRole("alert")).toContainText("backed up on this Mac");
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML", exact: true }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await page.getByRole("button", { name: "Discard draft…" }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(source).toHaveValue("<p>Abandoned edit</p>");
@@ -799,14 +927,14 @@ test("discarding a recovered draft requires confirmation and retains the saved v
   await expect(source).toHaveValue(/Start writing here/);
   await expect(page.getByText("Saved on this Mac")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Untitled HTML", exact: true }).click();
+  await page.getByRole("button", { name: "Untitled HTML Open HTML artifact" }).click();
   await expect(source).toHaveValue(/Start writing here/);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("recovers Word rich text after a failed autosave and saves it on explicit retry", async ({ page }) => {
-  await openWorkspace(page, "", false);
-  await page.getByRole("button", { name: "New Word" }).click();
+  await openWorkspace(page, draftOffer("word"));
+  await createChatArtifact(page);
   const body = page.getByRole("textbox", { name: "Word document body" });
   await expect(body).toBeVisible();
   await body.click();
@@ -815,19 +943,19 @@ test("recovers Word rich text after a failed autosave and saves it on explicit r
   await page.keyboard.insertText("Recover this emphasis");
   await expect(page.getByRole("alert")).toContainText("backed up on this Mac");
   await page.reload();
-  await page.getByRole("button", { name: "Untitled Word document", exact: true }).click();
+  await page.getByRole("button", { name: "Untitled Word document Open Word draft" }).click();
   await expect(body.locator("em")).toHaveText("Recover this emphasis");
   await expect(page.getByText("Recovered draft", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByText("Saved on this Mac")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Untitled Word document", exact: true }).click();
+  await page.getByRole("button", { name: "Untitled Word document Open Word draft" }).click();
   await expect(body.locator("em")).toHaveText("Recover this emphasis");
 });
 
 test("rejects invalid rich-text changes instead of showing unsaved content as saved", async ({ page }) => {
-  await openWorkspace(page, "", false);
-  await page.getByRole("button", { name: "New Word" }).click();
+  await openWorkspace(page, draftOffer("word"));
+  await createChatArtifact(page);
   const body = page.getByRole("textbox", { name: "Word document body" });
   await body.click();
   await page.keyboard.insertText("Valid text");
@@ -839,7 +967,7 @@ test("rejects invalid rich-text changes instead of showing unsaved content as sa
   await expect(body).toHaveText("Valid text");
   await expect(page.getByText("Saved on this Mac")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Untitled Word document", exact: true }).click();
+  await page.getByRole("button", { name: "Untitled Word document Open Word draft" }).click();
   await expect(body).toHaveText("Valid text");
 });
 
@@ -890,7 +1018,7 @@ async function zipFixture(parts: [string, string][]) {
 }
 
 test("bounds DOCX archives and rejects unsafe XML and paths before conversion", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const picker = page.getByLabel("Select an HTML, Word, or PDF file");
   const cases: { name: string; parts?: [string, string][]; bytes?: Buffer; error: string }[] = [
     { name: "oversize", bytes: Buffer.alloc(8 * 1024 * 1024 + 1), error: "8 MiB" },
@@ -913,7 +1041,7 @@ test("bounds DOCX archives and rejects unsafe XML and paths before conversion", 
 });
 
 test("rejects inconsistent ZIP size metadata before importing a forged package", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const forged = await zipFixture([["word/document.xml", "<x>" + "x".repeat(4 * 1024 * 1024) + "</x>"]]);
   let patched = false;
   for (let index = 0; index < forged.length - 46; index++) {
@@ -932,7 +1060,7 @@ test("rejects inconsistent ZIP size metadata before importing a forged package",
 });
 
 test("DOCX external relationships and image bytes are omitted without network access", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const requests: string[] = [];
   await page.route("https://word-probe.invalid/**", (route) => {
     requests.push(route.request().url());
@@ -972,7 +1100,7 @@ async function savedPdf(page: Page) {
 }
 test("reads and selects rotated cropped PDF pages, changes zoom and reopens immutable originals", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const workers: string[] = [];
   page.on("worker", (worker) => workers.push(worker.url()));
   await importPdfFixture(page);
@@ -1024,7 +1152,7 @@ test("reads and selects rotated cropped PDF pages, changes zoom and reopens immu
 });
 
 test("rejects malformed, huge-page, too-many-page and oversized PDFs before storing a document", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   for (const [name, error] of [
     ["truncated.pdf", /Invalid PDF/i], ["501-pages.pdf", /1–500 pages/], ["huge-page.pdf", /metadata.*invalid/i],
   ] satisfies [string, RegExp][]) {
@@ -1045,13 +1173,13 @@ test("rejects malformed, huge-page, too-many-page and oversized PDFs before stor
 });
 
 test("PDF actions and scripts stay inert and no document data enters provider calls", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const remote: string[] = [];
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.dismiss(); });
   await page.route("**/*", (route) => {
     const url = route.request().url();
-    if (!url.startsWith("http://127.0.0.1:14825/")) { remote.push(url); return route.abort(); }
+    if (!url.startsWith("http://127.0.0.1:14826/")) { remote.push(url); return route.abort(); }
     return route.continue();
   });
   await importPdfFixture(page, "active-content.pdf");
@@ -1068,7 +1196,7 @@ test("PDF actions and scripts stay inert and no document data enters provider ca
 });
 
 test("rapid PDF page and zoom changes cancel old work and closing releases its worker", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await importPdfFixture(page);
@@ -1087,7 +1215,7 @@ test("rapid PDF page and zoom changes cancel old work and closing releases its w
 });
 
 test("cancelling a PDF import tears down the pending worker without creating a document", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   const held: import("@playwright/test").Route[] = [];
   await page.route("**/*pdf.worker*", (route) => { held.push(route); });
   await page.getByLabel("Select an HTML, Word, or PDF file").setInputFiles(pdfFixture("geometry.pdf"));
@@ -1100,7 +1228,7 @@ test("cancelling a PDF import tears down the pending worker without creating a d
 });
 
 test("PDF title conflicts recover as an asset-owning copy without changing either original", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   await importPdfFixture(page);
   const initial = await savedPdf(page);
   await page.evaluate(() => window.dispatchEvent(new Event("external-document-save")));
@@ -1127,7 +1255,7 @@ test("PDF title conflicts recover as an asset-owning copy without changing eithe
 });
 
 test("caps PDF backing canvases before allocation and keeps fit-width usable on large pages", async ({ page }) => {
-  await openWorkspace(page, "", false);
+  await openWorkspace(page, "", false, true);
   await importPdfFixture(page, "large-page.pdf");
   const zoom = page.getByRole("combobox", { name: "PDF zoom" });
   await zoom.selectOption("4");

@@ -3,7 +3,7 @@ import A2uiMessage from "./A2uiMessage";
 import Icon from "./Icon";
 import { providers, type Chat } from "./workspace";
 import type { ArtifactOffer } from "./documents/artifactOffer";
-import type { ArtifactOrigin } from "./documents/types";
+import type { ArtifactOrigin, ArtifactOwner, DocumentSummary } from "./documents/types";
 
 const followDistance = 72;
 
@@ -11,6 +11,7 @@ export default function ChatTranscript(props: {
   chat: Chat;
   response?: { text: string; phase: "streaming" | "stopping" };
   onOpenArtifact: (offer: ArtifactOffer, origin: ArtifactOrigin, trigger: HTMLButtonElement) => void;
+  onOpenRecoveryCopy: (summary: DocumentSummary, origin: ArtifactOwner, trigger: HTMLButtonElement) => void;
 }) {
   const chatId = createMemo(() => props.chat.id);
   const [following, setFollowing] = createSignal(true);
@@ -68,6 +69,13 @@ export default function ChatTranscript(props: {
                 <div class="message-label">{message.role === "assistant" ? providers[props.chat.provider].name : message.role === "user" ? "You" : "Run status"}</div>
                 <Show when={message.role === "assistant"} fallback={<div class="message-text">{message.text}</div>}>
                   <A2uiMessage text={message.text} onOpenArtifact={open} />
+                  <For each={message.role === "assistant" ? message.recoveryCopies : []}>{(copy) =>
+                    <button type="button" class="artifact-offer" onClick={(event) => {
+                      if (message.role === "assistant" && message.artifactId) props.onOpenRecoveryCopy(copy, {
+                        chatId: chatId(), messageId: message.artifactId,
+                      }, event.currentTarget);
+                    }}>{copy.title} Open recovery copy</button>
+                  }</For>
                 </Show>
                 <Show when={message.role === "user" && message.attachments?.length}>
                   <ul class="sent-attachments"><For each={message.role === "user" ? message.attachments : []}>

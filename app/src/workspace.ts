@@ -1,5 +1,6 @@
 import { isLocalId } from "./localId";
 import { isAttachmentRef, type AttachmentRef } from "./attachments";
+import { decodeSummary, type DocumentSummary } from "./documents/types";
 
 export const providers = {
   codex: { id: "codex", name: "Codex", binary: "codex", description: "Uses your existing OpenAI Codex CLI sign-in." },
@@ -23,7 +24,7 @@ export const folderIcons = {
 export type FolderIcon = keyof typeof folderIcons;
 export type Folder = { id: string; name: string; parentId: string | null; icon: FolderIcon };
 export type ChatMessage =
-  | { role: "assistant"; text: string; artifactId?: string }
+  | { role: "assistant"; text: string; artifactId?: string; recoveryCopies?: DocumentSummary[] }
   | { role: "user"; text: string; attachments?: AttachmentRef[] }
   | { role: "notice"; text: string };
 
@@ -85,7 +86,7 @@ function isFolder(value: unknown): value is Folder {
 
 type StoredChat = Omit<Chat, "folderId" | "workingDirectory" | "model" | "messages"> & {
   folderId?: string | null; projectId?: string | null; workingDirectory?: string | null; model?: string | null;
-  messages: { role: ChatMessage["role"]; text: string; artifactId?: unknown; attachments?: unknown }[];
+  messages: { role: ChatMessage["role"]; text: string; artifactId?: unknown; attachments?: unknown; recoveryCopies?: unknown }[];
 };
 
 function isChat(value: unknown): value is StoredChat {
@@ -137,8 +138,11 @@ export function decodeWorkspace(saved: unknown): Workspace {
   const existingFolder = (id: unknown) => typeof id === "string" && indexed.has(id) ? id : null;
   const chats = saved.chats.map(({ folderId, projectId, workingDirectory, model, messages, ...item }): Chat => ({
     ...item,
-    messages: messages.map(({ role, text, artifactId, attachments }): ChatMessage =>
-      role === "assistant" && isLocalId(artifactId) ? { role, text, artifactId }
+    messages: messages.map(({ role, text, artifactId, attachments, recoveryCopies }): ChatMessage =>
+      role === "assistant" && isLocalId(artifactId) ? {
+        role, text, artifactId,
+        recoveryCopies: Array.isArray(recoveryCopies) ? recoveryCopies.map(decodeSummary) : [],
+      }
         : role === "user" ? { role, text, attachments: Array.isArray(attachments) ? attachments.filter(isAttachmentRef).slice(0, 8) : [] }
         : { role, text }),
     folderId: existingFolder(folderId === undefined ? projectId : folderId),

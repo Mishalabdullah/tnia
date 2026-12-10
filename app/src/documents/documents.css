@@ -1,52 +1,8 @@
-.document-navigation {
-  padding-bottom: 9px;
-  border-bottom: 1px solid var(--border);
-}
-
-.document-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 0 2px;
-}
-
-.document-actions .nav-item {
-  width: auto;
-  min-height: 30px;
-  padding: 0 6px;
-  gap: 4px;
-  font-size: 12px;
-}
-
-.document-actions svg {
-  width: 14px;
-  height: 14px;
-}
-
-.document-list {
-  max-height: 156px;
-  margin: 2px 0 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.document-link[aria-current="page"] {
-  color: var(--text);
-  background: var(--accent-wash);
-}
-
-.document-link span,
 .document-heading {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.document-list-error {
-  margin: 6px 8px;
-  color: var(--danger);
 }
 
 .document-pane {
@@ -208,8 +164,7 @@
   overflow-wrap: anywhere;
 }
 
-.document-error button,
-.document-list-error button {
+.document-error button {
   flex: none;
   text-decoration: underline;
 }

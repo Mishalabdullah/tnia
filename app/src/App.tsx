@@ -5,7 +5,7 @@ import type { Chat, ChatMessage, Connections, Folder, ModelOption, Provider, Tur
 import ChatFolders from "./ChatFolders";
 import ChatTranscript from "./ChatTranscript";
 import { firstHtmlOffer, hasArtifactOffer, omitArtifactBodies } from "./documents/artifactOffer";
-import { DocumentNavigation, DocumentPane } from "./documents/DocumentPane";
+import { DocumentPane } from "./documents/DocumentPane";
 import { createDocumentStore } from "./documents/store";
 import { newId } from "./localId";
 import { prepareAttachment, type AttachmentJob, type AttachmentRef } from "./attachments";
@@ -16,7 +16,7 @@ const availableProviders = Object.values(providers);
 type ActiveResponse = { text: string; phase: "streaming" | "stopping" };
 type RunningResponse = ActiveResponse | { text: ""; phase: "saving" };
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
-const chatPromptVersion = 7;
+const chatPromptVersion = 8;
 
 const prompts = [
   { icon: "chat", title: "Explain a topic", prompt: "Explain why the Moon has phases in plain language." },
@@ -54,7 +54,17 @@ function App() {
   const [error, setError] = createSignal("");
   const [storageError, setStorageError] = createSignal("");
   const [storageReady, setStorageReady] = createSignal(!desktop);
-  const documents = createDocumentStore();
+  const documents = createDocumentStore(async (summary, origin) => {
+    const owner = chats().find((item) => item.id === origin.chatId);
+    if (!owner?.messages.some((message) => message.role === "assistant" && message.artifactId === origin.messageId)) {
+      throw new Error("The owning chat is unavailable. Your original draft is still backed up.");
+    }
+    updateChat(origin.chatId, (chat) => ({
+      ...chat, messages: chat.messages.map((message) => message.role === "assistant" && message.artifactId === origin.messageId
+        ? { ...message, recoveryCopies: [...(message.recoveryCopies ?? []), summary] } : message),
+    }));
+    if (!await saveWorkspace(workspace())) throw new Error("Save the chat before closing this recovery copy. Your original draft is still backed up.");
+  });
   let settings!: HTMLDialogElement;
   let settingsTrigger: HTMLElement | undefined;
   let editor!: HTMLTextAreaElement;
@@ -150,10 +160,6 @@ function App() {
       if (lastSaved) void saveWorkspace(snapshot);
       else lastSaved = snapshot;
     }
-  });
-
-  createEffect(() => {
-    if (desktop && storageReady()) void documents.loadList();
   });
 
   createEffect(() => {
@@ -617,7 +623,6 @@ function App() {
           <button class="sidebar-action" title={newChatLabel()} disabled={!storageReady()}
             onClick={() => newChat(activeFolderId())}><Icon name="edit" /><span>{newChatLabel()}</span></button>
           <nav class="sidebar-scroll">
-            <DocumentNavigation store={documents} ready={desktop && storageReady()} />
             <ChatFolders folders={folders()} chats={chats()} selectedFolder={activeFolderId()} selectedChat={activeChat()}
               collapsed={collapsedFolders()} ready={storageReady()} onToggle={toggleFolder} onNewChat={newChat}
               onOpenChat={openChat} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} onMoveChat={moveChat} />
@@ -756,6 +761,7 @@ function App() {
           </section>
         }>
           {(item) => <ChatTranscript chat={item()} response={activeResponse()}
+            onOpenRecoveryCopy={(summary, origin, trigger) => documents.open(summary, trigger, origin)}
             onOpenArtifact={(offer, origin, trigger) =>
               documents.openOffer(offer, origin, trigger, () => saveWorkspace(workspace()))} />}
         </Show>

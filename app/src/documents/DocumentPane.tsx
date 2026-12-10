@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, lazy, Match, onCleanup, onMount, Show, Suspense, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, lazy, Match, onCleanup, onMount, Show, Suspense, Switch } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import { newId } from "../localId";
 import Icon from "../Icon";
@@ -10,56 +10,6 @@ type Store = ReturnType<typeof createDocumentStore>;
 const WordEditor = lazy(() => import("./WordEditor"));
 const PdfReader = lazy(() => import("./PdfReader"));
 const documentLabels = { html: { name: "HTML artifact", icon: "code" }, word: { name: "Word document", icon: "book" }, pdf: { name: "PDF reading copy", icon: "book" } } satisfies Record<DocumentSession["kind"], { name: string; icon: "code" | "book" }>;
-
-export function DocumentNavigation(props: { store: Store; ready: boolean }) {
-  let picker!: HTMLInputElement;
-  let importButton!: HTMLButtonElement;
-  const pane = props.store.pane;
-  const summaryById = createMemo(() => new Map(props.store.summaries().map((item) => [item.id, item])));
-  const selectedId = () => {
-    const view = pane();
-    return view.kind === "open" ? view.session.id : undefined;
-  };
-  return (
-    <section class="sidebar-section document-navigation" aria-labelledby="documents-heading">
-      <h2 id="documents-heading" class="section-heading">Documents</h2>
-      <div class="document-actions">
-        <button type="button" class="nav-item" disabled={!props.ready}
-          onClick={(event) => props.store.newDocument("html", event.currentTarget)}>
-          <Icon name="plus" /> New HTML
-        </button>
-        <button type="button" class="nav-item" disabled={!props.ready}
-          onClick={(event) => props.store.newDocument("word", event.currentTarget)}>
-          <Icon name="plus" /> New Word
-        </button>
-        <button ref={importButton} type="button" class="nav-item" disabled={!props.ready}
-          onClick={() => picker.click()}>Import file…</button>
-        <input ref={picker} hidden type="file" aria-label="Select an HTML, Word, or PDF file" accept=".html,.htm,.docx,.pdf"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) props.store.importFile(file, importButton);
-          }} />
-      </div>
-      <Show when={props.store.listError()}>
-        {(message) => <p class="document-list-error" role="alert">{message()}{" "}
-          <button type="button" onClick={() => void props.store.loadList()}>Retry</button></p>}
-      </Show>
-      <Show when={props.store.summaries().length}>
-        <ul class="document-list">
-          <For each={props.store.summaries().map(({ id }) => id)}>{(id) => {
-            const summary = () => summaryById().get(id);
-            return <Show when={summary()}>{(item) => <li><button type="button" class="nav-item document-link"
-              aria-current={selectedId() === id ? "page" : undefined} title={item().title}
-              onClick={(event) => props.store.open(item(), event.currentTarget)}>
-              <Icon name={documentLabels[item().kind].icon} /><span>{item().title}</span>
-            </button></li>}</Show>;
-          }}</For>
-        </ul>
-      </Show>
-    </section>
-  );
-}
 
 function HtmlEditor(props: { session: DocumentSession; autoPreview: boolean }) {
   const [tab, setTab] = createSignal<"code" | "preview">(props.autoPreview ? "preview" : "code");

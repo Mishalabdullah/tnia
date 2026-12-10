@@ -7,7 +7,7 @@
     "predev": "node scripts/pdf-resources.mjs",
     "prebuild": "node scripts/pdf-resources.mjs",
     "prestart": "node scripts/pdf-resources.mjs",
-    "pretest": "npm run build",
+    "pretest": "npm run build && vite build --config tests/harness/vite.config.ts",
     "start": "vite",
     "dev": "vite",
     "build": "vite build",

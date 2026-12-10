@@ -9,8 +9,11 @@ export default defineConfig({
     { name: "chromium", use: { browserName: "chromium" } },
     { name: "webkit", use: { browserName: "webkit" } },
   ],
-  webServer: {
+  webServer: [{
     command: "npm run serve -- --host 127.0.0.1 --port 14825 --strictPort",
     url,
-  },
+  }, {
+    command: "vite preview --config tests/harness/vite.config.ts --host 127.0.0.1 --port 14826 --strictPort",
+    url: "http://127.0.0.1:14826",
+  }],
 });
