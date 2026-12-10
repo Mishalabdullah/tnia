@@ -10,7 +10,7 @@ export default defineConfig({
     { name: "webkit", use: { browserName: "webkit" } },
   ],
   webServer: {
-    command: "npm run dev -- --host 127.0.0.1 --port 14825 --bypass-lock",
+    command: "npm run serve -- --host 127.0.0.1 --port 14825 --strictPort",
     url,
   },
 });

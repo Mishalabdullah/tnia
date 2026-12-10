@@ -1,7 +1,10 @@
 import { For, Match, Switch, createMemo, createSignal, onMount } from "solid-js";
 import ChatMarkdown from "./ChatMarkdown";
+import Icon from "./Icon";
 import { bindingKey, dataKey, finite, readData, readResult, record } from "./a2uiValues";
 import type { ResultText, SurfaceData } from "./a2uiValues";
+import { messageFences } from "./messageFences";
+import { artifactFence, parseArtifactOffer, type ArtifactOffer } from "./documents/artifactOffer";
 
 type Point = { label: string; value: number };
 type Chart = { title: string; points: Point[] };
@@ -15,7 +18,9 @@ type Node =
   | ({ kind: "BarChart" | "PieChart" } & Chart);
 
 type Surface = { root: Node; initialData: SurfaceData };
-type Part = { kind: "text"; text: string } | { kind: "surface"; surface: Surface } | { kind: "invalid" };
+type Part = { kind: "text"; text: string } | { kind: "surface"; surface: Surface } | { kind: "invalid" }
+  | { kind: "artifact"; offer: ArtifactOffer; ordinal: number };
+type OpenArtifact = (offer: ArtifactOffer, ordinal: number, trigger: HTMLButtonElement) => void;
 
 function parseSurface(source: string): Surface | undefined {
   if (source.length > 32_768) return;
@@ -132,34 +137,30 @@ function parseSurface(source: string): Surface | undefined {
   if (root && visited.size === byId.size) return { root, initialData };
 }
 
-function splitMessage(text: string, streaming: boolean): Part[] {
+function splitMessage(text: string, streaming: boolean, offers: boolean): Part[] {
   const parts: Part[] = [];
-  const fences = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)(?:\r?\n|$)/gm;
-  const preparing: Part = { kind: "text", text: "Preparing interactive preview…" };
   let offset = 0;
-  let open: { marker: string; preview: boolean; start: number; content: number } | undefined;
-  for (const fence of text.matchAll(fences)) {
-    const [line, marker, info] = fence;
-    const start = fence.index;
-    if (!open) {
-      if (marker[0] === "`" && info.includes("`")) continue;
-      open = { marker, preview: marker === "```" && info.trim() === "a2ui", start, content: start + line.length };
-      continue;
+  for (const fence of messageFences(text)) {
+    const preview = fence.marker === "```" && fence.info === "a2ui";
+    let part: Part | undefined;
+    if (preview && (streaming || fence.close)) {
+      const surface = !streaming && fence.close ? parseSurface(text.slice(fence.content, fence.close.start)) : undefined;
+      part = streaming ? { kind: "text", text: "Preparing interactive preview…" }
+        : surface ? { kind: "surface", surface } : { kind: "invalid" };
+    } else if (fence.info === artifactFence) {
+      if (streaming) {
+        part = { kind: "text", text: "Preparing artifact…" };
+      } else if (offers && fence.close) {
+        const offer = parseArtifactOffer(text.slice(fence.content, fence.close.start), fence.ordinal);
+        if (offer) part = { kind: "artifact", offer, ordinal: fence.ordinal };
+      }
     }
-    if (marker[0] !== open.marker[0] || marker.length < open.marker.length || info.trim()) continue;
-    if (open.preview) {
-      if (open.start > offset) parts.push({ kind: "text", text: text.slice(offset, open.start) });
-      const surface = streaming ? undefined : parseSurface(text.slice(open.content, start));
-      parts.push(streaming ? preparing : surface ? { kind: "surface", surface } : { kind: "invalid" });
-      offset = start + line.length;
-    }
-    open = undefined;
+    if (!part) continue;
+    if (fence.start > offset) parts.push({ kind: "text", text: text.slice(offset, fence.start) });
+    parts.push(part);
+    offset = fence.close?.end ?? text.length;
   }
-
-  // In a completed reply, leave an unclosed block and its remainder as ordinary text.
-  const end = streaming && open?.preview ? open.start : text.length;
-  if (offset < end) parts.push({ kind: "text", text: text.slice(offset, end) });
-  if (end < text.length) parts.push(preparing);
+  if (offset < text.length) parts.push({ kind: "text", text: text.slice(offset) });
   return parts;
 }
 
@@ -304,8 +305,8 @@ function Preview({ surface }: { surface: Surface }) {
   return <div class="a2ui-surface"><Widget node={surface.root} state={state} /></div>;
 }
 
-export default function A2uiMessage(props: { text: string; streaming?: boolean }) {
-  const parts = createMemo(() => splitMessage(props.text, props.streaming ?? false));
+export default function A2uiMessage(props: { text: string; streaming?: boolean; onOpenArtifact?: OpenArtifact }) {
+  const parts = createMemo(() => splitMessage(props.text, props.streaming ?? false, Boolean(props.onOpenArtifact)));
   return <For each={parts()}>{(part) =>
     <Switch>
       <Match when={part.kind === "text" && part.text}>
@@ -313,6 +314,14 @@ export default function A2uiMessage(props: { text: string; streaming?: boolean }
       </Match>
       <Match when={part.kind === "surface" && part.surface}>
         {(surface) => <Preview surface={surface()} />}
+      </Match>
+      <Match when={part.kind === "artifact" && part}>
+        {(artifact) => <button class="artifact-offer" type="button"
+          onClick={(event) => props.onOpenArtifact?.(artifact().offer, artifact().ordinal, event.currentTarget)}>
+          <Icon name={artifact().offer.kind === "html" ? "code" : "book"} />
+          <span><strong>{artifact().offer.title}</strong>
+            <small>{artifact().offer.kind === "html" ? "Open HTML artifact" : "Open Word draft"}</small></span>
+        </button>}
       </Match>
       <Match when={part.kind === "invalid"}><div class="message-text">This interactive preview could not be displayed.</div></Match>
     </Switch>

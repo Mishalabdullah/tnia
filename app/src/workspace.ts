@@ -1,3 +1,5 @@
+import { isLocalId } from "./localId";
+
 export const providers = {
   codex: { id: "codex", name: "Codex", binary: "codex", description: "Uses your existing OpenAI Codex CLI sign-in." },
   claude: { id: "claude", name: "Claude Code", binary: "claude", description: "Uses your existing Anthropic Claude Code sign-in." },
@@ -19,6 +21,9 @@ export const folderIcons = {
 
 export type FolderIcon = keyof typeof folderIcons;
 export type Folder = { id: string; name: string; parentId: string | null; icon: FolderIcon };
+export type ChatMessage =
+  | { role: "assistant"; text: string; artifactId?: string }
+  | { role: "user" | "notice"; text: string };
 
 export type Chat = {
   id: string;
@@ -29,7 +34,7 @@ export type Chat = {
   model: string | null;
   sessionId: string | null;
   chatPromptVersion?: number;
-  messages: { role: "user" | "assistant" | "notice"; text: string }[];
+  messages: ChatMessage[];
 };
 export type ModelOption = { id: string; name: string };
 export type Connection = { models: ModelOption[]; model: string | null };
@@ -43,7 +48,7 @@ export type Workspace = {
   connections: Connections;
   defaultProvider: Provider | null;
   drafts: Record<string, string>;
-  view: { chatId: string | null; folderId: string | null; collapsedFolders: string[]; provider: Provider | null; sidebar: boolean };
+  view: { chatId: string | null; folderId: string | null; collapsedFolders: string[]; provider: Provider | null; sidebar: boolean; documentWidth?: number };
 };
 
 export const legacyStorageKey = "tnia.workspace.v1";
@@ -75,8 +80,9 @@ function isFolder(value: unknown): value is Folder {
     && (value.parentId === null || typeof value.parentId === "string") && isFolderIcon(value.icon);
 }
 
-type StoredChat = Omit<Chat, "folderId" | "workingDirectory" | "model"> & {
+type StoredChat = Omit<Chat, "folderId" | "workingDirectory" | "model" | "messages"> & {
   folderId?: string | null; projectId?: string | null; workingDirectory?: string | null; model?: string | null;
+  messages: { role: ChatMessage["role"]; text: string; artifactId?: unknown }[];
 };
 
 function isChat(value: unknown): value is StoredChat {
@@ -126,8 +132,10 @@ export function decodeWorkspace(saved: unknown): Workspace {
     return trail.length && trail[0].parentId === null ? folder : { ...folder, parentId: null };
   });
   const existingFolder = (id: unknown) => typeof id === "string" && indexed.has(id) ? id : null;
-  const chats = saved.chats.map(({ folderId, projectId, workingDirectory, model, ...item }): Chat => ({
+  const chats = saved.chats.map(({ folderId, projectId, workingDirectory, model, messages, ...item }): Chat => ({
     ...item,
+    messages: messages.map(({ role, text, artifactId }): ChatMessage =>
+      role === "assistant" && isLocalId(artifactId) ? { role, text, artifactId } : { role, text }),
     folderId: existingFolder(folderId === undefined ? projectId : folderId),
     workingDirectory: workingDirectory === undefined ? legacyPaths.get(projectId ?? "") ?? null : workingDirectory,
     model: model ?? null,
@@ -164,6 +172,8 @@ export function decodeWorkspace(saved: unknown): Workspace {
       collapsedFolders: [...new Set(collapsed.filter((id): id is string => existingFolder(id) !== null))],
       provider: isProvider(view.provider) ? view.provider : defaultProvider,
       sidebar: view.sidebar !== false,
+      documentWidth: typeof view.documentWidth === "number" && Number.isInteger(view.documentWidth)
+        && view.documentWidth >= 320 && view.documentWidth <= 1600 ? view.documentWidth : 480,
     },
   };
 }

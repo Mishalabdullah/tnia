@@ -1,0 +1,118 @@
+.word-tools {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.word-formatting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.word-formatting button {
+  min-width: 26px;
+  min-height: 28px;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.word-formatting button:hover,
+.word-formatting button[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--text);
+}
+
+.word-formatting button:disabled {
+  opacity: 0.45;
+}
+
+.word-export {
+  min-height: 30px;
+  padding: 2px 9px;
+  font-size: 12px;
+}
+
+.word-message,
+.word-warnings {
+  flex: 0 0 auto;
+  max-height: 35%;
+  margin: 4px 12px;
+  padding: 5px 8px;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.word-warnings summary {
+  cursor: pointer;
+}
+
+.word-warnings ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.word-error {
+  color: var(--danger);
+  background: var(--danger-wash);
+}
+
+.word-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+}
+
+.word-editor .tiptap {
+  min-height: 275px;
+  padding: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.word-editor .tiptap:focus {
+  border-color: var(--accent-line);
+}
+
+.word-editor p {
+  margin: 0 0 0.6em;
+}
+
+.word-editor h1,
+.word-editor h2,
+.word-editor h3 {
+  margin: 0.45em 0;
+  line-height: 1.2;
+}
+
+.word-editor table {
+  display: table;
+  width: 100%;
+  margin: 0.65em 0;
+  border-collapse: collapse;
+}
+
+.word-editor th,
+.word-editor td {
+  min-width: 36px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-strong);
+  text-align: start;
+  vertical-align: top;
+}
+
+.word-editor th {
+  background: var(--accent-wash);
+}

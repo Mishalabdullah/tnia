@@ -2,12 +2,15 @@ import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show }
 import A2uiMessage from "./A2uiMessage";
 import Icon from "./Icon";
 import { providers, type Chat } from "./workspace";
+import type { ArtifactOffer } from "./documents/artifactOffer";
+import type { ArtifactOrigin } from "./documents/types";
 
 const followDistance = 72;
 
 export default function ChatTranscript(props: {
   chat: Chat;
   response?: { text: string; phase: "streaming" | "stopping" };
+  onOpenArtifact: (offer: ArtifactOffer, origin: ArtifactOrigin, trigger: HTMLButtonElement) => void;
 }) {
   const chatId = createMemo(() => props.chat.id);
   const [following, setFollowing] = createSignal(true);
@@ -31,6 +34,12 @@ export default function ChatTranscript(props: {
     scrollToLatest();
   }
 
+  function openArtifact(messageId: string) {
+    const id = chatId();
+    return (offer: ArtifactOffer, fenceOrdinal: number, trigger: HTMLButtonElement) =>
+      props.onOpenArtifact(offer, { chatId: id, messageId, fenceOrdinal }, trigger);
+  }
+
   createEffect(() => {
     chatId();
     setFollowing(true);
@@ -52,14 +61,17 @@ export default function ChatTranscript(props: {
       <div class="chat-scroll" ref={viewport} role="region" aria-label="Conversation history" tabIndex={0}
         onScroll={updateFollowing}>
         <div class="transcript" ref={transcript} aria-label="Chat transcript" role="log">
-          <For each={props.chat.messages}>{(message) =>
-            <article class={`message message-${message.role}`}>
-              <div class="message-label">{message.role === "assistant" ? providers[props.chat.provider].name : message.role === "user" ? "You" : "Run status"}</div>
-              <Show when={message.role === "assistant"} fallback={<div class="message-text">{message.text}</div>}>
-                <A2uiMessage text={message.text} />
-              </Show>
-            </article>
-          }</For>
+          <For each={props.chat.messages}>{(message) => {
+            const open = message.role === "assistant" && message.artifactId ? openArtifact(message.artifactId) : undefined;
+            return (
+              <article class={`message message-${message.role}`}>
+                <div class="message-label">{message.role === "assistant" ? providers[props.chat.provider].name : message.role === "user" ? "You" : "Run status"}</div>
+                <Show when={message.role === "assistant"} fallback={<div class="message-text">{message.text}</div>}>
+                  <A2uiMessage text={message.text} onOpenArtifact={open} />
+                </Show>
+              </article>
+            );
+          }}</For>
           <Show when={props.response}>
             {(run) => <article class="message message-assistant">
               <div class="message-label">{providers[props.chat.provider].name}</div>

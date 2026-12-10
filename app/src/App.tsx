@@ -4,6 +4,10 @@ import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorage
 import type { Chat, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
 import ChatFolders from "./ChatFolders";
 import ChatTranscript from "./ChatTranscript";
+import { firstHtmlOffer, hasArtifactOffer, omitArtifactBodies } from "./documents/artifactOffer";
+import { DocumentNavigation, DocumentPane } from "./documents/DocumentPane";
+import { createDocumentStore } from "./documents/store";
+import { newId } from "./localId";
 import Icon from "./Icon";
 import "./App.css";
 
@@ -11,12 +15,7 @@ const availableProviders = Object.values(providers);
 type ActiveResponse = { text: string; phase: "streaming" | "stopping" };
 type RunningResponse = ActiveResponse | { text: ""; phase: "saving" };
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
-const chatPromptVersion = 3;
-
-function newId() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, "0")).join("");
-}
+const chatPromptVersion = 6;
 
 const prompts = [
   { icon: "chat", title: "Explain a topic", prompt: "Explain why the Moon has phases in plain language." },
@@ -34,6 +33,7 @@ function App() {
   const [defaultProvider, setDefaultProvider] = createSignal(initial.defaultProvider);
   const [selectedProvider, setSelectedProvider] = createSignal(initial.view.provider);
   const [activeChat, setActiveChat] = createSignal<string | null>(null);
+  const chatSelectionEpoch = createMemo((previous: number) => { activeChat(); return previous + 1; }, 0);
   const [draftFolder, setDraftFolder] = createSignal<string | null>(null);
   const [collapsedFolders, setCollapsedFolders] = createSignal(initial.view.collapsedFolders);
   const [drafts, setDrafts] = createSignal(initial.drafts);
@@ -43,9 +43,12 @@ function App() {
   const [modelMenu, setModelMenu] = createSignal(false);
   const [modelSearch, setModelSearch] = createSignal("");
   const [sidebar, setSidebar] = createSignal(true);
+  const [documentWidth, setDocumentWidth] = createSignal(480);
+  const [expandedDocument, setExpandedDocument] = createSignal(false);
   const [error, setError] = createSignal("");
   const [storageError, setStorageError] = createSignal("");
   const [storageReady, setStorageReady] = createSignal(!desktop);
+  const documents = createDocumentStore();
   let settings!: HTMLDialogElement;
   let settingsTrigger: HTMLElement | undefined;
   let editor!: HTMLTextAreaElement;
@@ -113,7 +116,7 @@ function App() {
   };
   const workspace = createMemo<Workspace>(() => ({
     folders: folders(), chats: chats(), drafts: drafts(), paths: paths(), connections: connections(), defaultProvider: defaultProvider(),
-    view: { chatId: activeChat(), folderId: activeFolderId(), collapsedFolders: collapsedFolders(), provider: selectedProvider(), sidebar: sidebar() },
+    view: { chatId: activeChat(), folderId: activeFolderId(), collapsedFolders: collapsedFolders(), provider: selectedProvider(), sidebar: sidebar(), documentWidth: documentWidth() },
   }));
 
   createEffect(() => {
@@ -122,6 +125,10 @@ function App() {
       if (lastSaved) void saveWorkspace(snapshot);
       else lastSaved = snapshot;
     }
+  });
+
+  createEffect(() => {
+    if (desktop && storageReady()) void documents.loadList();
   });
 
   createEffect(() => {
@@ -135,6 +142,14 @@ function App() {
 
   onMount(() => {
     void openWorkspace();
+    const protectUnbackedDraft = (event: BeforeUnloadEvent) => {
+      if (documents.hasUnprotectedDraft()) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", protectUnbackedDraft);
+    onCleanup(() => window.removeEventListener("beforeunload", protectUnbackedDraft));
   });
 
   function focusComposer() {
@@ -187,6 +202,7 @@ function App() {
         setCollapsedFolders(saved.view.collapsedFolders);
         setSelectedProvider(saved.view.provider);
         setSidebar(saved.view.sidebar);
+        setDocumentWidth(saved.view.documentWidth ?? 480);
         setStorageReady(true);
       });
     } catch (reason) {
@@ -294,6 +310,7 @@ function App() {
   }
 
   function newChat(folderId: string | null) {
+    if (documents.pane().kind !== "closed") documents.close(false);
     batch(() => {
       setActiveChat(null);
       setDraftFolder(folderId);
@@ -306,6 +323,7 @@ function App() {
   }
 
   function openChat(item: Chat) {
+    if (documents.pane().kind !== "closed") documents.close(false);
     batch(() => {
       setActiveChat(item.id);
       revealFolder(item.folderId);
@@ -382,7 +400,11 @@ function App() {
     const history = sessionId ? [] : item.messages
       .filter(({ role }) => role !== "notice")
       .slice(-12)
-      .map(({ role, text }) => ({ role, text: Array.from(text).slice(-1_500).join("") }));
+      .map((message) => ({
+        role: message.role,
+        text: Array.from(message.role === "assistant" && message.artifactId
+          ? omitArtifactBodies(message.text) : message.text).slice(-1_500).join(""),
+      }));
     const prompt = history.length
       ? `Recent chat history for context (JSON):\n${JSON.stringify(history)}\n\nCurrent user message:\n${text}`
       : text;
@@ -396,6 +418,9 @@ function App() {
       setActiveChat(id);
       setRunning((items) => ({ ...items, [id]: { text: "", phase: "streaming" } }));
     });
+    const selectedEpoch = chatSelectionEpoch();
+    const startingPane = documents.pane();
+    let website: { result: NonNullable<ReturnType<typeof firstHtmlOffer>>; messageId: string } | undefined;
 
     try {
       if (!await saveWorkspace(workspace())) throw new Error("The message wasn't sent because TNIA couldn't save it to SQLite.");
@@ -426,12 +451,16 @@ function App() {
         },
         events,
       });
+      const artifactId = !result.notice && running()[id]?.phase === "streaming"
+        && hasArtifactOffer(result.text) ? newId() : undefined;
+      const html = artifactId && firstHtmlOffer(result.text);
+      if (html && artifactId) website = { result: html, messageId: artifactId };
       updateChat(id, (previous) => ({
         ...previous,
         ...(result.sessionId ? { sessionId: result.sessionId, chatPromptVersion } : {}),
         messages: [
           ...previous.messages,
-          ...(result.text ? [{ role: "assistant" as const, text: result.text }] : []),
+          ...(result.text ? [{ role: "assistant" as const, text: result.text, ...(artifactId && { artifactId }) }] : []),
           ...(result.notice ? [{ role: "notice" as const, text: result.notice }] : []),
         ],
       }));
@@ -448,7 +477,15 @@ function App() {
     } finally {
       if (activeChat() === id && stopButton === document.activeElement) focusComposer();
       setRunning((items) => ({ ...items, [id]: { text: "", phase: "saving" } }));
-      await saveWorkspace(workspace());
+      const saved = await saveWorkspace(workspace());
+      if (saved && website) {
+        const stillSelected = () => activeChat() === id && chatSelectionEpoch() === selectedEpoch;
+        if (documents.pane() === startingPane && stillSelected()) {
+          await documents.autoOpenWebsite(website.result.offer, {
+            chatId: id, messageId: website.messageId, fenceOrdinal: website.result.fenceOrdinal,
+          }, stillSelected);
+        }
+      }
       setRunning(({ [id]: _, ...rest }) => rest);
     }
   }
@@ -483,7 +520,7 @@ function App() {
   }
 
   return (
-    <div class="app-shell" onDragOver={(event) => {
+    <div class="app-shell" classList={{ "has-document": documents.pane().kind !== "closed", "document-expanded": expandedDocument() && documents.pane().kind !== "closed" }} onDragOver={(event) => {
       if (!event.defaultPrevented) {
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
@@ -498,6 +535,7 @@ function App() {
           <button class="sidebar-action" title={newChatLabel()} disabled={!storageReady()}
             onClick={() => newChat(activeFolderId())}><Icon name="edit" /><span>{newChatLabel()}</span></button>
           <nav class="sidebar-scroll">
+            <DocumentNavigation store={documents} ready={desktop && storageReady()} />
             <ChatFolders folders={folders()} chats={chats()} selectedFolder={activeFolderId()} selectedChat={activeChat()}
               collapsed={collapsedFolders()} ready={storageReady()} onToggle={toggleFolder} onNewChat={newChat}
               onOpenChat={openChat} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} onMoveChat={moveChat} />
@@ -635,7 +673,9 @@ function App() {
             </Show>
           </section>
         }>
-          {(item) => <ChatTranscript chat={item()} response={activeResponse()} />}
+          {(item) => <ChatTranscript chat={item()} response={activeResponse()}
+            onOpenArtifact={(offer, origin, trigger) =>
+              documents.openOffer(offer, origin, trigger, () => saveWorkspace(workspace()))} />}
         </Show>
         <div class="composer-area">
           <Show when={error() || storageError()}>
@@ -687,6 +727,8 @@ function App() {
           </div>
         </div>
       </main>
+      <DocumentPane store={documents} preferredWidth={documentWidth()} onWidthChange={setDocumentWidth}
+        sidebar={sidebar()} expanded={expandedDocument()} toggleExpanded={() => setExpandedDocument((value) => !value)} />
 
       <dialog class="modal settings-dialog" ref={settings} aria-labelledby="settings-title" onClose={restoreSettingsFocus}>
         <div class="modal-header">

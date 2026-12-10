@@ -4,7 +4,13 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::Value;
 
-const SCHEMA_VERSION: i64 = 1;
+mod documents;
+mod attachments;
+pub(crate) use attachments::{AttachmentData, AttachmentRef, AttachmentUpload, ResolvedAttachment};
+pub(crate) use documents::{Document, DocumentSummary, NewDocument, SaveDraftResult, StageDraft};
+pub(crate) use documents::{MAX_PDF_BYTES, MAX_PDF_JSON, PdfImport};
+
+const SCHEMA_VERSION: i64 = 4;
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -47,6 +53,9 @@ impl Database {
         connection
             .pragma_update(None, "synchronous", "FULL")
             .map_err(|error| format!("Couldn't configure workspace durability: {error}"))?;
+        connection
+            .pragma_update(None, "foreign_keys", true)
+            .map_err(|error| format!("Couldn't enable local foreign keys: {error}"))?;
 
         initialize(&mut connection)?;
 
@@ -138,15 +147,22 @@ fn initialize(connection: &mut Connection) -> Result<(), String> {
         return Ok(());
     }
 
-    transaction
-        .execute_batch(
-            "CREATE TABLE IF NOT EXISTS workspace_state (
+    if version == 0 {
+        transaction
+            .execute_batch(
+                "CREATE TABLE IF NOT EXISTS workspace_state (
                   id INTEGER PRIMARY KEY CHECK (id = 1),
                   revision INTEGER NOT NULL CHECK (revision >= 0),
                   document TEXT NOT NULL
               );",
-        )
-        .map_err(|error| format!("Couldn't initialize the workspace database: {error}"))?;
+            )
+            .map_err(|error| format!("Couldn't initialize the workspace database: {error}"))?;
+    }
+    if version < 2 {
+        documents::migrate(&transaction)?;
+    }
+    if version < 3 { documents::migrate_drafts(&transaction)?; }
+    attachments::migrate(&transaction)?;
     transaction
         .pragma_update(None, "user_version", SCHEMA_VERSION)
         .map_err(|error| format!("Couldn't record the workspace schema version: {error}"))?;
@@ -170,10 +186,10 @@ mod tests {
 
     use super::{Database, StoredWorkspace};
 
-    struct TestDir(PathBuf);
+    pub(super) struct TestDir(PathBuf);
 
     impl TestDir {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
                 "tnia-database-{}-{}",
@@ -184,7 +200,7 @@ mod tests {
             Self(path)
         }
 
-        fn database(&self) -> PathBuf {
+        pub(super) fn database(&self) -> PathBuf {
             self.0.join("nested").join("workspace.db")
         }
     }
