@@ -12,16 +12,20 @@ function surface(components: unknown[], dataModel?: Record<string, number>, upda
   ])}\n${fence}`;
 }
 
-async function openTranscript(page: Page, replies: string[], streamed?: string) {
-  await page.addInitScript(({ texts, stream }) => {
+async function openTranscript(page: Page, replies: string[], streamed?: string, savedModel: string | null = null) {
+  await page.addInitScript(({ texts, stream, savedModel }) => {
     const callbacks = new Map<number, (message: unknown) => void>();
     let callbackId = 0;
     const workspace = {
-      folders: [], drafts: {}, paths: {},
-      connections: { codex: { model: null, models: [{ id: "test", name: "Test" }] } },
-      defaultProvider: "codex", view: { chatId: "test", collapsedFolders: [], sidebar: true },
+      folders: [{ id: "research", name: "Research", parentId: null, icon: "folder" }],
+      drafts: {}, paths: {},
+      connections: { codex: { model: null, models: [
+        { id: "test", name: "Test standard" }, { id: "test-fast", name: "Test fast" },
+        { id: "very-long-organization-model-identifier-for-a-sanitized-layout-check", name: "Experimental model with a deliberately long display name" },
+      ] } },
+      defaultProvider: "codex", view: { chatId: "test", collapsedFolders: ["research"], sidebar: true },
       chats: [{
-        id: "test", title: "Interest calculator", provider: "codex", model: null,
+        id: "test", title: "Interest calculator", provider: "codex", model: savedModel,
         sessionId: null, folderId: null, workingDirectory: null,
         messages: texts.map((text) => ({ role: "assistant", text })),
       }],
@@ -37,18 +41,28 @@ async function openTranscript(page: Page, replies: string[], streamed?: string) 
         async invoke(command: string, args: { revision: number; events: { id: number } }) {
           if (command === "load_workspace") return { revision: 0, workspace };
           if (command === "save_workspace") return args.revision + 1;
+          if (command === "stop_turn") return null;
           if (command === "run_turn" && stream) {
             const callback = callbacks.get(args.events.id);
             callback?.({ index: 0, message: { kind: "text", text: stream } });
+            let text = stream;
+            let index = 1;
+            const append = (event: Event) => {
+              if (!(event instanceof CustomEvent) || typeof event.detail !== "string") return;
+              text += event.detail;
+              callback?.({ index: index++, message: { kind: "text", text: event.detail } });
+            };
+            window.addEventListener("append-test-turn", append);
             await new Promise((resolve) => window.addEventListener("finish-test-turn", resolve, { once: true }));
-            callback?.({ index: 1, end: true });
-            return { text: stream, sessionId: "native-test", notice: null };
+            window.removeEventListener("append-test-turn", append);
+            callback?.({ index, end: true });
+            return { text, sessionId: "native-test", notice: null };
           }
           throw new Error(`Unexpected desktop command: ${command}`);
         },
       },
     });
-  }, { texts: replies, stream: streamed });
+  }, { texts: replies, stream: streamed, savedModel });
   await page.goto("/");
 }
 
@@ -85,6 +99,40 @@ test("renders Markdown around a saved preview and keeps model HTML inert", async
   await expect(transcript.locator("img, a")).toHaveCount(0);
   await page.reload();
   await expect(transcript.getByRole("heading", { name: "Simple interest" })).toBeVisible();
+});
+
+test("wide Markdown tables keep amounts intact and scroll horizontally by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openTranscript(page, [
+    "| Category | Monthly | Annual | Share | Priority | Notes |\n"
+    + "| --- | ---: | ---: | ---: | --- | --- |\n"
+    + "| Housing | $400 | $4,800 | 40% | Essential | Fixed baseline cost |\n"
+    + "| Transportation | $150 | $1,800 | 15% | Flexible | Includes maintenance and occasional repairs |",
+  ]);
+  const scroll = page.getByRole("region", { name: "Scrollable table" });
+  const measure = () => scroll.evaluate((element) => ({
+    left: element.scrollLeft,
+    overflow: element.scrollWidth - element.clientWidth,
+    pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+  }));
+  await expect(scroll.getByRole("table")).toBeInViewport();
+  expect((await measure()).overflow).toBe(0);
+
+  await page.setViewportSize({ width: 720, height: 520 });
+  await expect.poll(async () => (await measure()).overflow).toBeGreaterThan(0);
+  for (const value of ["$4,800", "Transportation", "Essential"]) {
+    const cell = scroll.getByRole("cell", { name: value, exact: true });
+    await expect(cell).toBeAttached();
+    expect(await cell.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    })).toBe(1);
+  }
+  await scroll.press("ArrowRight");
+  await expect(scroll).toBeFocused();
+  await expect.poll(async () => (await measure()).left).toBeGreaterThan(0);
+  expect((await measure()).pageOverflow).toBe(0);
 });
 
 test("interest and ending balance recompute from every slider, independently per surface", async ({ page }) => {
@@ -159,4 +207,122 @@ test("renders Markdown while streaming and mounts the calculator when the reply 
   await expect(transcript.getByRole("slider")).toHaveCount(3);
   await expect(transcript.locator("strong")).toHaveCount(1);
   await expect(transcript.getByText("Interest: $4,180.00 · Ending balance: $7,980.00")).toBeVisible();
+});
+
+test("streaming follows the latest reply until the reader scrolls back", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 520 });
+  const history = Array.from({ length: 20 }, (_, index) => `Saved detail ${index + 1}`);
+  await openTranscript(page, history, "**Starting the reply**");
+  const viewport = page.getByRole("region", { name: "Conversation history" });
+  const jump = page.getByRole("button", { name: "Jump to latest" });
+  const first = viewport.getByText(history[0], { exact: true });
+  await expect(viewport.getByText(history[19])).toBeInViewport();
+  await expect(jump).toBeHidden();
+  const followingViewport = await viewport.boundingBox();
+  if (!followingViewport) throw new Error("Expected the conversation history to be visible");
+
+  const composer = page.getByRole("textbox", { name: "Message" });
+  await composer.fill("Summarize the details.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(viewport.getByText("Starting the reply")).toBeInViewport();
+
+  await viewport.evaluate((element) => { element.scrollTop = 0; });
+  await expect(first).toBeInViewport();
+  await expect(jump).toBeVisible();
+  expect(await viewport.boundingBox()).toEqual(followingViewport);
+  expect((await jump.boundingBox())?.y).toBeGreaterThanOrEqual(followingViewport.y + followingViewport.height);
+  const growth = Array.from({ length: 18 }, (_, index) => `\n\nAn additional point ${index + 1}.`).join("");
+  await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("append-test-turn", { detail })), growth);
+  const endOfGrowth = viewport.getByText("An additional point 18.");
+  await expect(endOfGrowth).toBeAttached();
+  await expect(first).toBeInViewport();
+  await expect(endOfGrowth).not.toBeInViewport();
+
+  await jump.press("Enter");
+  await expect(viewport).toBeFocused();
+  await expect(endOfGrowth).toBeInViewport();
+  await expect(jump).toBeHidden();
+
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("append-test-turn", { detail: "\n\nEnd of the reply." })));
+  await expect(viewport.getByText("End of the reply.")).toBeInViewport();
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-test-turn")));
+  await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
+  await expect(viewport.getByText("End of the reply.")).toBeInViewport();
+});
+
+test("recovers an unavailable model using the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 520 });
+  await openTranscript(page, ["Saved reply"], undefined, "retired-model");
+  const editor = page.getByRole("textbox", { name: "Message" });
+  const model = page.getByRole("button", { name: "Chat model: retired-model" });
+  const search = page.getByRole("searchbox", { name: "Search models" });
+  await editor.fill("Follow-up");
+  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await page.getByRole("button", { name: "Choose a model" }).press("Enter");
+  await expect(search).toBeFocused();
+  const longName = "Experimental model with a deliberately long display name";
+  const longOption = page.getByRole("button", { name: new RegExp(longName) });
+  const displayName = longOption.getByText(longName);
+  await expect(displayName).toBeInViewport({ ratio: 1 });
+  expect(await displayName.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  await search.fill("test");
+  const standard = page.getByRole("button", { name: "Test standard test" });
+  const fast = page.getByRole("button", { name: "Test fast test-fast" });
+  await search.press("ArrowDown");
+  await expect(standard).toBeFocused();
+  await standard.press("ArrowDown");
+  await expect(fast).toBeFocused();
+  await fast.press("Escape");
+  await expect(model).toBeFocused();
+  await expect(search).toBeHidden();
+  await model.press("Enter");
+  await search.fill("fast");
+  await search.press("ArrowDown");
+  await fast.press("Enter");
+  await expect(page.getByRole("button", { name: "Chat model: Test fast" })).toBeVisible();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue("Follow-up");
+  await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
+});
+
+test("keyboard focus follows the moved chat and the reciprocal sidebar controls", async ({ browserName, page }) => {
+  await page.setViewportSize({ width: 720, height: 520 });
+  await openTranscript(page, ["Saved reply"]);
+  const move = page.getByRole("button", { name: "Move chat: Interest calculator", exact: true });
+  await move.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Move chat" });
+  await dialog.getByRole("combobox", { name: "Destination" }).selectOption("research");
+  await dialog.getByRole("button", { name: "Move chat", exact: true }).press("Enter");
+  const folder = page.getByRole("list", { name: "Contents of Research" });
+  await expect(folder.getByRole("button", { name: "Interest calculator", exact: true })).toBeFocused();
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+  await expect(move).toBeFocused();
+
+  const hide = page.getByRole("button", { name: "Hide sidebar" });
+  const show = page.getByRole("button", { name: "Show sidebar" });
+  await hide.press("Enter");
+  await expect(show).toBeFocused();
+  await show.press("Enter");
+  await expect(hide).toBeFocused();
+});
+
+test("returns focus from Stop to the composer only when Stop retained focus", async ({ page }) => {
+  await openTranscript(page, ["Saved reply"], "A partial reply");
+  const editor = page.getByRole("textbox", { name: "Message" });
+  const stop = page.getByRole("button", { name: "Stop response" });
+  const history = page.getByRole("region", { name: "Conversation history" });
+  for (const moveFocus of [false, true]) {
+    await editor.fill("Continue");
+    await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
+    await editor.press("Enter");
+    await expect(history.getByText("A partial reply").last()).toBeVisible();
+    await expect(page.getByText("Codex is responding…")).toBeVisible();
+    await stop.press("Enter");
+    await expect(page.getByText("Stopping response…", { exact: true })).toBeVisible();
+    await expect(stop).toBeFocused();
+    if (moveFocus) await history.focus();
+    await page.evaluate(() => window.dispatchEvent(new Event("finish-test-turn")));
+    await expect(stop).toBeHidden();
+    await expect(moveFocus ? history : editor).toBeFocused();
+  }
 });

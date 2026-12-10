@@ -44,7 +44,8 @@
   --radius-lg: 16px;
 
   --sidebar-width: 268px;
-  --content-width: 760px;
+  --content-width: 740px;
+  --content-gutter: 24px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 
   /* Local SVG keeps the strict default-src 'self' CSP free of data: images. */
@@ -309,8 +310,8 @@ svg {
   gap: 8px;
   margin: 0;
   padding: 4px 8px 6px;
-  color: var(--muted-dim);
-  font-size: 10.5px;
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.09em;
   line-height: 1.2;
@@ -318,8 +319,8 @@ svg {
 }
 
 .section-heading .icon-button {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   margin: -2px -4px -2px 0;
   border-radius: 5px;
 }
@@ -330,7 +331,6 @@ svg {
 }
 
 .nav-item {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -377,26 +377,24 @@ svg {
   opacity: 0.45;
 }
 
-.nav-item.active {
+.chat-tree-row.current-row {
   background: var(--accent-wash);
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.chat-tree-row.current-row .nav-item,
+.chat-tree-row.current-folder .nav-item {
   color: #e8f0fe;
-  font-weight: 500;
+  font-weight: 550;
 }
 
-.nav-item.active::before {
-  position: absolute;
-  top: 9px;
-  bottom: 9px;
-  left: 0;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 10px rgba(66, 133, 244, 0.6);
-  content: "";
+.chat-tree-row.current-folder {
+  background: rgba(255, 255, 255, 0.035);
 }
 
-.nav-item.active svg {
-  color: var(--accent);
+.chat-tree-row.current-row .nav-item svg,
+.chat-tree-row.current-folder .nav-item svg {
+  color: #8ab4f8;
   opacity: 1;
 }
 
@@ -427,13 +425,14 @@ svg {
   flex: 1;
   min-width: 0;
   min-height: 33px;
-  padding: 6px 8px;
+  gap: 7px;
+  padding: 6px;
 }
 
 .chat-tree-row .icon-button {
   flex: 0 0 auto;
-  width: 22px;
-  height: 24px;
+  width: 24px;
+  height: 28px;
 }
 
 .chat-tree-row .icon-button svg {
@@ -446,11 +445,12 @@ svg {
 }
 
 .tree-options {
-  opacity: 0.55;
+  opacity: 0.7;
 }
 
 .chat-tree-row:hover .tree-options,
-.chat-tree-row:focus-within .tree-options {
+.chat-tree-row:focus-within .tree-options,
+.chat-tree-row.current-row .tree-options {
   opacity: 1;
 }
 
@@ -577,20 +577,12 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1 1 auto;
   min-width: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-}
-
-.breadcrumb > svg {
-  width: 14px;
-  height: 14px;
-  color: var(--muted-dim);
 }
 
 .breadcrumb .icon-button {
+  flex: 0 0 auto;
   width: 28px;
   height: 28px;
   margin: -4px 0 -4px -4px;
@@ -601,30 +593,45 @@ svg {
   height: 16px;
 }
 
-.breadcrumb > span {
+.breadcrumb-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.breadcrumb-path {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.breadcrumb-path svg {
+  width: 12px;
+  height: 12px;
+}
+
+.breadcrumb-path > span,
+.breadcrumb-labels > strong {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.breadcrumb > span[aria-hidden="true"] {
-  color: var(--muted-dim);
-}
-
-.breadcrumb > strong {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-soft);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.breadcrumb-labels > strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .topbar-actions {
   position: relative;
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
@@ -687,6 +694,7 @@ svg {
 
 .empty-mark {
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
   width: 58px;
   height: 58px;
@@ -728,32 +736,9 @@ svg {
 }
 
 .empty-connect {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
+  min-height: 40px;
   margin-top: 24px;
-  padding: 8px 14px;
-  border: 1px solid var(--accent-line);
-  border-radius: var(--radius-md);
-  background: rgba(66, 133, 244, 0.14);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.empty-connect:hover:not(:disabled) {
-  background: rgba(66, 133, 244, 0.24);
-}
-
-.empty-connect:disabled {
-  opacity: 0.5;
-}
-
-.empty-connect svg {
-  width: 16px;
-  height: 16px;
-  color: var(--accent);
+  padding-inline: 17px;
 }
 
 .suggestions {
@@ -811,54 +796,83 @@ svg {
    Chat
    ============================================================ */
 
+.chat-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .chat-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 26px 24px 8px;
+  padding: clamp(20px, 4vh, 32px) var(--content-gutter) 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
 }
 
+.chat-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.chat-navigation {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  padding-block: 4px;
+}
+
+.jump-to-latest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: #1c2637;
+  color: #e8f0fe;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.jump-to-latest:hover {
+  background: #25364e;
+}
+
+.jump-to-latest svg {
+  width: 15px;
+  height: 15px;
+}
+
 .transcript {
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 24px;
   width: min(var(--content-width), 100%);
   margin: 0 auto;
-  padding: 4px 0 28px;
+  padding: 0 0 8px;
 }
 
 .message {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
   max-width: 100%;
-  animation: message-in 280ms var(--ease) both;
-}
-
-@keyframes message-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .message-label {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--muted-dim);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  line-height: 1.2;
-  text-transform: uppercase;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.35;
 }
 
 .message-assistant .message-label {
@@ -870,14 +884,13 @@ svg {
   height: 6px;
   border-radius: 2px;
   background: var(--accent);
-  box-shadow: 0 0 8px rgba(66, 133, 244, 0.6);
   content: "";
 }
 
 .message-text {
   color: var(--text-soft);
-  font-size: 14.5px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -889,7 +902,7 @@ svg {
 .chat-markdown > :first-child { margin-top: 0; }
 .chat-markdown > :last-child { margin-bottom: 0; }
 
-.chat-markdown :is(p, ul, ol, blockquote, pre, table) {
+.chat-markdown :is(p, ul, ol, blockquote, pre, .markdown-table-scroll) {
   margin-block: 0.7em;
 }
 
@@ -904,7 +917,7 @@ svg {
 .chat-markdown h3 { font-size: 1.12em; }
 .chat-markdown :is(h4, h5, h6) { font-size: 1em; }
 .chat-markdown :is(ul, ol) { padding-inline-start: 1.6em; }
-.chat-markdown a { color: var(--accent); text-decoration: underline; }
+.chat-markdown a { color: #8ab4f8; text-decoration: underline; }
 
 .chat-markdown blockquote {
   margin-inline: 0;
@@ -921,10 +934,12 @@ svg {
 
 .chat-markdown pre {
   overflow-x: auto;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-raised);
+  background: #17181c;
+  font-size: 0.89em;
+  line-height: 1.6;
 }
 
 .chat-markdown pre code {
@@ -932,14 +947,49 @@ svg {
   background: none;
 }
 
-.chat-markdown table { border-collapse: collapse; }
-.chat-markdown :is(th, td) { padding: 5px 9px; border: 1px solid var(--border-strong); }
+.markdown-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.markdown-table-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.chat-markdown table {
+  width: max-content;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.chat-markdown :is(th, td) {
+  max-width: 28ch;
+  padding: 5px 9px;
+  border: 1px solid var(--border-strong);
+}
+
+.chat-markdown th {
+  background: #1b1d23;
+  color: var(--text);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.chat-markdown td[style*="text-align:right"] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-markdown tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.025);
+}
 
 .message-user {
   align-self: flex-end;
   align-items: flex-end;
   width: fit-content;
-  max-width: min(82%, 620px);
+  max-width: min(84%, 600px);
 }
 
 .message-user .message-label {
@@ -954,57 +1004,89 @@ svg {
 }
 
 .a2ui-surface {
-  margin: 10px 0;
-  background: rgba(66, 133, 244, 0.06);
+  margin: 5px 0;
+  border-color: rgba(138, 180, 248, 0.2);
+  border-radius: var(--radius-md);
+  background: #15181e;
   color: var(--text);
   overflow-wrap: anywhere;
 }
 
-.a2ui-column,
-.a2ui-slider {
+.a2ui-surface > .a2ui-card {
+  padding: 0;
+  border: 0;
+}
+
+.a2ui-column {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .a2ui-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: stretch;
   gap: 12px;
 }
 
+.a2ui-row > * {
+  min-width: 0;
+}
+
+.a2ui-slider {
+  display: grid;
+  gap: 2px;
+  color: var(--text-soft);
+}
+
+.a2ui-slider > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .a2ui-slider output {
-  margin-left: 8px;
+  flex: 0 1 auto;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #202a3a;
+  color: #c6dcff;
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 
 .a2ui-slider input {
   width: 100%;
+  min-height: 24px;
+  margin: 0;
   accent-color: var(--accent);
 }
 
 .a2ui-result {
   display: block;
   padding: 10px 12px;
+  border: 1px solid var(--accent-line);
   border-radius: var(--radius-sm);
   background: rgba(66, 133, 244, 0.11);
-  color: var(--text);
+  color: #e8f0fe;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .a2ui-chart {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   margin: 0;
   padding: 14px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--bg-raised);
 }
 
-.a2ui-row > .a2ui-chart {
+.a2ui-row > :is(.a2ui-chart, .a2ui-card) {
   flex: 1 1 17rem;
-  align-self: stretch;
 }
 
 .a2ui-chart figcaption {
@@ -1014,7 +1096,7 @@ svg {
 
 .a2ui-chart ul {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   padding: 0;
   margin: 0;
   list-style: none;
@@ -1067,6 +1149,7 @@ svg {
 
 .a2ui-pie-layout {
   display: flex;
+  flex: 1 0 auto;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
@@ -1103,14 +1186,11 @@ svg {
 }
 
 .message-user .message-text {
-  padding: 11px 15px;
+  padding: 9px 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 16px 16px 5px 16px;
-  background:
-    linear-gradient(180deg, #232327, #1c1c20);
+  border-radius: 14px 14px 4px 14px;
+  background: #202127;
   color: var(--text);
-  font-size: 14px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
 }
 
 .message-assistant {
@@ -1142,10 +1222,13 @@ svg {
 
 .composer-area {
   flex: 0 0 auto;
-  padding: 10px 24px 16px;
+  padding: 8px var(--content-gutter) 16px;
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
 }
 
 .workspace.has-chat .composer-area {
+  padding-top: 2px;
   background: linear-gradient(180deg, rgba(16, 16, 19, 0), var(--bg-raised) 34%);
 }
 
@@ -1187,10 +1270,19 @@ svg {
     0 16px 44px rgba(0, 0, 0, 0.38);
 }
 
+.composer-offline {
+  background: #161619;
+  box-shadow: none;
+}
+
+.composer-offline:focus-within {
+  box-shadow: 0 0 0 2px var(--accent-wash);
+}
+
 .composer textarea {
   display: block;
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   max-height: 180px;
   padding: 4px 6px 2px;
   overflow-y: auto;
@@ -1221,8 +1313,6 @@ svg {
   padding: 0 1px;
 }
 
-/* Topbar harness + model controls. The composer keeps only the folder
-   chip and send button, so these stay independent and compact. */
 .composer-context {
   display: flex;
   flex: 0 1 auto;
@@ -1230,123 +1320,61 @@ svg {
   gap: 6px;
   max-width: 100%;
   min-width: 0;
-  overflow: visible;
 }
 
-.composer-context > svg {
-  flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
-  color: var(--accent);
-}
-
-.composer-context select,
-.harness-picker select {
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background-color: transparent;
-  background-image: var(--caret);
-  background-repeat: no-repeat;
-  background-position: right 0 center;
-  background-size: 11px;
-  color: var(--text-soft);
-  font-size: 11.5px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  appearance: none;
-  cursor: pointer;
-}
-
-.composer-context select:disabled,
-.harness-picker select:disabled {
-  color: var(--muted);
-  cursor: default;
-  opacity: 0.8;
-}
-
-/* Fallback for a bare select directly inside the context. */
-.composer-context > select {
-  flex: 0 1 auto;
-  height: 30px;
-  max-width: 160px;
-  padding: 0 25px 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background-color: rgba(255, 255, 255, 0.035);
-  background-position: right 9px center;
-  background-size: 12px;
-  font-size: 12px;
-  transition:
-    border-color 140ms var(--ease),
-    background-color 140ms var(--ease),
-    color 140ms var(--ease);
-}
-
-.composer-context > select:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  background-color: rgba(255, 255, 255, 0.055);
-}
-
-.composer-context > select:focus-visible {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.12);
-}
-
-.harness-picker {
+.provider-picker,
+.fixed-provider {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0 7px 0 9px;
+  height: 32px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.provider-picker {
+  padding-inline: 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.035);
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.4;
-  transition:
-    border-color 140ms var(--ease),
-    background 140ms var(--ease);
 }
 
-.harness-picker:hover {
+.fixed-provider {
+  margin-right: 5px;
+}
+
+.provider-picker:hover {
   border-color: var(--border-strong);
   background: rgba(255, 255, 255, 0.055);
 }
 
-.harness-picker:focus-within {
+.provider-picker:focus-within {
   border-color: var(--accent-line);
   box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.12);
 }
 
-.harness-picker > svg {
-  flex: 0 0 auto;
+.provider-picker > svg,
+.fixed-provider > svg {
   width: 13px;
   height: 13px;
-  color: var(--accent);
+  color: #8ab4f8;
 }
 
-.harness-picker select {
-  flex: 0 1 auto;
-  max-width: 128px;
-  padding: 0 14px 0 0;
-  background-position: right 0 center;
-  background-size: 11px;
-  font-size: 11.5px;
-}
-
-.harness-picker select:focus-visible {
+.provider-picker select {
+  height: 100%;
+  padding: 0 15px 0 0;
+  border: 0;
   outline: none;
+  background: transparent var(--caret) no-repeat right center / 11px;
+  color: var(--text-soft);
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
 }
 
-/* Folder chip in the composer toolbar (and the optional context item). */
-.composer-context > span,
 .composer-folder {
   display: inline-flex;
   flex: 0 1 auto;
@@ -1356,7 +1384,6 @@ svg {
   max-width: 180px;
   height: 30px;
   padding: 0 9px;
-  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.025);
@@ -1364,15 +1391,25 @@ svg {
   font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
+}
+
+.composer-folder > span {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.composer-context > span > svg,
 .composer-folder > svg {
   width: 12px;
   height: 12px;
   color: var(--muted-dim);
+}
+
+.turn-status {
+  color: #8ab4f8;
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 /* Model picker in the topbar. The menu opens below the trigger and can
@@ -1389,7 +1426,7 @@ svg {
   position: relative;
   display: block;
   flex: 0 1 auto;
-  height: 30px;
+  height: 32px;
   min-width: 0;
   max-width: 100%;
   padding: 0 27px 0 10px;
@@ -1400,7 +1437,7 @@ svg {
   color: var(--text-soft);
   font-size: 12px;
   font-weight: 500;
-  line-height: 28px;
+  line-height: 30px;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1523,11 +1560,12 @@ svg {
 .model-option {
   display: flex;
   flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   width: 100%;
   min-height: 30px;
-  padding: 6px 8px;
+  padding: 6px 9px;
   overflow: hidden;
   border-radius: 6px;
   color: var(--text-soft);
@@ -1535,60 +1573,36 @@ svg {
   font-weight: 450;
   line-height: 1.35;
   text-align: left;
-  white-space: nowrap;
   transition:
     background 120ms var(--ease),
     color 120ms var(--ease);
 }
 
-.model-option > span,
-.model-option > strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.model-option > strong {
-  color: var(--text);
-  font-weight: 500;
+.model-option > span {
+  font-weight: 550;
+  overflow-wrap: anywhere;
 }
 
 .model-option > small {
-  flex: 0 0 auto;
-  color: var(--muted-dim);
-  font-size: 10.5px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.model-option > svg {
-  flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
-}
-
-.model-option:hover:not(:disabled),
-.model-option.active,
-.model-option[data-active="true"] {
+.model-option:hover {
   background: rgba(255, 255, 255, 0.06);
   color: #fff;
 }
 
-.model-option[aria-selected="true"],
-.model-option[aria-pressed="true"],
-.model-option.is-selected {
+.model-option[aria-pressed="true"] {
   background: var(--accent-wash);
   color: #e8f0fe;
 }
 
-.model-option[aria-selected="true"] > svg,
-.model-option[aria-pressed="true"] > svg,
-.model-option.is-selected > svg {
-  color: var(--accent);
-}
-
-.model-option:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.model-option:focus-visible {
+  outline-offset: -2px;
 }
 
 .model-options > p {
@@ -1634,7 +1648,7 @@ svg {
   height: 16px;
 }
 
-.send-button:hover:not(:disabled) {
+.send-button:hover:not(:disabled, [aria-disabled="true"]) {
   filter: brightness(1.07);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
@@ -1642,34 +1656,42 @@ svg {
   transform: translateY(-1px);
 }
 
-.send-button:active:not(:disabled) {
+.send-button:active:not(:disabled, [aria-disabled="true"]) {
   transform: translateY(0);
 }
 
-.send-button:disabled {
+.send-button:disabled,
+.send-button[aria-disabled="true"] {
   background: rgba(255, 255, 255, 0.07);
   color: var(--muted-dim);
+  box-shadow: none;
+}
+
+.stop-button:not([aria-disabled="true"]) {
+  border: 1px solid var(--accent-line);
+  background: #25364e;
+  color: #e8f0fe;
   box-shadow: none;
 }
 
 .composer-note {
   width: min(var(--content-width), 100%);
   margin: 9px auto 0;
-  color: var(--muted-dim);
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 11.5px;
   line-height: 1.5;
   text-align: center;
 }
 
 .composer-note button {
-  padding: 0;
+  min-height: 24px;
+  padding: 0 3px;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: #8ab4f8;
   font-size: inherit;
   line-height: inherit;
   text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.18);
   text-underline-offset: 3px;
   transition:
     color 140ms var(--ease),
@@ -1677,8 +1699,7 @@ svg {
 }
 
 .composer-note button:hover:not(:disabled) {
-  color: var(--accent);
-  text-decoration-color: var(--accent-line);
+  color: #c6dcff;
 }
 
 .composer-note button:disabled {
@@ -1818,17 +1839,37 @@ svg {
   background: rgba(0, 0, 0, 0.14);
 }
 
+.settings-dialog .modal-body {
+  gap: 12px;
+  padding-block: 14px;
+}
+
+.default-provider {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-dialog .default-provider {
+  flex-direction: row;
+  gap: 12px;
+}
+
+.settings-dialog .default-provider select {
+  width: auto;
+  max-width: 55%;
+}
+
 .provider-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 
 .provider-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 8px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.025);
@@ -1849,18 +1890,30 @@ svg {
   gap: 10px;
 }
 
-.provider-heading > strong {
-  min-width: 0;
-  overflow: hidden;
+.provider-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.provider-identity > strong {
   color: var(--text-soft);
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
 }
 
-.provider-card > p {
+.provider-details {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--border);
+}
+
+.provider-details > p {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
@@ -1872,12 +1925,8 @@ svg {
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.035);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.4;
@@ -1893,14 +1942,11 @@ svg {
 }
 
 .provider-status.ready {
-  border-color: rgba(110, 220, 170, 0.26);
-  background: rgba(90, 210, 160, 0.08);
   color: #a9e8c9;
 }
 
 .provider-status.ready::before {
   background: #6ee7b7;
-  box-shadow: 0 0 8px rgba(110, 231, 183, 0.6);
 }
 
 .provider-card > .workspace-error {
@@ -1908,7 +1954,6 @@ svg {
   font-size: 11.5px;
 }
 
-/* Connection actions and status badge sit together in the provider card. */
 .provider-tools {
   display: flex;
   flex: 0 0 auto;
@@ -1920,7 +1965,7 @@ svg {
 }
 
 .provider-tools > .secondary-button {
-  height: 28px;
+  height: 31px;
   padding: 0 10px;
   font-size: 11.5px;
 }
@@ -1930,28 +1975,25 @@ svg {
   height: 13px;
 }
 
-.provider-tools > span,
-.provider-tools .provider-badge,
-.provider-tools .badge {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 5px;
-  min-height: 24px;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
+.provider-details-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
-.provider-tools .provider-status {
-  min-height: 24px;
-  padding: 3px 8px;
+.provider-card .provider-details-toggle {
+  border-color: transparent;
+  background: transparent;
+}
+
+.provider-card .provider-details-toggle:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.provider-action {
+  min-width: 98px;
+}
+
+.provider-details .provider-disconnect {
+  align-self: flex-start;
 }
 
 .field {
@@ -2056,14 +2098,15 @@ svg {
   transform: translateY(1px);
 }
 
-.secondary-button:disabled {
+.secondary-button:disabled,
+.secondary-button[aria-disabled="true"] {
   opacity: 0.45;
 }
 
 .primary-button {
   border: 1px solid transparent;
   background: var(--accent);
-  color: var(--accent-ink);
+  color: #091b32;
   font-weight: 600;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
@@ -2092,6 +2135,7 @@ svg {
 @media (max-width: 980px) {
   :root {
     --sidebar-width: 240px;
+    --content-gutter: 20px;
   }
 
   .topbar {
@@ -2102,22 +2146,8 @@ svg {
     max-width: 180px;
   }
 
-  .harness-picker select {
-    max-width: 110px;
-  }
-
-  .composer-context > span,
   .composer-folder {
     max-width: 160px;
-  }
-
-  .chat-scroll {
-    padding: 22px 20px 8px;
-  }
-
-  .composer-area {
-    padding-right: 20px;
-    padding-left: 20px;
   }
 
   .empty-state {
@@ -2129,6 +2159,7 @@ svg {
 @media (max-width: 760px) {
   :root {
     --sidebar-width: 220px;
+    --content-gutter: 16px;
   }
 
   .topbar {
@@ -2144,23 +2175,14 @@ svg {
     gap: 4px;
   }
 
-  .harness-picker {
-    padding: 0 6px 0 7px;
-  }
-
-  .harness-picker select {
-    max-width: 86px;
-  }
-
   .model-picker {
-    max-width: 132px;
+    max-width: 166px;
   }
 
-  .model-trigger {
-    padding: 0 7px 0 8px;
+  .breadcrumb-labels > strong {
+    font-size: 13px;
   }
 
-  .composer-context > span,
   .composer-folder {
     max-width: 132px;
   }
@@ -2170,50 +2192,36 @@ svg {
     max-width: calc(100vw - 24px);
   }
 
-  .chat-scroll {
-    padding: 20px 16px 8px;
-  }
-
-  .composer-area {
-    padding-right: 16px;
-    padding-left: 16px;
-  }
-
   .empty-state {
     padding-right: 16px;
     padding-left: 16px;
-  }
-
-  .suggestions {
-    grid-template-columns: 1fr;
   }
 
   .suggestion {
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
-    min-height: 0;
-    padding: 11px 13px;
+    min-height: 55px;
+    padding: 8px 10px;
   }
 }
 
 @media (max-height: 680px) {
   .workspace:not(.has-chat) .empty-state {
-    justify-content: flex-start;
-    padding-top: 22px;
-    padding-bottom: 16px;
+    padding-top: 18px;
+    padding-bottom: 18px;
   }
 
   .empty-mark {
-    width: 50px;
-    height: 50px;
-    margin-bottom: 16px;
-    border-radius: 15px;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 12px;
+    border-radius: 13px;
   }
 
   .empty-mark svg {
-    width: 23px;
-    height: 23px;
+    width: 22px;
+    height: 22px;
   }
 
   .empty-copy h1 {
@@ -2227,11 +2235,11 @@ svg {
   }
 
   .suggestions {
-    margin-top: 20px;
+    margin-top: 16px;
   }
 
   .suggestion {
-    min-height: 76px;
+    min-height: 52px;
   }
 
   .composer-area {

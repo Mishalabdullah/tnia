@@ -2,12 +2,14 @@ import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount,
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace } from "./workspace";
 import type { Chat, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
-import A2uiMessage from "./A2uiMessage";
 import ChatFolders from "./ChatFolders";
+import ChatTranscript from "./ChatTranscript";
 import Icon from "./Icon";
 import "./App.css";
 
-const harnesses = Object.values(providers);
+const availableProviders = Object.values(providers);
+type ActiveResponse = { text: string; phase: "streaming" | "stopping" };
+type RunningResponse = ActiveResponse | { text: ""; phase: "saving" };
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
 const chatPromptVersion = 3;
 
@@ -35,7 +37,7 @@ function App() {
   const [draftFolder, setDraftFolder] = createSignal<string | null>(null);
   const [collapsedFolders, setCollapsedFolders] = createSignal(initial.view.collapsedFolders);
   const [drafts, setDrafts] = createSignal(initial.drafts);
-  const [running, setRunning] = createSignal<Partial<Record<string, { text: string; phase: "streaming" | "stopping" | "saving" }>>>({});
+  const [running, setRunning] = createSignal<Partial<Record<string, RunningResponse>>>({});
   const [connecting, setConnecting] = createSignal<Partial<Record<Provider, boolean>>>({});
   const [connectionErrors, setConnectionErrors] = createSignal<Partial<Record<Provider, string>>>({});
   const [modelMenu, setModelMenu] = createSignal(false);
@@ -45,10 +47,14 @@ function App() {
   const [storageError, setStorageError] = createSignal("");
   const [storageReady, setStorageReady] = createSignal(!desktop);
   let settings!: HTMLDialogElement;
+  let settingsTrigger: HTMLElement | undefined;
   let editor!: HTMLTextAreaElement;
-  let transcriptEnd: HTMLDivElement | undefined;
+  let stopButton: HTMLButtonElement | undefined;
+  let sidebarToggle: HTMLButtonElement | undefined;
   let modelPicker: HTMLDivElement | undefined;
   let modelTrigger: HTMLButtonElement | undefined;
+  let modelInput: HTMLInputElement | undefined;
+  let modelOptions: HTMLDivElement | undefined;
   let revision = 0;
   let queuedWorkspace: Workspace | undefined;
   let saving: Promise<boolean> | undefined;
@@ -66,10 +72,10 @@ function App() {
   });
   const folderPath = createMemo(() => folderTrail(indexedFolders(), activeFolderId()).map(({ name }) => name).join(" / "));
   const newChatLabel = () => folder() ? `New chat in ${folder()?.name}` : "New chat";
-  const connectedHarnesses = createMemo(() => harnesses.filter(({ id }) => connections()[id]));
+  const connectedProviders = createMemo(() => availableProviders.filter(({ id }) => connections()[id]));
   const preferredProvider = () => {
     const preferred = defaultProvider();
-    return preferred && connections()[preferred] ? preferred : connectedHarnesses()[0]?.id ?? null;
+    return preferred && connections()[preferred] ? preferred : connectedProviders()[0]?.id ?? null;
   };
   const provider = () => {
     const selected = selectedProvider();
@@ -101,10 +107,9 @@ function App() {
   };
   const validModel = () => model() === null || connection()?.models.some(({ id }) => id === model());
   const canSend = () => Boolean(desktop && storageReady() && draft().trim() && !currentRun() && connection() && validModel());
-  const connectHint = () => {
-    const item = chat();
-    if (!desktop) return "Open the desktop app to connect harnesses";
-    return item ? `Connect ${providers[item.provider].name} in Settings to continue` : "Connect a harness in Settings to send";
+  const providerName = () => {
+    const id = provider();
+    return id ? providers[id].name : "";
   };
   const workspace = createMemo<Workspace>(() => ({
     folders: folders(), chats: chats(), drafts: drafts(), paths: paths(), connections: connections(), defaultProvider: defaultProvider(),
@@ -120,12 +125,6 @@ function App() {
   });
 
   createEffect(() => {
-    chat()?.messages.length;
-    currentRun()?.text;
-    queueMicrotask(() => transcriptEnd?.scrollIntoView({ block: "end" }));
-  });
-
-  createEffect(() => {
     if (!modelMenu()) return;
     const closeOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !modelPicker?.contains(event.target)) setModelMenu(false);
@@ -135,12 +134,16 @@ function App() {
   });
 
   onMount(() => {
-    if (desktop) focusComposer();
     void openWorkspace();
   });
 
   function focusComposer() {
     editor.focus({ preventScroll: true });
+  }
+
+  function toggleSidebar() {
+    setSidebar(!sidebar());
+    queueMicrotask(() => sidebarToggle?.focus({ preventScroll: true }));
   }
 
   async function openWorkspace() {
@@ -268,6 +271,28 @@ function App() {
     focusComposer();
   }
 
+  function openModelMenu() {
+    if (!connection() || currentRun()) return;
+    setModelSearch("");
+    setModelMenu(true);
+  }
+
+  function navigateModels(event: KeyboardEvent) {
+    if (event.isComposing || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    const options = Array.from(modelOptions?.querySelectorAll("button") ?? []);
+    if (!options.length) return;
+    event.preventDefault();
+    const selected = options.findIndex((option) => option === event.target);
+    if (selected === -1) {
+      const edge = event.key === "ArrowDown" ? options[0] : options[options.length - 1];
+      edge?.focus();
+    } else if (event.key === "ArrowUp") {
+      (options[selected - 1] ?? modelInput)?.focus();
+    } else {
+      options[selected + 1]?.focus();
+    }
+  }
+
   function newChat(folderId: string | null) {
     batch(() => {
       setActiveChat(null);
@@ -277,7 +302,7 @@ function App() {
       setModelMenu(false);
     });
     setError("");
-    focusComposer();
+    if (connection()) focusComposer();
   }
 
   function openChat(item: Chat) {
@@ -287,7 +312,6 @@ function App() {
       setModelMenu(false);
     });
     setError("");
-    focusComposer();
   }
 
   function revealFolder(folderId: string | null) {
@@ -422,6 +446,7 @@ function App() {
         ],
       }));
     } finally {
+      if (activeChat() === id && stopButton === document.activeElement) focusComposer();
       setRunning((items) => ({ ...items, [id]: { text: "", phase: "saving" } }));
       await saveWorkspace(workspace());
       setRunning(({ [id]: _, ...rest }) => rest);
@@ -444,10 +469,17 @@ function App() {
     }
   }
 
-  function openSettings() {
+  function openSettings(event: MouseEvent) {
     if (!storageReady()) return;
     setModelMenu(false);
+    settingsTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
     settings.showModal();
+  }
+
+  function restoreSettingsFocus() {
+    if (settingsTrigger?.isConnected) settingsTrigger.focus();
+    else if (connection()) focusComposer();
+    settingsTrigger = undefined;
   }
 
   return (
@@ -461,7 +493,7 @@ function App() {
         <aside class="sidebar" aria-label="Workspace navigation">
           <div class="sidebar-top">
             <div class="brand"><span class="brand-mark"><Icon name="terminal" /></span><strong>TNIA</strong></div>
-            <button class="icon-button" title="Hide sidebar" aria-label="Hide sidebar" onClick={() => setSidebar(false)}><Icon name="sidebar" /></button>
+            <button ref={sidebarToggle} class="icon-button" title="Hide sidebar" aria-label="Hide sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>
           </div>
           <button class="sidebar-action" title={newChatLabel()} disabled={!storageReady()}
             onClick={() => newChat(activeFolderId())}><Icon name="edit" /><span>{newChatLabel()}</span></button>
@@ -480,82 +512,89 @@ function App() {
         <header class="topbar">
           <div class="breadcrumb">
             <Show when={!sidebar()}>
-              <button class="icon-button" aria-label="Show sidebar" title="Show sidebar" onClick={() => setSidebar(true)}><Icon name="sidebar" /></button>
+              <button ref={sidebarToggle} class="icon-button" aria-label="Show sidebar" title="Show sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>
             </Show>
-            <Show when={folder()} fallback={<span>Workspace</span>}>
-              {(item) => <><Icon name={item().icon} /><span title={folderPath()}>{folderPath()}</span></>}
-            </Show>
-            <span aria-hidden="true">/</span>
-            <strong>{chat()?.title ?? "New chat"}</strong>
+            <div class="breadcrumb-labels">
+              <span class="breadcrumb-path" title={folderPath() || "Workspace"}>
+                <Show when={folder()}>{(item) => <Icon name={item().icon} />}</Show>
+                <span>{folderPath() || "Workspace"}</span>
+              </span>
+              <strong title={chat()?.title ?? "New chat"}>{chat()?.title ?? "New chat"}</strong>
+            </div>
           </div>
           <div class="topbar-actions">
-            <Show when={connection()}>
-              <div class="composer-context">
-                <label class="harness-picker">
+            <Show when={chat()} fallback={
+              <Show when={connection()}>
+                <label class="provider-picker">
                   <Icon name="terminal" />
-                  <select aria-label="Chat harness" value={provider() ?? ""} disabled={Boolean(chat())} onChange={(event) => {
+                  <select aria-label="Chat provider" value={provider() ?? ""} onChange={(event) => {
                     const value = event.currentTarget.value;
                     if (isProvider(value) && connections()[value]) {
                       setSelectedProvider(value);
                       setModelMenu(false);
-                      focusComposer();
                     }
                   }}>
-                    <For each={connectedHarnesses()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
+                    <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
                   </select>
                 </label>
-                <div class="model-picker" ref={modelPicker}
-                  onFocusOut={(event) => {
-                    if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
-                      setModelMenu(false);
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && modelMenu()) {
-                      event.preventDefault();
-                      setModelMenu(false);
-                      modelTrigger?.focus();
-                    }
-                  }}>
-                  <button ref={modelTrigger} class="model-trigger" type="button" aria-label={`Chat model: ${modelName()}`}
-                    aria-expanded={modelMenu()} aria-controls="chat-model-menu" disabled={Boolean(currentRun())}
-                    title={modelName()} onClick={() => {
-                      setModelSearch("");
-                      setModelMenu(!modelMenu());
-                    }}>
-                    {modelName()} <Icon name="chevron" />
-                  </button>
-                  <Show when={modelMenu()}>
-                    <div class="model-menu" id="chat-model-menu">
-                      <input type="search" aria-label="Search models" placeholder="Search models…" value={modelSearch()}
-                        ref={(element) => queueMicrotask(() => element.focus())}
-                        onInput={(event) => setModelSearch(event.currentTarget.value)}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" || event.isComposing) return;
-                          event.preventDefault();
-                          if (!modelSearch().trim()) {
-                            chooseModel(null);
-                            return;
-                          }
-                          const first = matchingModels()[0];
-                          if (first) chooseModel(first.id);
-                        }} />
-                      <div class="model-options" aria-label="Models">
-                        <Show when={!modelSearch().trim()}>
-                          <button class="model-option" type="button" aria-pressed={model() === null}
-                            onClick={() => chooseModel(null)}>CLI default</button>
-                        </Show>
-                        <For each={matchingModels()} fallback={<p>No matching models.</p>}>{(option) =>
-                          <button class="model-option" type="button" aria-pressed={model() === option.id}
-                            onClick={() => chooseModel(option.id)}>
-                            <span>{option.name}</span>
-                            <Show when={option.name !== option.id}><small>{option.id}</small></Show>
-                          </button>
-                        }</For>
-                      </div>
+              </Show>
+            }>
+              <span class="fixed-provider" title="The provider is fixed for this chat">
+                <Icon name="terminal" />{providerName()}
+              </span>
+            </Show>
+            <Show when={connection()}>
+              <div class="model-picker" ref={modelPicker}
+                onFocusOut={(event) => {
+                  if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
+                    setModelMenu(false);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && !event.isComposing && modelMenu()) {
+                    event.preventDefault();
+                    setModelMenu(false);
+                    modelTrigger?.focus();
+                  }
+                }}>
+                <button ref={modelTrigger} class="model-trigger" type="button" aria-label={`Chat model: ${modelName()}`}
+                  aria-expanded={modelMenu()} aria-controls="chat-model-menu" disabled={Boolean(currentRun())}
+                  title={modelName()} onClick={() => modelMenu() ? setModelMenu(false) : openModelMenu()}>
+                  {modelName()} <Icon name="chevron" />
+                </button>
+                <Show when={modelMenu()}>
+                  <div class="model-menu" id="chat-model-menu" onKeyDown={navigateModels}>
+                    <input type="search" aria-label="Search models" placeholder="Search models…" value={modelSearch()}
+                      ref={(element) => {
+                        modelInput = element;
+                        queueMicrotask(() => { if (element.isConnected) element.focus(); });
+                      }}
+                      onInput={(event) => setModelSearch(event.currentTarget.value)}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter" || event.isComposing) return;
+                        event.preventDefault();
+                        if (!modelSearch().trim()) {
+                          chooseModel(null);
+                          return;
+                        }
+                        const first = matchingModels()[0];
+                        if (first) chooseModel(first.id);
+                      }} />
+                    <div class="model-options" ref={modelOptions} role="group" aria-label="Models">
+                      <Show when={!modelSearch().trim()}>
+                        <button class="model-option" type="button" aria-pressed={model() === null}
+                          onClick={() => chooseModel(null)}>CLI default</button>
+                      </Show>
+                      <For each={matchingModels()} fallback={<p>No matching models.</p>}>{(option) =>
+                        <button class="model-option" type="button" aria-pressed={model() === option.id}
+                          onClick={() => chooseModel(option.id)}>
+                          <span>{option.name}</span>
+                          <Show when={option.name !== option.id}><small title={option.id}>{option.id}</small></Show>
+                        </button>
+                      }</For>
                     </div>
-                  </Show>
-                </div>
+                  </div>
+                </Show>
               </div>
             </Show>
             <Show when={!sidebar()}>
@@ -567,19 +606,25 @@ function App() {
         </header>
         <Show when={chat()} fallback={
           <section class="empty-state">
-            <span class="empty-mark"><Icon name="chat" /></span>
+            <span class="empty-mark"><Icon name={connection() ? "chat" : "terminal"} /></span>
             <div class="empty-copy">
-              <h1>{folder()?.name ?? "What would you like to explore?"}</h1>
-              <p>{!connection()
-                ? "Connect an installed CLI to start chatting with the account you already use."
+              <h1>{!storageReady() ? storageError() ? "Workspace unavailable" : "Opening your workspace…"
+                : !desktop ? "Open TNIA on your desktop"
+                : !connection() ? "Connect a provider to start chatting"
+                : folder()?.name ?? "What would you like to explore?"}</h1>
+              <p>{!storageReady() ? "Your chats and drafts are stored on this device."
+                : !desktop ? "TNIA needs the desktop app to reach your local CLI."
+                : !connection() ? "Install and sign in to a supported CLI in your terminal, then connect it here. TNIA uses your existing account."
                 : folder()
                   ? "New chats you start here are saved in this folder."
                   : "Ask a question, work through a plan, or see an idea as a chart."}</p>
             </div>
             <Show when={connection()} fallback={
-              <button type="button" class="empty-connect" disabled={!storageReady()} onClick={openSettings}>
-                <Icon name="settings" /> Connect a provider
-              </button>
+              <Show when={desktop && storageReady()}>
+                <button type="button" class="primary-button empty-connect" onClick={openSettings}>
+                  Connect a provider
+                </button>
+              </Show>
             }>
               <div class="suggestions">
                 <For each={prompts}>{(item) =>
@@ -590,27 +635,7 @@ function App() {
             </Show>
           </section>
         }>
-          {(item) =>
-            <div class="chat-scroll">
-              <div class="transcript" aria-label="Chat transcript" role="log">
-                <For each={item().messages}>{(message) =>
-                  <article class={`message message-${message.role}`}>
-                    <div class="message-label">{message.role === "assistant" ? providers[item().provider].name : message.role === "user" ? "You" : "Run status"}</div>
-                    <Show when={message.role === "assistant"} fallback={<div class="message-text">{message.text}</div>}>
-                      <A2uiMessage text={message.text} />
-                    </Show>
-                  </article>
-                }</For>
-                <Show when={activeResponse()}>
-                  {(run) => <article class="message message-assistant">
-                    <div class="message-label">{providers[item().provider].name}</div>
-                    <A2uiMessage text={run().text || (run().phase === "stopping" ? "Stopping…" : "Working…")} streaming />
-                  </article>}
-                </Show>
-                <div ref={transcriptEnd} />
-              </div>
-            </div>
-          }
+          {(item) => <ChatTranscript chat={item()} response={activeResponse()} />}
         </Show>
         <div class="composer-area">
           <Show when={error() || storageError()}>
@@ -621,8 +646,10 @@ function App() {
               </Show>
             </div>
           </Show>
-          <form class="composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-            <textarea ref={editor} aria-label="Message" placeholder="Ask a question or start a conversation…" rows={2}
+          <form class="composer" classList={{ "composer-offline": !connection() }}
+            onSubmit={(event) => { event.preventDefault(); void send(); }}>
+            <textarea ref={editor} aria-label="Message" disabled={!desktop}
+              placeholder={connection() ? "Message…" : "Draft a message…"} rows={2}
               value={draft()} onInput={(event) => updateDraft(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.isComposing && canSend()) {
@@ -632,83 +659,102 @@ function App() {
               }} />
             <div class="composer-toolbar">
               <div class="composer-context">
-                <Show when={folder()}>{(item) => <span title={folderPath()}><Icon name={item().icon} /> {item().name}</span>}</Show>
+                <Show when={folder()}>{(item) => <span class="composer-folder" title={folderPath()}><Icon name={item().icon} /><span>{item().name}</span></span>}</Show>
+                <span class="turn-status" role="status">
+                  {activeResponse()?.phase === "stopping" ? "Stopping response…"
+                    : activeResponse() ? `${providerName()} is responding…` : ""}
+                </span>
               </div>
               <Show when={activeResponse()} fallback={<button class="send-button" type="submit" aria-label="Send message" title="Send message" disabled={!canSend()}><Icon name="arrow" /></button>}>
-                {(run) => <button class="send-button" type="button" aria-label="Stop response" title="Stop response" disabled={run().phase === "stopping"} onClick={stop}><Icon name="stop" /></button>}
+                {(run) => <button ref={stopButton} class="send-button stop-button" type="button" aria-label="Stop response"
+                  title="Stop response" aria-disabled={run().phase === "stopping" ? true : undefined} onClick={stop}><Icon name="stop" /></button>}
               </Show>
             </div>
           </form>
           <div class="composer-note">
             <Show when={connection()} fallback={
-              <button type="button" disabled={!storageReady()} onClick={openSettings}>
-                {connectHint()}
-              </button>
+              <Show when={desktop && storageReady()}>
+                <Show when={chat()} fallback="Drafts are saved on this device. Connect to send.">
+                  <button type="button" onClick={openSettings}>Reconnect {providerName()} to send</button>
+                </Show>
+              </Show>
             }>
-              {validModel() ? "Runs through your local CLI" : "Choose an available model to send"}
+              <Show when={validModel()} fallback={
+                <>This model is unavailable. <button type="button" disabled={Boolean(currentRun())}
+                  onClick={openModelMenu}>Choose a model</button></>
+              }>Runs through your local CLI</Show>
             </Show>
           </div>
         </div>
       </main>
 
-      <dialog class="modal" ref={settings} aria-labelledby="settings-title" onClose={focusComposer}>
+      <dialog class="modal settings-dialog" ref={settings} aria-labelledby="settings-title" onClose={restoreSettingsFocus}>
         <div class="modal-header">
-          <div><h2 id="settings-title">Provider settings</h2><p>Install a supported CLI and sign in there first. TNIA uses that same account.</p></div>
+          <div><h2 id="settings-title">Provider settings</h2><p>Install the CLI and sign in from your terminal before connecting it here.</p></div>
           <button class="icon-button" aria-label="Close settings" onClick={() => settings.close()}><Icon name="close" /></button>
         </div>
         <form onSubmit={(event) => event.preventDefault()}>
           <div class="modal-body">
-            <Show when={connectedHarnesses().length > 1}>
-            <label class="field"><span>Default harness for new chats</span>
-              <select value={preferredProvider() ?? ""} onChange={(event) => {
-                const value = event.currentTarget.value;
-                if (isProvider(value)) {
-                  batch(() => {
-                    setDefaultProvider(value);
-                    if (!chat()) setSelectedProvider(value);
-                  });
-                }
-              }}>
-                <For each={connectedHarnesses()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
-              </select>
-            </label>
+            <Show when={connectedProviders().length > 1}>
+              <label class="field default-provider"><span>Default provider for new chats</span>
+                <select value={preferredProvider() ?? ""} onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (isProvider(value)) {
+                    batch(() => {
+                      setDefaultProvider(value);
+                      if (!chat()) setSelectedProvider(value);
+                    });
+                  }
+                }}>
+                  <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
+                </select>
+              </label>
             </Show>
             <div class="provider-list">
-              <For each={harnesses}>{(item) => {
+              <For each={availableProviders}>{(item) => {
                 const connected = () => connections()[item.id];
                 const pending = () => Boolean(connecting()[item.id]);
+                const [details, setDetails] = createSignal(false);
+                let action!: HTMLButtonElement;
                 return (
-                  <section class="provider-card">
+                  <section class="provider-card" aria-label={item.name}>
                     <div class="provider-heading">
-                      <strong>{item.name}</strong>
+                      <div class="provider-identity">
+                        <strong>{item.name}</strong>
+                        <span class="provider-status" classList={{ ready: Boolean(connected()) }}>
+                          {connected() ? "Connected" : "Not connected"}
+                        </span>
+                      </div>
                       <div class="provider-tools">
-                        <Show when={connected()} fallback={
-                          <button class="secondary-button" type="button" disabled={!desktop || pending()}
-                            aria-label={`Connect ${item.name}`} onClick={() => void connect(item.id)}>
-                            {pending() ? "Connecting…" : "Connect"}
-                          </button>
-                        }>
-                          <span class="provider-status ready">Connected</span>
-                        </Show>
+                        <button class="secondary-button provider-details-toggle" type="button"
+                          aria-label={`Details for ${item.name}`} aria-expanded={details()} aria-controls={`provider-details-${item.id}`}
+                          onClick={() => setDetails(!details())}>Details <Icon name="chevron" /></button>
+                        <button class="secondary-button provider-action" ref={action} type="button" disabled={!desktop}
+                          aria-disabled={pending() ? true : undefined}
+                          aria-label={connected() ? `Refresh ${item.name} models` : `Connect ${item.name}`}
+                          onClick={() => void connect(item.id)}>
+                          {connected() ? pending() ? "Refreshing…" : "Refresh models" : pending() ? "Connecting…" : "Connect"}
+                        </button>
                       </div>
                     </div>
-                    <p>{item.description}</p>
-                    <label class="field">
-                      <span>Executable path (optional)</span>
-                      <input value={paths()[item.id] ?? ""} placeholder={item.binary} readOnly={Boolean(connected()) || pending()} onInput={(event) => {
-                        const path = event.currentTarget.value;
-                        setPaths((previous) => ({ ...previous, [item.id]: path }));
-                        setConnectionErrors((previous) => ({ ...previous, [item.id]: undefined }));
-                      }} />
-                    </label>
-                    <Show when={connected()}>
-                      <div class="provider-tools">
-                        <button class="secondary-button" type="button" disabled={!desktop || pending()}
-                          aria-label={`Refresh ${item.name} models`} onClick={() => void connect(item.id)}>
-                          {pending() ? "Refreshing…" : "Refresh models"}
-                        </button>
-                        <button class="secondary-button" type="button" disabled={!desktop || pending()}
-                          aria-label={`Disconnect ${item.name}`} onClick={() => disconnect(item.id)}>Disconnect</button>
+                    <Show when={details()}>
+                      <div class="provider-details" id={`provider-details-${item.id}`}>
+                        <p>{item.description}</p>
+                        <label class="field">
+                          <span>Executable path (optional)</span>
+                          <input value={paths()[item.id] ?? ""} placeholder={item.binary} readOnly={Boolean(connected()) || pending()} onInput={(event) => {
+                            const path = event.currentTarget.value;
+                            setPaths((previous) => ({ ...previous, [item.id]: path }));
+                            setConnectionErrors((previous) => ({ ...previous, [item.id]: undefined }));
+                          }} />
+                        </label>
+                        <Show when={connected()}>
+                          <button class="secondary-button provider-disconnect" type="button" disabled={!desktop || pending()}
+                            aria-label={`Disconnect ${item.name}`} onClick={() => {
+                              action.focus();
+                              disconnect(item.id);
+                            }}>Disconnect</button>
+                        </Show>
                       </div>
                     </Show>
                     <Show when={connectionErrors()[item.id]}>

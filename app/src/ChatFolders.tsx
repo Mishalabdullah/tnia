@@ -60,6 +60,7 @@ export default function ChatFolders(props: Props) {
   let folderDialog!: HTMLDialogElement;
   let moveDialog!: HTMLDialogElement;
   let nameInput!: HTMLInputElement;
+  let movedChatId: string | undefined;
 
   function editFolder(action: Exclude<FolderEdit, { kind: "delete" }>) {
     setEdit(action);
@@ -95,8 +96,15 @@ export default function ChatFolders(props: Props) {
     event.preventDefault();
     const item = moving();
     if (!item) return;
+    movedChatId = item.id;
     props.onMoveChat(item.id, destination() || null);
     moveDialog.close();
+  }
+
+  function focusMovedChat() {
+    if (movedChatId === undefined) return;
+    document.getElementById(`chat-row-${movedChatId}`)?.focus();
+    movedChatId = undefined;
   }
 
   function finishDrag() {
@@ -129,8 +137,9 @@ export default function ChatFolders(props: Props) {
 
   function ChatRows(propsForRows: { folderId: string | null }) {
     return <For each={chatsByFolder().get(propsForRows.folderId)}>{(item) =>
-      <li class="chat-tree-row">
-        <button class="nav-item" classList={{ active: props.selectedChat === item.id }} title={item.title}
+      <li class="chat-tree-row" classList={{ "current-row": props.selectedChat === item.id }}>
+        <button class="nav-item" id={`chat-row-${item.id}`}
+          aria-current={props.selectedChat === item.id ? "page" : undefined} title={item.title}
           draggable={props.ready} onClick={() => props.onOpenChat(item)}
           onDragStart={(event) => {
             if (!event.dataTransfer) return;
@@ -150,16 +159,22 @@ export default function ChatFolders(props: Props) {
   function FolderRows(propsForRows: { parentId: string | null }) {
     return <For each={foldersByParent().get(propsForRows.parentId)}>{(item) => {
       const expanded = () => !props.collapsed.includes(item.id);
+      const currentFolder = () => props.selectedFolder === item.id;
+      const currentDraft = () => currentFolder() && !props.selectedChat;
       return (
         <li>
-          <div class="chat-tree-row" classList={{ "drop-target": dropTarget() === item.id }}
+          <div class="chat-tree-row" classList={{
+            "drop-target": dropTarget() === item.id,
+            "current-row": currentDraft(),
+            "current-folder": currentFolder() && !currentDraft(),
+          }}
             onDragOver={(event) => allowDrop(event, item.id)}
             onDragLeave={(event) => leaveDrop(event, item.id)}
             onDrop={(event) => dropChat(event, item.id)}>
             <button class="icon-button folder-toggle" classList={{ expanded: expanded() }}
               aria-label={`${expanded() ? "Collapse" : "Expand"} ${item.name}`}
               aria-expanded={expanded()} onClick={() => props.onToggle(item.id)}><Icon name="chevron" /></button>
-            <button class="nav-item" classList={{ active: props.selectedFolder === item.id && !props.selectedChat }}
+            <button class="nav-item" aria-current={currentDraft() ? "location" : undefined}
               title={item.name} onClick={() => props.onNewChat(item.id)}><Icon name={item.icon} /><span>{item.name}</span></button>
             <button class="icon-button tree-options" aria-label={`New chat in ${item.name}`} title="New chat in folder"
               disabled={!props.ready} onClick={() => props.onNewChat(item.id)}><Icon name="plus" /></button>
@@ -261,7 +276,7 @@ export default function ChatFolders(props: Props) {
         </form>
       </dialog>
 
-      <dialog class="modal folder-dialog" ref={moveDialog} aria-labelledby="move-dialog-title">
+      <dialog class="modal folder-dialog" ref={moveDialog} aria-labelledby="move-dialog-title" onClose={focusMovedChat}>
         <div class="modal-header">
           <div><h2 id="move-dialog-title">Move chat</h2><p>{moving()?.title}</p></div>
           <button class="icon-button" type="button" aria-label="Close move dialog"
