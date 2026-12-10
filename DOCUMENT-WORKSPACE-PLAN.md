@@ -1,6 +1,15 @@
 # Document workspace
 
-## Work-in-progress checkpoint
+## Current follow-up
+
+Pane resizing, styled isolated previews, and composer attachment delivery are
+implemented in the follow-up to `f911f52`. The SQLite integer-decoding compile
+failure is fixed. See `FEATURE-VERIFICATION.md` for current checks and limitations.
+
+The remaining sections record earlier design and frozen-build evidence. They do
+not replace the current verification report.
+
+## Historical work-in-progress checkpoint
 
 This checkpoint includes unfinished attachment storage and styled-preview work.
 It is not a release-ready build. Pane resizing and composer attachment delivery

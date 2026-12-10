@@ -377,7 +377,7 @@ test("attachments prepare explicitly, persist references before send, and preser
   await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-commands") ?? "[]").includes("run_turn"))).toBe(false);
   const message = page.getByRole("textbox", { name: "Message" });
   await message.fill("Captured composition");
-  await message.press("Enter");
+  await message.press("Shift+Enter");
   expect(await page.evaluate(() => sessionStorage.getItem("fixture-request"))).toBeNull();
   await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-workspace") ?? "{}").workspace?.drafts.chat)).toBe("Captured composition\n");
   await page.evaluate(() => window.dispatchEvent(new Event("hold-workspace-save")));
@@ -397,6 +397,26 @@ test("attachments prepare explicitly, persist references before send, and preser
   expect(payload.request.prompt).toBe("Captured composition");
   expect(payload.request.attachmentIds).toHaveLength(1);
   expect(payload.saved.workspace.chats[0].messages[0].attachments[0].id).toBe(payload.request.attachmentIds[0]);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+});
+
+test("Enter sends while a new agent session discloses omitted historical attachment content", async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByLabel("Attach documents or images").setInputFiles({
+    name: "earlier.txt", mimeType: "text/plain", buffer: Buffer.from("Earlier source content"),
+  });
+  await expect(page.getByText("earlier.txt · Ready", { exact: false })).toBeVisible();
+  const message = page.getByRole("textbox", { name: "Message" });
+  await message.fill("First turn");
+  await message.press("Enter");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture-request") !== null)).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+  await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Earlier attachment contents won’t be resent/)).toBeVisible();
+  await message.fill("Continue without the old file");
+  await message.press("Enter");
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-request") ?? "{}").prompt)).toContain("Not resent in this new session");
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
 });
 

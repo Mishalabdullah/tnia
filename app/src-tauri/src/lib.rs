@@ -158,21 +158,8 @@ async fn run_turn(
     events: Channel<TurnEvent>,
 ) -> Result<TurnResult, String> {
     request.validate()?;
-    let ids = request.attachment_ids.clone();
-    let attachments = with_document_store(app.clone(), move |database| database.resolve_attachments(&ids)).await?;
-    let delivery = providers::Delivery::prepare(&request, attachments)?;
-    let folder = if request.provider == Provider::Antigravity {
-        // Discover the TNIA agent without copying configuration into a user's project.
-        let folder = workspace_folder(&app, None)?;
-        providers::prepare_chat_workspace(&folder)
-            .map_err(|error| format!("Couldn't prepare Antigravity's chat agent: {error}"))?;
-        folder
-    } else {
-        workspace_folder(&app, request.folder.as_deref())?
-    };
-    let opencode_config = opencode_config(&app)?;
     let running = app.state::<RunningTurns>();
-    let (stop, cancelled) = oneshot::channel();
+    let (stop, mut cancelled) = oneshot::channel();
     {
         let mut turns = running.0.lock().map_err(|error| error.to_string())?;
         if turns.contains_key(&request.id) {
@@ -181,10 +168,28 @@ async fn run_turn(
         turns.insert(request.id.clone(), Some(stop));
     }
 
-    let result = providers::run(&request, &delivery, &folder, &opencode_config, cancelled, |event| {
-        let _ = events.send(event);
-    })
-    .await;
+    let result = async {
+        let ids = request.attachment_ids.clone();
+        let attachments = tokio::select! {
+            biased;
+            _ = &mut cancelled => return Ok(TurnResult::stopped()),
+            result = with_document_store(app.clone(), move |database| database.resolve_attachments(&ids)) => result?,
+        };
+        let delivery = providers::Delivery::prepare(&request, attachments)?;
+        let folder = if request.provider == Provider::Antigravity {
+            // Discover the TNIA agent without copying configuration into a user's project.
+            let folder = workspace_folder(&app, None)?;
+            providers::prepare_chat_workspace(&folder)
+                .map_err(|error| format!("Couldn't prepare Antigravity's chat agent: {error}"))?;
+            folder
+        } else {
+            workspace_folder(&app, request.folder.as_deref())?
+        };
+        let opencode_config = opencode_config(&app)?;
+        providers::run(&request, &delivery, &folder, &opencode_config, cancelled, |event| {
+            let _ = events.send(event);
+        }).await
+    }.await;
 
     running
         .0

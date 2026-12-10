@@ -33,8 +33,8 @@ The existing pane and preview implementations remain in place. The pane fixes ac
 Commands run from `app` unless noted:
 
 - `npx tsc --noEmit` passes.
-- `npm test -- --workers=2` builds the frontend and passes 88 Chromium/WebKit cases.
-- `cargo test --lib` from `app/src-tauri` passes 37 tests.
+- `npm test -- --workers=2` builds the frontend and passes 90 Chromium/WebKit cases.
+- `cargo test --lib --locked` from `app/src-tauri` passes 38 tests.
 - `npm run tauri build -- --debug --bundles app` builds `app/src-tauri/target/debug/bundle/macos/TNIA.app`.
 - `git diff --check` passes.
 
@@ -43,6 +43,12 @@ Browser checks cover actual pane bounds at 1200 × 800 and narrow mode at 720 ×
 The PDF timeout test stalls the worker's text extraction after loading succeeds. The real 25-second preparation deadline produces an error and terminates the worker.
 
 Local child-process fixtures exercise initial and resumed Codex/OpenCode commands. The child reads two generated image files and records their exact bytes and stdin. The tests check private permissions, repeated image flags, Codex resume ordering, actual quoted document content, cancellation, unsuccessful exits, and file cleanup. No provider requests are made.
+
+Review found a cancellation gap before attachment resolution. The backend now
+registers Stop before waiting for SQLite and checks cancellation before executable
+discovery. `cancelled_preparation_never_starts_a_provider` failed before the fix
+because executable discovery ran despite cancellation. It passes after the fix.
+The database-lock interleaving was reviewed in source, not reproduced in a native app.
 
 Screenshots are generated under `app/test-results/documents-fixture-isolated-*/styled-preview.png`.
 
@@ -56,5 +62,7 @@ Screenshots are generated under `app/test-results/documents-fixture-isolated-*/s
 - Extracted text stops at 40,000 Unicode characters per document and shows a warning. PDFs need readable text; there is no OCR.
 - Image dimensions are limited to 4096 pixels per side and 16 million pixels.
 - Removing a chip removes its draft reference and cancels its job. Stored assets are retained locally; this change does not add asset garbage collection.
-- Enter inserts a newline. Sending requires activating the Send button.
+- Enter sends. Shift+Enter inserts a newline.
+- When the agent session resets, earlier attachment contents are not resent.
+  The composer discloses this and history marks those attachments as omitted.
 - The existing large-chunk frontend build warning remains.

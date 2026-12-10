@@ -424,6 +424,12 @@ pub struct TurnResult {
     notice: Option<String>,
 }
 
+impl TurnResult {
+    pub(crate) fn stopped() -> Self {
+        Self { notice: Some("Response stopped.".into()), ..Self::default() }
+    }
+}
+
 #[derive(Default)]
 struct Output {
     result: TurnResult,
@@ -556,7 +562,11 @@ pub async fn run(
 ) -> Result<TurnResult, String> {
     let provider = request.provider;
     let binary = provider.binary();
-    let executable = provider.executable(request.executable.as_deref()).await?;
+    let executable = tokio::select! {
+        biased;
+        _ = &mut cancelled => return Ok(TurnResult::stopped()),
+        result = provider.executable(request.executable.as_deref()) => result?,
+    };
     let mut command = provider.command(
         request.session_id.as_deref(),
         request.model.as_deref(),
@@ -705,6 +715,20 @@ mod tests {
             let value:serde_json::Value=serde_json::from_str(quoted).unwrap();
             assert_eq!(value["text"],"actual\ntext 🪴");
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn cancelled_preparation_never_starts_a_provider() {
+        let directory = tempfile::tempdir().unwrap();
+        let script = directory.path().join("fixture-cli");
+        let mut request = request(Provider::Codex);
+        request.executable = Some(script.to_string_lossy().into_owned());
+        let delivery = Delivery::prepare(&request, vec![]).unwrap();
+        let (stop, receiver) = tokio::sync::oneshot::channel();
+        stop.send(()).unwrap();
+        let result = super::run(&request, &delivery, directory.path(), directory.path(), receiver, |_| {}).await.unwrap();
+        assert_eq!(result.notice.as_deref(), Some("Response stopped."));
     }
 
     #[test]

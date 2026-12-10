@@ -112,6 +112,11 @@ function App() {
   const draft = () => drafts()[draftKey()] ?? "";
   const attachments = () => draftAttachments()[draftKey()] ?? [];
   const jobs = () => attachmentJobs()[draftKey()] ?? [];
+  const omittedEarlierAttachments = () => {
+    const current = chat();
+    return current && !(current.chatPromptVersion === chatPromptVersion && current.sessionId)
+      && current.messages.some((message) => message.role === "user" && message.attachments?.length);
+  };
   const hasImages = () => attachments().some((item) => item.kind === "image");
   const attachmentLimit = () => attachments().filter((item) => item.kind === "image").length > 4
     ? "Attach at most 4 images per message."
@@ -464,6 +469,11 @@ function App() {
         role: message.role,
         text: Array.from(message.role === "assistant" && message.artifactId
           ? omitArtifactBodies(message.text) : message.text).slice(-1_500).join(""),
+        ...(message.role === "user" && message.attachments?.length ? {
+          attachments: message.attachments.map(({ name, kind }) => ({
+            name, kind, content: "Not resent in this new session. Ask the user to reattach if needed.",
+          })),
+        } : {}),
       }));
     const prompt = history.length
       ? `Recent chat history for context (JSON):\n${JSON.stringify(history)}\n\nCurrent user message:\n${text}`
@@ -772,6 +782,9 @@ function App() {
               </div>}</For>
             </div>
             <Show when={attachmentLimit()}>{(message) => <p class="attachment-disclosure" role="alert">{message()}</p>}</Show>
+            <Show when={omittedEarlierAttachments()}>
+              <p class="attachment-disclosure">This is a new agent session. Earlier attachment contents won’t be resent; attach those files again if needed.</p>
+            </Show>
             <Show when={hasImages()}>
               <div class="attachment-disclosure">
                 <Show when={provider() === "codex" || provider() === "opencode"} fallback={<p role="alert">{imageGate()}</p>}>
@@ -783,7 +796,12 @@ function App() {
             <textarea ref={editor} aria-label="Message" disabled={!desktop}
               placeholder={connection() ? "Message…" : "Draft a message…"} rows={2}
               value={draft()} onInput={(event) => updateDraft(event.currentTarget.value)}
-              />
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.isComposing && canSend()) {
+                  event.preventDefault();
+                  void send();
+                }
+              }} />
             <div class="composer-toolbar">
               <div class="composer-context">
                 <button class="secondary-button attach-button" type="button" disabled={!desktop || !storageReady()}
