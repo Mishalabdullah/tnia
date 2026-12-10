@@ -35,7 +35,7 @@ Commands run from `app` unless noted:
 - `npx tsc --noEmit` passes.
 - `npm test -- --workers=2` builds the frontend and passes 90 Chromium/WebKit cases.
 - `cargo test --lib --locked` from `app/src-tauri` passes 38 tests.
-- `npm run tauri build -- --debug --bundles app` builds `app/src-tauri/target/debug/bundle/macos/TNIA.app`.
+- `npm run tauri build -- --bundles app` builds `app/src-tauri/target/release/bundle/macos/TNIA.app`.
 - `git diff --check` passes.
 
 Browser checks cover actual pane bounds at 1200 × 800 and narrow mode at 720 × 520, pointer capture, keyboard limits, preference persistence, colored CSS/grid rendering, resource bans, opaque-origin parent isolation, preview registration reuse, extraction, cancellation, draft switching, failed saves, immutable sends, truncation, image consent, unsupported transports, and empty/scanned PDFs.
@@ -52,9 +52,26 @@ The database-lock interleaving was reviewed in source, not reproduced in a nativ
 
 Screenshots are generated under `app/test-results/documents-fixture-isolated-*/styled-preview.png`.
 
+## Native macOS checks
+
+An isolated, instrumented WKWebView app loaded the same frontend and native
+`tnia-preview://` protocol. Direct window captures show the authored navy
+background, peach rounded card, and burgundy heading inside the sandboxed iframe.
+The keyboard divider changed actual widths from 480 to 456 to 320 to 480 pixels
+and persisted the preference. Native TXT and PNG imports produced Ready chips;
+read-only SQLite checks matched original bytes and extracted text exactly.
+No provider calls occurred. Both synthetic windows are closed.
+
+Evidence and the rerunnable `verify-evidence.py` are under
+`/private/var/folders/6q/tb29pbws2snf5gh474g0zl180000gn/T/opencode/tnia-native-three-4jvdj418/`.
+The lead inspected the native screenshot and reran the evidence checks.
+This run does not prove physical pointer dragging or native DOCX/PDF attachment
+extraction; those paths have browser coverage. Native computed-style evaluation
+was inconclusive, so the visual evidence is the window capture.
+
 ## Limits
 
-- Browser preview tests use an HTTP route with the preview CSP. They do not prove native custom-protocol behavior. The native bundle was built but not launched.
+- Browser preview tests use an HTTP route with the preview CSP. Native custom-protocol rendering has the separate evidence above. The normal release bundle was built, not launched against personal data.
 - Codex and OpenCode image transport is covered by local command fixtures, not paid live calls. Model vision support remains unknown and requires explicit confirmation.
 - Claude uses newline-terminated stream-json user messages. Its base64 image-block builder has fixture coverage, but image sends are rejected before launch because local Claude image transport is unverified.
 - Antigravity rejects images before launch and accepts extracted document text.
