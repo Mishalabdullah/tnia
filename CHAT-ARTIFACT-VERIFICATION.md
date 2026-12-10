@@ -49,4 +49,17 @@ A scan of the production JavaScript confirms that manual creation labels, the gl
 
 Landing-page and UI-card fixtures prove automatic styled preview, edits reused by the owning card, chat isolation, New chat cleanup, reload reopening, absence of sidebar document controls and titles, retained orphan data, and no global document-list request.
 
-No personal application data was opened. Provider output is fixture-supplied, so these tests do not measure live model generation quality. The parent session owns the native release build after integration.
+After integration, the parent reran all 98 browser tests, 38 Rust tests, and both
+TypeScript checks. The parent inspected the WebKit screenshot showing only
+folders and chats in the sidebar, with the artifact card in its chat and Attach
+still visible. The production JavaScript scan found none of the removed controls
+or reader-fixture entry points.
+
+The macOS release bundle built successfully at
+`app/src-tauri/target/release/bundle/macos/TNIA.app`. Packaging reused the
+production frontend built and tested by `npm test`, with
+`npm run tauri build -- --bundles app --config '{"build":{"beforeBuildCommand":null}}'`.
+The rebuilt normal app was not launched against personal data.
+
+No personal application data was opened. Provider output is fixture-supplied, so
+these tests do not measure live model generation quality.
