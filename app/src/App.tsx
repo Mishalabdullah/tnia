@@ -9,7 +9,7 @@ import "./App.css";
 
 const harnesses = Object.values(providers);
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
-const chatPromptVersion = 2;
+const chatPromptVersion = 3;
 
 function newId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>

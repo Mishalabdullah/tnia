@@ -21,6 +21,8 @@ On macOS, run desktop development from Terminal.app or a plain Ghostty tab outsi
 
 Ask to see a pie chart, bar graph, or slider to get an [A2UI](https://a2ui.org/quickstart/) preview in the reply. The **Compare two charts** starter requests both charts with the same example. Slider changes stay in the preview and do not send another message.
 
+Assistant replies render Markdown. Calculator previews update their results as you move a slider. Previews saved before live calculations were added still display their original static results.
+
 All four CLIs receive the shared [system prompt](system-prompt.md) and [A2UI catalog instructions](src-tauri/a2ui-prompt.md). TNIA starts each CLI with chat-only restrictions, so an assistant can discuss a plan without editing project files. Antigravity uses TNIA's own working directory to load the chat agent. OpenCode uses its existing sign-in with a separate configuration directory, so user plugins and MCP servers do not load through TNIA.
 
 When you continue a chat from before this update, TNIA starts a new CLI session with recent messages as context. The full transcript stays in TNIA.
@@ -36,3 +38,7 @@ When you continue a chat from before this update, TNIA starts a new CLI session 
 Folders organize chats in TNIA. Moving a chat leaves its CLI session and working directory unchanged.
 
 TNIA saves folders, transcripts, drafts, connections, and model choices in `tnia.sqlite` in the desktop app’s data folder. The database stays on your device. Each CLI continues to manage its own credentials and session history.
+
+## Test the chat transcript
+
+From `app/`, run `npx playwright install chromium webkit` once, then run `npm test`. The browser tests cover saved and streaming Markdown, live calculator results, and invalid previews without a provider login.

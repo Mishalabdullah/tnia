@@ -882,6 +882,59 @@ svg {
   white-space: pre-wrap;
 }
 
+.chat-markdown {
+  white-space: normal;
+}
+
+.chat-markdown > :first-child { margin-top: 0; }
+.chat-markdown > :last-child { margin-bottom: 0; }
+
+.chat-markdown :is(p, ul, ol, blockquote, pre, table) {
+  margin-block: 0.7em;
+}
+
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1em 0 0.35em;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.chat-markdown h1 { font-size: 1.45em; }
+.chat-markdown h2 { font-size: 1.25em; }
+.chat-markdown h3 { font-size: 1.12em; }
+.chat-markdown :is(h4, h5, h6) { font-size: 1em; }
+.chat-markdown :is(ul, ol) { padding-inline-start: 1.6em; }
+.chat-markdown a { color: var(--accent); text-decoration: underline; }
+
+.chat-markdown blockquote {
+  margin-inline: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--accent-line);
+}
+
+.chat-markdown code {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--border);
+  font-family: ui-monospace, monospace;
+}
+
+.chat-markdown pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.chat-markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.chat-markdown table { border-collapse: collapse; }
+.chat-markdown :is(th, td) { padding: 5px 9px; border: 1px solid var(--border-strong); }
+
 .message-user {
   align-self: flex-end;
   align-items: flex-end;
@@ -928,6 +981,16 @@ svg {
 .a2ui-slider input {
   width: 100%;
   accent-color: var(--accent);
+}
+
+.a2ui-result {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(66, 133, 244, 0.11);
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .a2ui-chart {
