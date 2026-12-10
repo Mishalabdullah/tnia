@@ -314,7 +314,7 @@ test("returns focus from Stop to the composer only when Stop retained focus", as
   for (const moveFocus of [false, true]) {
     await editor.fill("Continue");
     await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
-    await editor.press("Enter");
+    await page.getByRole("button", { name: "Send message" }).click();
     await expect(history.getByText("A partial reply").last()).toBeVisible();
     await expect(page.getByText("Codex is responding…")).toBeVisible();
     await stop.press("Enter");

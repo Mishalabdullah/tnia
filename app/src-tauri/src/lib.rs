@@ -158,6 +158,9 @@ async fn run_turn(
     events: Channel<TurnEvent>,
 ) -> Result<TurnResult, String> {
     request.validate()?;
+    let ids = request.attachment_ids.clone();
+    let attachments = with_document_store(app.clone(), move |database| database.resolve_attachments(&ids)).await?;
+    let delivery = providers::Delivery::prepare(&request, attachments)?;
     let folder = if request.provider == Provider::Antigravity {
         // Discover the TNIA agent without copying configuration into a user's project.
         let folder = workspace_folder(&app, None)?;
@@ -178,7 +181,7 @@ async fn run_turn(
         turns.insert(request.id.clone(), Some(stop));
     }
 
-    let result = providers::run(&request, &folder, &opencode_config, cancelled, |event| {
+    let result = providers::run(&request, &delivery, &folder, &opencode_config, cancelled, |event| {
         let _ = events.send(event);
     })
     .await;

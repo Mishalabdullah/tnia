@@ -69,6 +69,11 @@ export default function ChatTranscript(props: {
                 <Show when={message.role === "assistant"} fallback={<div class="message-text">{message.text}</div>}>
                   <A2uiMessage text={message.text} onOpenArtifact={open} />
                 </Show>
+                <Show when={message.role === "user" && message.attachments?.length}>
+                  <ul class="sent-attachments"><For each={message.role === "user" ? message.attachments : []}>
+                    {(item) => <li>{item.name} · {item.kind === "image" ? "Image" : `${item.textChars.toLocaleString()} text characters`}</li>}
+                  </For></ul>
+                </Show>
               </article>
             );
           }}</For>

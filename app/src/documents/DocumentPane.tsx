@@ -217,6 +217,7 @@ export function DocumentPane(props: {
   let paneElement!: HTMLElement;
   const [available, setAvailable] = createSignal(960);
   const [dragWidth, setDragWidth] = createSignal<number>();
+  let dragOffset = 0;
   const maximum = () => Math.max(320, Math.min(1600, available() - 326));
   const clamp = (width: number) => Math.round(Math.max(320, Math.min(maximum(), width)));
   const width = () => clamp(dragWidth() ?? props.preferredWidth);
@@ -254,12 +255,16 @@ export function DocumentPane(props: {
         title="Drag to resize. Left/Right resize; Home/End use limits; Enter resets."
         onPointerDown={(event) => {
           if (event.button !== 0) return;
-          event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setDragWidth(width());
+          event.preventDefault();
+          const right = paneElement.parentElement?.getBoundingClientRect().right;
+          dragOffset = right === undefined ? 0 : right - event.clientX - width();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setDragWidth(width());
         }}
         onPointerMove={(event) => {
           if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
           const right = paneElement.parentElement?.getBoundingClientRect().right;
-          if (right !== undefined) setDragWidth(clamp(right - event.clientX));
+          if (right !== undefined) setDragWidth(clamp(right - event.clientX - dragOffset));
         }}
         onPointerUp={(event) => { finishDrag(); if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
         onPointerCancel={() => setDragWidth(undefined)} onLostPointerCapture={finishDrag}
@@ -273,8 +278,10 @@ export function DocumentPane(props: {
       <aside ref={(element) => {
         paneElement = element;
         const observer = new ResizeObserver(measure);
-        if (element.parentElement) observer.observe(element.parentElement);
-        queueMicrotask(measure);
+        queueMicrotask(() => {
+          if (element.parentElement) observer.observe(element.parentElement);
+          measure();
+        });
         onCleanup(() => observer.disconnect());
       }} id="document-pane" style={{ "--document-width": `${width()}px` }} class="document-pane" aria-label="Document pane">
         <Switch>

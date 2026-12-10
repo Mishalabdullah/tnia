@@ -1,4 +1,5 @@
 import { isLocalId } from "./localId";
+import { isAttachmentRef, type AttachmentRef } from "./attachments";
 
 export const providers = {
   codex: { id: "codex", name: "Codex", binary: "codex", description: "Uses your existing OpenAI Codex CLI sign-in." },
@@ -23,7 +24,8 @@ export type FolderIcon = keyof typeof folderIcons;
 export type Folder = { id: string; name: string; parentId: string | null; icon: FolderIcon };
 export type ChatMessage =
   | { role: "assistant"; text: string; artifactId?: string }
-  | { role: "user" | "notice"; text: string };
+  | { role: "user"; text: string; attachments?: AttachmentRef[] }
+  | { role: "notice"; text: string };
 
 export type Chat = {
   id: string;
@@ -48,6 +50,7 @@ export type Workspace = {
   connections: Connections;
   defaultProvider: Provider | null;
   drafts: Record<string, string>;
+  draftAttachments?: Record<string, AttachmentRef[]>;
   view: { chatId: string | null; folderId: string | null; collapsedFolders: string[]; provider: Provider | null; sidebar: boolean; documentWidth?: number };
 };
 
@@ -82,7 +85,7 @@ function isFolder(value: unknown): value is Folder {
 
 type StoredChat = Omit<Chat, "folderId" | "workingDirectory" | "model" | "messages"> & {
   folderId?: string | null; projectId?: string | null; workingDirectory?: string | null; model?: string | null;
-  messages: { role: ChatMessage["role"]; text: string; artifactId?: unknown }[];
+  messages: { role: ChatMessage["role"]; text: string; artifactId?: unknown; attachments?: unknown }[];
 };
 
 function isChat(value: unknown): value is StoredChat {
@@ -134,8 +137,10 @@ export function decodeWorkspace(saved: unknown): Workspace {
   const existingFolder = (id: unknown) => typeof id === "string" && indexed.has(id) ? id : null;
   const chats = saved.chats.map(({ folderId, projectId, workingDirectory, model, messages, ...item }): Chat => ({
     ...item,
-    messages: messages.map(({ role, text, artifactId }): ChatMessage =>
-      role === "assistant" && isLocalId(artifactId) ? { role, text, artifactId } : { role, text }),
+    messages: messages.map(({ role, text, artifactId, attachments }): ChatMessage =>
+      role === "assistant" && isLocalId(artifactId) ? { role, text, artifactId }
+        : role === "user" ? { role, text, attachments: Array.isArray(attachments) ? attachments.filter(isAttachmentRef).slice(0, 8) : [] }
+        : { role, text }),
     folderId: existingFolder(folderId === undefined ? projectId : folderId),
     workingDirectory: workingDirectory === undefined ? legacyPaths.get(projectId ?? "") ?? null : workingDirectory,
     model: model ?? null,
@@ -159,13 +164,16 @@ export function decodeWorkspace(saved: unknown): Workspace {
     Object.entries(saved.drafts).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
   ) : {};
   const view = object(saved.view) ? saved.view : {};
+  const draftAttachments = object(saved.draftAttachments) ? Object.fromEntries(
+    Object.entries(saved.draftAttachments).map(([key, value]) => [key, Array.isArray(value) ? value.filter(isAttachmentRef).slice(0, 8) : []]),
+  ) : {};
   const defaultProvider = isProvider(saved.defaultProvider) ? saved.defaultProvider : null;
   const chat = chats.find(({ id }) => id === view.chatId);
   const folderId = chat ? chat.folderId : existingFolder(view.folderId === undefined ? view.projectId : view.folderId);
   const collapsed = Array.isArray(view.collapsedFolders) ? view.collapsedFolders : [];
   return {
     folders, chats,
-    paths, drafts, connections,
+    paths, drafts, draftAttachments, connections,
     defaultProvider,
     view: {
       chatId: chat?.id ?? null, folderId,

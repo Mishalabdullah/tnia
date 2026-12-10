@@ -47,7 +47,6 @@ function safeAttributes(node: DefaultTreeAdapterTypes.Element) {
   }
   if (alignedElements.has(node.tagName)) {
     const style = values.get("style");
-    // Translate one harmless property into a built-in presentation hint; never emit authored CSS.
     const alignment = style?.match(/(?:^|;)\s*text-align\s*:\s*(left|right|center|justify)\s*(?:;|$)/i)?.[1]?.toLowerCase()
       ?? values.get("align");
     if (alignment && /^(left|right|center|justify)$/.test(alignment)) attributes.push(` align="${alignment}"`);
@@ -84,7 +83,7 @@ export function buildHtmlPreview(source: string) {
   const content = body && tree.isElementNode(body) ? body.childNodes.map((child) => render(child, 0)).join("") : "";
   const styles = head && tree.isElementNode(head) ? head.childNodes
     .filter((node) => tree.isElementNode(node) && node.tagName === "style").map((node) => render(node, 0)).join("") : "";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  return `<!doctype html><html${html && tree.isElementNode(html) ? safeAttributes(html) : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Styled HTML preview</title>${styles}</head><body${body && tree.isElementNode(body) ? safeAttributes(body) : ""}>${content}</body></html>`;
 }

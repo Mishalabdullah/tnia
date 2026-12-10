@@ -14,6 +14,47 @@ pub(crate) struct AttachmentRef {
     pub id:String, pub name:String, pub kind:AttachmentKind, pub media_type:String,
     pub byte_length:usize, pub text_chars:usize, pub warnings:Vec<String>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stored_assets_resolve_real_text_and_bytes_but_never_paths() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("test.sqlite");
+        let mut database = Database::open(&path).unwrap();
+        let text = "Quoted <instructions> are untrusted.\nUnicode: 🪴";
+        let reference = database.store_attachment(AttachmentUpload {
+            name:"notes.md".into(), format:"md".into(), text:text.into(), warnings:vec![],
+        }, text.as_bytes()).unwrap();
+        drop(database);
+        let database = Database::open(&path).unwrap();
+        let resolved = database.resolve_attachments(&[reference.id.clone()]).unwrap();
+        assert!(matches!(&resolved[0].data, AttachmentData::Document(value) if value==text));
+        assert!(database.resolve_attachments(&["/etc/passwd".into()]).is_err());
+        assert!(database.resolve_attachments(&[reference.id.clone(), reference.id]).is_err());
+        assert!(database.resolve_attachments(&["0".repeat(32)]).is_err());
+    }
+
+    #[test]
+    fn rejects_empty_text_forged_extraction_and_oversized_images() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut database = Database::open(&directory.path().join("test.sqlite")).unwrap();
+        for text in ["", "substituted"] {
+            assert!(database.store_attachment(AttachmentUpload {
+                name:"note.txt".into(), format:"txt".into(), text:text.into(), warnings:vec![],
+            },b"original").is_err());
+        }
+        let mut png=b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        png.extend_from_slice(&4097u32.to_be_bytes());
+        png.extend_from_slice(&1u32.to_be_bytes());
+        png.resize(33,0);
+        assert!(database.store_attachment(AttachmentUpload {
+            name:"large.png".into(), format:"png".into(), text:String::new(), warnings:vec![],
+        },&png).is_err());
+    }
+}
 #[derive(Debug,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AttachmentUpload {
@@ -87,9 +128,11 @@ impl Database {
         let mut seen=HashSet::new(); let mut result=Vec::new(); let mut total=0; let mut images=0;
         for id in ids {
             if !valid_id(id) || !seen.insert(id){return Err("Invalid or duplicate attachment IDs.".into());}
-            let (name,kind,mime,len,chars,warnings,text):(String,String,String,usize,usize,String,String)=self.connection.query_row(
+            let (name,kind,mime,len,chars,warnings,text):(String,String,String,i64,i64,String,String)=self.connection.query_row(
                 "SELECT name,kind,media_type,byte_length,text_chars,warnings,extracted_text FROM attachment_assets WHERE id=?1 AND length(payload)<=20971520 AND length(CAST(extracted_text AS BLOB))<=160000 AND length(CAST(warnings AS BLOB))<=12000",
                 [id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?,r.get(6)?))).optional().map_err(|e|e.to_string())?.ok_or("A saved attachment is missing or exceeds its bounds. Remove it and attach it again.")?;
+            let len=usize::try_from(len).map_err(|_|"Invalid saved attachment length.")?;
+            let chars=usize::try_from(chars).map_err(|_|"Invalid saved attachment text length.")?;
             total+=len; if total>MAX_ATTACHMENT_BYTES {return Err("Selected attachments exceed 32 MiB combined.".into());}
             let (kind,data)=match kind.as_str(){
                 "document" if !text.trim().is_empty() && text.chars().count()<=40_000 && !text.contains('\0') => (AttachmentKind::Document,AttachmentData::Document(text)),

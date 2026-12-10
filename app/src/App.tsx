@@ -1,13 +1,14 @@
 import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace } from "./workspace";
-import type { Chat, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
+import type { Chat, ChatMessage, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
 import ChatFolders from "./ChatFolders";
 import ChatTranscript from "./ChatTranscript";
 import { firstHtmlOffer, hasArtifactOffer, omitArtifactBodies } from "./documents/artifactOffer";
 import { DocumentNavigation, DocumentPane } from "./documents/DocumentPane";
 import { createDocumentStore } from "./documents/store";
 import { newId } from "./localId";
+import { prepareAttachment, type AttachmentJob, type AttachmentRef } from "./attachments";
 import Icon from "./Icon";
 import "./App.css";
 
@@ -15,7 +16,7 @@ const availableProviders = Object.values(providers);
 type ActiveResponse = { text: string; phase: "streaming" | "stopping" };
 type RunningResponse = ActiveResponse | { text: ""; phase: "saving" };
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
-const chatPromptVersion = 6;
+const chatPromptVersion = 7;
 
 const prompts = [
   { icon: "chat", title: "Explain a topic", prompt: "Explain why the Moon has phases in plain language." },
@@ -37,6 +38,11 @@ function App() {
   const [draftFolder, setDraftFolder] = createSignal<string | null>(null);
   const [collapsedFolders, setCollapsedFolders] = createSignal(initial.view.collapsedFolders);
   const [drafts, setDrafts] = createSignal(initial.drafts);
+  const [draftAttachments, setDraftAttachments] = createSignal<Record<string, AttachmentRef[]>>({});
+  const [attachmentJobs, setAttachmentJobs] = createSignal<Record<string, AttachmentJob[]>>({});
+  const [imageConsent, setImageConsent] = createSignal(false);
+  const imports = new Map<string, AbortController>();
+  onCleanup(() => { for (const controller of imports.values()) controller.abort(); });
   const [running, setRunning] = createSignal<Partial<Record<string, RunningResponse>>>({});
   const [connecting, setConnecting] = createSignal<Partial<Record<Provider, boolean>>>({});
   const [connectionErrors, setConnectionErrors] = createSignal<Partial<Record<Provider, string>>>({});
@@ -52,6 +58,7 @@ function App() {
   let settings!: HTMLDialogElement;
   let settingsTrigger: HTMLElement | undefined;
   let editor!: HTMLTextAreaElement;
+  let attachmentPicker!: HTMLInputElement;
   let stopButton: HTMLButtonElement | undefined;
   let sidebarToggle: HTMLButtonElement | undefined;
   let modelPicker: HTMLDivElement | undefined;
@@ -103,19 +110,32 @@ function App() {
   });
   const draftKey = () => chat()?.id ?? `new:${activeFolderId() ?? ""}`;
   const draft = () => drafts()[draftKey()] ?? "";
+  const attachments = () => draftAttachments()[draftKey()] ?? [];
+  const jobs = () => attachmentJobs()[draftKey()] ?? [];
+  const hasImages = () => attachments().some((item) => item.kind === "image");
+  const attachmentLimit = () => attachments().filter((item) => item.kind === "image").length > 4
+    ? "Attach at most 4 images per message."
+    : attachments().reduce((total, item) => total + item.byteLength, 0) > 32 * 1024 * 1024
+      ? "Attachments must total at most 32 MiB per message." : "";
+  const imageGate = () => !hasImages() ? "" : provider() === "antigravity"
+    ? "Antigravity is text-only. Remove images or choose another provider."
+    : provider() === "claude" ? "Claude image delivery is not locally verified. Choose Codex or OpenCode."
+    : !imageConsent() ? "Model vision support is unknown. Confirm image delivery below." : "";
+  createEffect(() => { draftKey(); provider(); model(); setImageConsent(false); });
   const currentRun = () => running()[chat()?.id ?? ""];
   const activeResponse = () => {
     const run = currentRun();
     return run?.phase === "saving" ? undefined : run;
   };
   const validModel = () => model() === null || connection()?.models.some(({ id }) => id === model());
-  const canSend = () => Boolean(desktop && storageReady() && draft().trim() && !currentRun() && connection() && validModel());
+  const canSend = () => Boolean(desktop && storageReady() && (draft().trim() || attachments().length)
+    && !jobs().length && !imageGate() && !attachmentLimit() && !currentRun() && connection() && validModel());
   const providerName = () => {
     const id = provider();
     return id ? providers[id].name : "";
   };
   const workspace = createMemo<Workspace>(() => ({
-    folders: folders(), chats: chats(), drafts: drafts(), paths: paths(), connections: connections(), defaultProvider: defaultProvider(),
+    folders: folders(), chats: chats(), drafts: drafts(), draftAttachments: draftAttachments(), paths: paths(), connections: connections(), defaultProvider: defaultProvider(),
     view: { chatId: activeChat(), folderId: activeFolderId(), collapsedFolders: collapsedFolders(), provider: selectedProvider(), sidebar: sidebar(), documentWidth: documentWidth() },
   }));
 
@@ -195,6 +215,7 @@ function App() {
         setChats(saved.chats);
         setPaths(saved.paths);
         setDrafts((typed) => ({ ...saved.drafts, ...typed }));
+        setDraftAttachments((typed) => ({ ...saved.draftAttachments, ...typed }));
         setDefaultProvider(saved.defaultProvider);
         setConnections(saved.connections);
         setActiveChat(saved.view.chatId);
@@ -385,14 +406,53 @@ function App() {
     setDrafts(({ [key]: _, ...drafts }) => text ? { ...drafts, [key]: text } : drafts);
   }
 
+  function removeAttachment(key: string, id: string) {
+    imports.get(id)?.abort(new Error("Attachment removed."));
+    imports.delete(id);
+    setAttachmentJobs((all) => ({ ...all, [key]: (all[key] ?? []).filter((item) => item.id !== id) }));
+    setDraftAttachments((all) => ({ ...all, [key]: (all[key] ?? []).filter((item) => item.id !== id) }));
+  }
+
+  async function attachFile(file: File, key: string) {
+    const id = newId();
+    if ((draftAttachments()[key]?.length ?? 0) + (attachmentJobs()[key]?.length ?? 0) >= 8) {
+      setError("Attach at most 8 files per message."); return;
+    }
+    const controller = new AbortController();
+    imports.set(id, controller);
+    setAttachmentJobs((all) => ({ ...all, [key]: [...(all[key] ?? []), { id, name: file.name, kind: "pending" }] }));
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const interrupted = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });
+        timeout = setTimeout(() => controller.abort(new Error("Attachment preparation took too long. Try a smaller file.")), 25_000);
+      });
+      const reference = await Promise.race([prepareAttachment(file, controller.signal), interrupted]);
+      if (imports.get(id) !== controller) return;
+      batch(() => {
+        setDraftAttachments((all) => ({ ...all, [key]: [...(all[key] ?? []), reference] }));
+        setAttachmentJobs((all) => ({ ...all, [key]: (all[key] ?? []).filter((item) => item.id !== id) }));
+      });
+    } catch (reason) {
+      if (imports.get(id) === controller) setAttachmentJobs((all) => ({
+        ...all, [key]: (all[key] ?? []).map((item) => item.id === id
+          ? { id, name: file.name, kind: "error", message: reason instanceof Error ? reason.message : String(reason) } : item),
+      }));
+    } finally { clearTimeout(timeout); imports.delete(id); }
+  }
+
   async function send() {
     const selected = provider();
     if (!selected || !canSend()) return;
     const text = draft().trim();
+    const capturedDraft = draft();
+    const capturedKey = draftKey();
+    const capturedAttachments = attachments().slice();
+    const capturedConsent = imageConsent();
     const executable = paths()[selected];
     const current = chat();
     const item: Chat = current ?? {
-      id: newId(), title: Array.from(text.replace(/\s+/g, " ")).slice(0, 58).join(""),
+      id: newId(), title: Array.from((text || capturedAttachments[0]?.name || "Attachments").replace(/\s+/g, " ")).slice(0, 58).join(""),
       folderId: activeFolderId(), workingDirectory: null, provider: selected, model: model(), sessionId: null, messages: [],
     };
     const { id } = item;
@@ -407,12 +467,17 @@ function App() {
       }));
     const prompt = history.length
       ? `Recent chat history for context (JSON):\n${JSON.stringify(history)}\n\nCurrent user message:\n${text}`
-      : text;
+      : text || "Please review the attached files.";
+    const submittedMessage: ChatMessage = { role: "user", text, attachments: capturedAttachments };
+    let persisted = false;
     batch(() => {
       setError("");
-      updateDraft("");
+      if (!current) {
+        setDrafts(({ [capturedKey]: _, ...all }) => ({ ...all, [id]: capturedDraft }));
+        setDraftAttachments(({ [capturedKey]: _, ...all }) => ({ ...all, [id]: capturedAttachments }));
+      }
       setChats((items) => [
-        { ...item, messages: [...item.messages, { role: "user", text }] },
+        { ...item, messages: [...item.messages, submittedMessage] },
         ...items.filter((other) => other.id !== id),
       ]);
       setActiveChat(id);
@@ -424,6 +489,12 @@ function App() {
 
     try {
       if (!await saveWorkspace(workspace())) throw new Error("The message wasn't sent because TNIA couldn't save it to SQLite.");
+      persisted = true;
+      batch(() => {
+        setDrafts((all) => all[id] === capturedDraft ? { ...all, [id]: "" } : all);
+        const sent = new Set(capturedAttachments.map((attachment) => attachment.id));
+        setDraftAttachments((all) => ({ ...all, [id]: (all[id] ?? []).filter((attachment) => !sent.has(attachment.id)) }));
+      });
       if (running()[id]?.phase === "stopping") {
         updateChat(id, (previous) => ({
           ...previous, messages: [...previous.messages, { role: "notice", text: "Response stopped." }],
@@ -448,6 +519,7 @@ function App() {
         request: {
           id, provider: selected, prompt, folder: item.workingDirectory,
           sessionId, executable, model: item.model,
+          attachmentIds: capturedAttachments.map((attachment) => attachment.id), imageConsent: capturedConsent,
         },
         events,
       });
@@ -469,7 +541,7 @@ function App() {
       updateChat(id, (previous) => ({
         ...previous,
         messages: [
-          ...previous.messages,
+          ...previous.messages.filter((message) => persisted || message !== submittedMessage),
           ...(partial ? [{ role: "assistant" as const, text: partial }] : []),
           { role: "notice", text: String(reason) },
         ],
@@ -688,17 +760,41 @@ function App() {
           </Show>
           <form class="composer" classList={{ "composer-offline": !connection() }}
             onSubmit={(event) => { event.preventDefault(); void send(); }}>
+            <div class="attachment-list" aria-label="Message attachments">
+              <For each={attachments()}>{(item) => <div class="attachment-chip">
+                <span>{item.name} · Ready · {item.kind === "image" ? "image" : `${item.textChars.toLocaleString()} text characters`}</span>
+                <For each={item.warnings}>{(warning) => <small>{warning}</small>}</For>
+                <button type="button" aria-label={`Remove ${item.name}`} onClick={() => removeAttachment(draftKey(), item.id)}>×</button>
+              </div>}</For>
+              <For each={jobs()}>{(item) => <div class="attachment-chip" classList={{ "attachment-error": item.kind === "error" }}>
+                <span role={item.kind === "error" ? "alert" : "status"}>{item.name} · {item.kind === "pending" ? "Preparing…" : item.message}</span>
+                <button type="button" aria-label={`Remove ${item.name}`} onClick={() => removeAttachment(draftKey(), item.id)}>×</button>
+              </div>}</For>
+            </div>
+            <Show when={attachmentLimit()}>{(message) => <p class="attachment-disclosure" role="alert">{message()}</p>}</Show>
+            <Show when={hasImages()}>
+              <div class="attachment-disclosure">
+                <Show when={provider() === "codex" || provider() === "opencode"} fallback={<p role="alert">{imageGate()}</p>}>
+                  <label><input type="checkbox" checked={imageConsent()} onChange={(event) => setImageConsent(event.currentTarget.checked)} />
+                    Send actual image bytes. This model's vision support is unknown; it may reject images.</label>
+                </Show>
+              </div>
+            </Show>
             <textarea ref={editor} aria-label="Message" disabled={!desktop}
               placeholder={connection() ? "Message…" : "Draft a message…"} rows={2}
               value={draft()} onInput={(event) => updateDraft(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey && !event.isComposing && canSend()) {
-                  event.preventDefault();
-                  void send();
-                }
-              }} />
+              />
             <div class="composer-toolbar">
               <div class="composer-context">
+                <button class="secondary-button attach-button" type="button" disabled={!desktop || !storageReady()}
+                  onClick={() => attachmentPicker.click()}>Attach</button>
+                <input ref={attachmentPicker} type="file" hidden multiple aria-label="Attach documents or images"
+                  accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg" onChange={(event) => {
+                    const files = Array.from(event.currentTarget.files ?? []);
+                    const key = draftKey();
+                    event.currentTarget.value = "";
+                    for (const file of files) void attachFile(file, key);
+                  }} />
                 <Show when={folder()}>{(item) => <span class="composer-folder" title={folderPath()}><Icon name={item().icon} /><span>{item().name}</span></span>}</Show>
                 <span class="turn-status" role="status">
                   {activeResponse()?.phase === "stopping" ? "Stopping response…"

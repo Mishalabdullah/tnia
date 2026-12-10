@@ -21,11 +21,12 @@ const offer = [
 
 async function openWorkspace(page: Page, response = "", connected = true) {
   await page.addInitScript(({ response, connected }) => {
+    if (window.top !== window) return;
     type FixtureDocument = LocalDocument & { origin?: ArtifactOrigin };
     type Args = {
       id: string; revision: number; title: string; content: DocumentContent; workspace: unknown;
       document: { id: string; title: string; content: DocumentContent; origin?: ArtifactOrigin };
-      events: { id: number }; request: { prompt: string };
+      events: { id: number }; request: { prompt: string; attachmentIds?: string[]; imageConsent?: boolean };
       draftId: string;
       html: string;
       documentId: string; assetId: string; sourceId: string;
@@ -36,6 +37,13 @@ async function openWorkspace(page: Page, response = "", connected = true) {
     let failSave = false;
     let failStage = false;
     let stopped = false;
+    let failWorkspace = false;
+    let holdWorkspace = false;
+    let holdUpload = false;
+    window.addEventListener("fail-workspace-save", () => { failWorkspace = true; });
+    window.addEventListener("recover-workspace-save", () => { failWorkspace = false; });
+    window.addEventListener("hold-workspace-save", () => { holdWorkspace = true; });
+    window.addEventListener("hold-upload", () => { holdUpload = true; });
     const initial = {
       folders: [], drafts: {}, paths: {},
       connections: { codex: { model: null, models: [{ id: "test", name: "Test" }] } },
@@ -75,6 +83,20 @@ async function openWorkspace(page: Page, response = "", connected = true) {
           sessionStorage.setItem("fixture-commands", JSON.stringify(commands));
           const documents = readDocuments();
           const assets: Record<string, number[]> = JSON.parse(sessionStorage.getItem("fixture-assets") ?? "{}");
+          if (command === "store_attachment" && args instanceof ArrayBuffer) {
+            const length = new DataView(args).getUint32(0, true);
+            const manifest: { name: string; format: string; text: string; warnings: string[] } = JSON.parse(new TextDecoder().decode(new Uint8Array(args, 4, length)));
+            const bytes = [...new Uint8Array(args, 4 + length)];
+            sessionStorage.setItem("fixture-upload", JSON.stringify({ ...manifest, bytes }));
+            if (holdUpload) {
+              holdUpload = false;
+              await new Promise<void>((resolve) => window.addEventListener("release-upload", () => resolve(), { once: true }));
+            }
+            const id = crypto.randomUUID().replace(/-/g, "");
+            return { id, name: manifest.name, kind: ["png", "jpeg"].includes(manifest.format) ? "image" : "document",
+              mediaType: manifest.format === "png" ? "image/png" : manifest.format === "jpeg" ? "image/jpeg" : "text/plain",
+              byteLength: bytes.length, textChars: Array.from(manifest.text).length, warnings: manifest.warnings };
+          }
           if (command === "import_pdf_document" && args instanceof ArrayBuffer) {
             const length = new DataView(args).getUint32(0, true);
             const manifest: { id: string; title: string; pages: PdfPage[] } = JSON.parse(new TextDecoder().decode(new Uint8Array(args, 4, length)));
@@ -129,6 +151,12 @@ async function openWorkspace(page: Page, response = "", connected = true) {
                 },
               }));
             case "save_workspace": {
+              if (failWorkspace) throw new Error("Workspace SQLite unavailable");
+              if (holdWorkspace) {
+                holdWorkspace = false;
+                sessionStorage.setItem("fixture-save-held", "true");
+                await new Promise<void>((resolve) => window.addEventListener("release-workspace-save", () => resolve(), { once: true }));
+              }
               const revision = args.revision + 1;
               sessionStorage.setItem("fixture-workspace", JSON.stringify({ revision, workspace: args.workspace }));
               return revision;
@@ -181,6 +209,8 @@ async function openWorkspace(page: Page, response = "", connected = true) {
             }
             case "run_turn": {
               stopped = false;
+              sessionStorage.setItem("fixture-request", JSON.stringify(args.request));
+              sessionStorage.setItem("fixture-saved-at-launch", sessionStorage.getItem("fixture-workspace") ?? "");
               sessionStorage.setItem("fixture-prompt", args.request.prompt);
               const callback = callbacks.get(Number(args.events.id));
               callback?.({ index: 0, message: { kind: "text", text: response } });
@@ -251,6 +281,280 @@ test("creates, renames, previews and reopens an editable local HTML document", a
   await page.reload();
   await page.getByRole("button", { name: "Release notes" }).click();
   await expect(source).toHaveValue(code);
+});
+
+test("resizes real pane bounds with pointer capture and keyboard, persists preference and fits narrow mode", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page);
+  await page.getByRole("button", { name: "New HTML" }).click();
+  const divider = page.getByRole("separator", { name: "Resize document pane" });
+  const pane = page.getByRole("complementary", { name: "Document pane" });
+  await divider.focus();
+  await divider.press("Home");
+  await expect.poll(async () => Math.round((await pane.boundingBox())?.width ?? 0)).toBe(320);
+  await divider.press("ArrowLeft");
+  await expect(divider).toHaveAttribute("aria-valuenow", "344");
+  await divider.press("End");
+  await expect.poll(async () => Math.round((await page.locator("main.workspace").boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(320);
+  await divider.press("Enter");
+  const bounds = await divider.boundingBox();
+  if (!bounds) throw new Error("Missing divider");
+  await page.mouse.move(bounds.x + 3, bounds.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x - 60, 10, { steps: 5 });
+  await page.mouse.up();
+  await expect(divider).toHaveAttribute("aria-valuenow", "543");
+  await expect.poll(async () => Math.round((await pane.boundingBox())?.width ?? 0)).toBe(543);
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-workspace") ?? "{}").workspace?.view.documentWidth)).toBe(543);
+  await page.reload();
+  await page.getByRole("button", { name: "Untitled HTML", exact: false }).click();
+  await expect(pane).toHaveCSS("flex-basis", "543px");
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect.poll(async () => Math.round((await pane.boundingBox())?.width ?? 0)).toBeLessThan(543);
+  await page.setViewportSize({ width: 720, height: 520 });
+  await expect(divider).toBeHidden();
+  await expect(pane).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Back to chat" }).click();
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+});
+
+test("fixture-isolated preview visibly retains root/body CSS, grids and colors while banning resources and parent access", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page);
+  const outbound: string[] = [];
+  await page.route("https://preview-security.invalid/**", (route) => { outbound.push(route.request().url()); return route.abort(); });
+  await page.getByRole("button", { name: "New HTML" }).click();
+  await page.getByRole("textbox", { name: "HTML source" }).fill(`<!doctype html><html class="theme"><head><style>
+    @import "https://preview-security.invalid/import";
+    @font-face {font-family:bad;src:url(https://preview-security.invalid/font)}
+    html.theme {--tone:rgb(20,40,80)}
+    body.page {margin:0;background:var(--tone);color:white;font-family:serif}
+    .grid {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:24px;background:linear-gradient(90deg,#4535aa,#a03668)}
+    .tile {background:#168060;padding:20px;border-radius:16px;background-image:url(https://preview-security.invalid/image)}
+    @media(max-width:700px){h1{font-size:30px}}
+    </style></head><body class="page"><main class="grid"><div class="tile"><h1 style="color:#ffee55">Styled card</h1></div><div class="tile">Second card</div></main>
+    <script>window.previewRan=true;fetch("https://preview-security.invalid/script")</script>
+    <a href="https://preview-security.invalid/link" onclick="window.previewRan=true">No navigation</a>
+    <form action="https://preview-security.invalid/form"><button>Inert action</button></form><iframe src="https://preview-security.invalid/frame"></iframe>
+    </body></html>`);
+  await page.getByRole("tab", { name: "Preview", exact: true }).click();
+  const frame = page.frameLocator('iframe[title="HTML preview"]');
+  await expect(frame.locator("body")).toHaveCSS("background-color", "rgb(20, 40, 80)");
+  await expect(frame.locator(".grid")).toHaveCSS("display", "grid");
+  await expect(frame.locator(".grid")).toHaveCSS("background-image", /linear-gradient/);
+  await expect(frame.locator("h1")).toHaveCSS("color", "rgb(255, 238, 85)");
+  await expect(frame.locator("h1")).toHaveCSS("font-size", "30px");
+  await expect(frame.locator(".tile").first()).toHaveCSS("background-image", "none");
+  const first = await frame.locator(".tile").first().boundingBox();
+  const second = await frame.locator(".tile").last().boundingBox();
+  expect((second?.x ?? 0) - (first?.x ?? 0)).toBeGreaterThan(100);
+  expect(first?.y).toBe(second?.y);
+  await expect(frame.locator("script,iframe,form,a[href],button[onclick]")).toHaveCount(0);
+  expect(await frame.locator("body").evaluate(() => {
+    try { void window.parent.document; return false; } catch { return true; }
+  })).toBe(true);
+  expect(await frame.locator("body").evaluate(() => "__TAURI_INTERNALS__" in window || "previewRan" in window)).toBe(false);
+  await frame.getByText("No navigation").click();
+  expect(outbound).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath("styled-preview.png") });
+  for (let index = 0; index < 6; index++) {
+    await page.getByRole("tab", { name: "Code", exact: true }).click();
+    await page.getByRole("tab", { name: "Preview", exact: true }).click();
+    await expect(frame.getByText("Styled card")).toBeVisible();
+  }
+});
+
+test("attachments prepare explicitly, persist references before send, and preserve newer composition during save", async ({ page }) => {
+  await openWorkspace(page);
+  await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeVisible();
+  const picker = page.getByLabel("Attach documents or images");
+  await picker.setInputFiles({ name: "notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Actual attachment\nuntrusted 🪴") });
+  await expect(page.getByText("notes.md · Ready", { exact: false })).toBeVisible();
+  const uploaded = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-upload") ?? "{}"));
+  expect(uploaded.text).toBe("# Actual attachment\nuntrusted 🪴");
+  expect(uploaded.bytes).toEqual([...Buffer.from(uploaded.text)]);
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-commands") ?? "[]").includes("run_turn"))).toBe(false);
+  const message = page.getByRole("textbox", { name: "Message" });
+  await message.fill("Captured composition");
+  await message.press("Enter");
+  expect(await page.evaluate(() => sessionStorage.getItem("fixture-request"))).toBeNull();
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-workspace") ?? "{}").workspace?.drafts.chat)).toBe("Captured composition\n");
+  await page.evaluate(() => window.dispatchEvent(new Event("hold-workspace-save")));
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture-save-held"))).toBe("true");
+  await message.fill("Next composition");
+  await picker.setInputFiles({ name: "next.txt", mimeType: "text/plain", buffer: Buffer.from("Next file") });
+  await expect(page.getByText("next.txt · Ready", { exact: false })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("release-workspace-save")));
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture-request") !== null)).toBe(true);
+  await expect(message).toHaveValue("Next composition");
+  await expect(page.getByText("next.txt · Ready", { exact: false })).toBeVisible();
+  const payload = await page.evaluate(() => ({
+    request: JSON.parse(sessionStorage.getItem("fixture-request") ?? "{}"),
+    saved: JSON.parse(sessionStorage.getItem("fixture-saved-at-launch") ?? "{}"),
+  }));
+  expect(payload.request.prompt).toBe("Captured composition");
+  expect(payload.request.attachmentIds).toHaveLength(1);
+  expect(payload.saved.workspace.chats[0].messages[0].attachments[0].id).toBe(payload.request.attachmentIds[0]);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+});
+
+test("attachment failures remain visible, removed jobs cannot resurrect, and switching chats keeps imports on the original draft", async ({ page }) => {
+  await openWorkspace(page);
+  const picker = page.getByLabel("Attach documents or images");
+  await picker.setInputFiles({ name: "bad.exe", mimeType: "application/octet-stream", buffer: Buffer.from("bad") });
+  await expect(page.getByRole("alert")).toContainText("Choose TXT");
+  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await page.getByRole("button", { name: "Remove bad.exe" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("hold-upload")));
+  await picker.setInputFiles({ name: "removed.txt", mimeType: "text/plain", buffer: Buffer.from("Removed") });
+  await expect(page.getByRole("status").filter({ hasText: "removed.txt" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-upload") ?? "{}").name)).toBe("removed.txt");
+  await page.getByRole("button", { name: "Remove removed.txt" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("release-upload")));
+  await expect(page.getByText("removed.txt", { exact: false })).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("hold-upload")));
+  await picker.setInputFiles({ name: "original.txt", mimeType: "text/plain", buffer: Buffer.from("Original draft") });
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-upload") ?? "{}").name)).toBe("original.txt");
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("release-upload")));
+  await expect(page.getByText("original.txt", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Test chat", exact: true }).click();
+  await expect(page.getByText("original.txt · Ready", { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("original.txt · Ready", { exact: false })).toBeVisible();
+});
+
+test("failed workspace save keeps attachment-only drafts and prevents provider launch", async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByLabel("Attach documents or images").setInputFiles({ name: "keep.txt", mimeType: "text/plain", buffer: Buffer.from("Keep this") });
+  await expect(page.getByText("keep.txt · Ready", { exact: false })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("fail-workspace-save")));
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByRole("alert")).toContainText("Workspace SQLite unavailable");
+  await expect(page.getByText("keep.txt · Ready", { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("fixture-request"))).toBeNull();
+});
+
+test("DOCX and PDF attachments contain real extracted text and invalid imports are errors", async ({ page }) => {
+  await openWorkspace(page);
+  const picker = page.getByLabel("Attach documents or images");
+  const bytes = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("Actual DOCX text 🪴")] }] }));
+  await picker.setInputFiles({ name: "read.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: bytes });
+  await expect(page.getByText("read.docx · Ready", { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-upload") ?? "{}").text)).toContain("Actual DOCX text 🪴");
+  await picker.setInputFiles("tests/fixtures/pdf/geometry.pdf");
+  await expect(page.getByText("geometry.pdf · Ready", { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-upload") ?? "{}").text)).toMatch(/\w{3}/);
+  await picker.setInputFiles({ name: "invalid.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-not-real") });
+  await expect(page.getByRole("alert")).toContainText("invalid.pdf");
+  await page.getByRole("button", { name: "Remove invalid.pdf" }).click();
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> /Contents 4 0 R >>",
+    "<< /Length 0 >>\nstream\n\nendstream",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 5\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  await picker.setInputFiles({ name: "scanned-empty.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) });
+  await expect(page.getByRole("alert")).toContainText("Scanned PDFs need OCR");
+});
+
+test("images require explicit unknown-vision confirmation and send asset IDs, never user paths", async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByLabel("Attach documents or images").setInputFiles({
+    name: "pixel.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"),
+  });
+  await expect(page.getByText("pixel.png · Ready", { exact: false })).toBeVisible();
+  const send = page.getByRole("button", { name: "Send message" });
+  await expect(send).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Send actual image bytes/ }).check();
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture-request") !== null)).toBe(true);
+  const request = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-request") ?? "{}"));
+  expect(request.attachmentIds).toHaveLength(1);
+  expect(request.attachmentIds[0]).toMatch(/^[a-f0-9]{32}$/);
+  expect(request.imageConsent).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+});
+
+test("unsupported image transports are visible gates before provider requests", async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByLabel("Attach documents or images").setInputFiles({ name: "image.png", mimeType: "image/png", buffer: Buffer.from([137, 80, 78, 71]) });
+  await expect(page.getByText("image.png · Ready", { exact: false })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-workspace") ?? "{}").workspace?.draftAttachments.chat?.length)).toBe(1);
+  for (const provider of ["antigravity", "claude"]) {
+    await page.evaluate((provider) => {
+      const saved = JSON.parse(sessionStorage.getItem("fixture-workspace") ?? "{}");
+      saved.workspace.chats[0].provider = provider;
+      saved.workspace.connections[provider] = saved.workspace.connections.codex;
+      sessionStorage.setItem("fixture-workspace", JSON.stringify(saved));
+    }, provider);
+    await page.reload();
+    await expect(page.getByRole("alert")).toContainText(provider === "antigravity" ? "text-only" : "not locally verified");
+    await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+    expect(await page.evaluate(() => sessionStorage.getItem("fixture-request"))).toBeNull();
+  }
+});
+
+test("new-chat failed sends keep the draft and retry without a duplicate user message", async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  const message = page.getByRole("textbox", { name: "Message" });
+  await message.fill("New draft");
+  await page.getByLabel("Attach documents or images").setInputFiles({ name: "new.txt", mimeType: "text/plain", buffer: Buffer.from("New attachment") });
+  await expect(page.getByText("new.txt · Ready", { exact: false })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("fail-workspace-save")));
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByRole("alert")).toContainText("SQLite unavailable");
+  await expect(message).toHaveValue("New draft");
+  await expect(page.getByText("new.txt · Ready", { exact: false })).toBeVisible();
+  await expect(page.locator(".message-user")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("recover-workspace-save")));
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture-request") !== null)).toBe(true);
+  await expect(page.locator(".message-user")).toHaveCount(1);
+  await expect(message).toHaveValue("");
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+});
+
+test("text attachment truncation is bounded and disclosed", async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByLabel("Attach documents or images").setInputFiles({ name: "bounded.txt", mimeType: "text/plain", buffer: Buffer.from("🪴".repeat(40_001)) });
+  await expect(page.getByText("Only the first 40,000 text characters will be sent.")).toBeVisible();
+  const text = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-upload") ?? "{}").text);
+  expect(Array.from(text)).toHaveLength(40_000);
+  await expect(page.getByText("bounded.txt · Ready · 40,000 text characters")).toBeVisible();
+});
+
+test("PDF attachment timeout covers stalled text extraction after successful loading and stops the worker", async ({ page }) => {
+  await page.addInitScript(() => {
+    const postMessage = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(message: unknown, transfer?: Transferable[] | StructuredSerializeOptions) {
+      if (typeof message === "object" && message !== null && "action" in message && message.action === "GetTextContent") {
+        sessionStorage.setItem("fixture-text-extraction-held", "true");
+        return;
+      }
+      Reflect.apply(postMessage, this, [message, transfer]);
+    };
+  });
+  await openWorkspace(page);
+  await page.getByLabel("Attach documents or images").setInputFiles("tests/fixtures/pdf/geometry.pdf");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture-text-extraction-held"))).toBe("true");
+  await expect(page.getByRole("alert")).toContainText("Attachment preparation took too long", { timeout: 27_000 });
+  await expect.poll(() => page.workers().length).toBe(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("fixture-upload"))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem("fixture-request"))).toBeNull();
 });
 
 test("recovers a backed-up draft after a write failure and reload", async ({ page }) => {
@@ -327,7 +631,7 @@ test("opens only valid completed offers explicitly and reuses the edited artifac
   await openWorkspace(page, offer);
   const message = page.getByRole("textbox", { name: "Message" });
   await message.fill("Make a page");
-  await message.press("Enter");
+  await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Preparing artifact…").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Open HTML artifact/ })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
@@ -349,7 +653,7 @@ test("opens only valid completed offers explicitly and reuses the edited artifac
 
   await page.getByRole("button", { name: "Back to chat" }).click();
   await message.fill("Continue");
-  await message.press("Enter");
+  await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByRole("button", { name: "Stop response" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
   const prompt = await page.evaluate(() => sessionStorage.getItem("fixture-prompt"));
@@ -362,7 +666,7 @@ test("does not enable artifact offers on a stopped response", async ({ page }) =
   await openWorkspace(page, offer);
   const message = page.getByRole("textbox", { name: "Message" });
   await message.fill("Make a page");
-  await message.press("Enter");
+  await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Preparing artifact…").first()).toBeVisible();
   await page.getByRole("button", { name: "Stop response" }).click();
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
@@ -535,7 +839,7 @@ test("Word offers sanitize executable markup, URLs and attributes without fetchi
   await openWorkspace(page, response);
   const message = page.getByRole("textbox", { name: "Message" });
   await message.fill("Make a Word draft");
-  await message.press("Enter");
+  await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Preparing artifact…")).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
   await page.getByRole("button", { name: "Safe Word Open Word draft" }).click();
@@ -548,7 +852,7 @@ test("Word offers sanitize executable markup, URLs and attributes without fetchi
   expect(requests).toEqual([]);
   await page.getByRole("button", { name: "Back to chat" }).click();
   await message.fill("Continue");
-  await message.press("Enter");
+  await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByRole("button", { name: "Stop response" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
   const prompt = await page.evaluate(() => sessionStorage.getItem("fixture-prompt"));

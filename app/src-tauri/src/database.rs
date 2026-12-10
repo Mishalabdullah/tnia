@@ -7,6 +7,8 @@ use serde_json::Value;
 mod documents;
 mod attachments;
 pub(crate) use attachments::{AttachmentData, AttachmentRef, AttachmentUpload, ResolvedAttachment};
+#[cfg(test)]
+pub(crate) use attachments::AttachmentKind;
 pub(crate) use documents::{Document, DocumentSummary, NewDocument, SaveDraftResult, StageDraft};
 pub(crate) use documents::{MAX_PDF_BYTES, MAX_PDF_JSON, PdfImport};
 
