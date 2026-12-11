@@ -558,86 +558,6 @@ svg {
     var(--bg-raised);
 }
 
-.topbar {
-  position: relative;
-  z-index: 30;
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 56px;
-  padding: 0 22px;
-  overflow: visible;
-  border-bottom: 1px solid var(--border);
-  background: rgba(16, 16, 18, 0.82);
-}
-
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.breadcrumb .icon-button {
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  margin: -4px 0 -4px -4px;
-}
-
-.breadcrumb .icon-button svg {
-  width: 16px;
-  height: 16px;
-}
-
-.breadcrumb-labels {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  line-height: 1.25;
-}
-
-.breadcrumb-path {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.breadcrumb-path svg {
-  width: 12px;
-  height: 12px;
-}
-
-.breadcrumb-path > span,
-.breadcrumb-labels > strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.breadcrumb-labels > strong {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.topbar-actions {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  min-width: 0;
-}
-
 .icon-button {
   display: inline-flex;
   align-items: center;
@@ -1221,9 +1141,11 @@ svg {
    ============================================================ */
 
 .composer-area {
+  position: relative;
+  z-index: 10;
   flex: 0 0 auto;
   padding: 8px var(--content-gutter) 16px;
-  overflow: hidden;
+  overflow: visible;
   scrollbar-gutter: stable both-edges;
 }
 
@@ -1244,6 +1166,7 @@ svg {
 }
 
 .composer {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -1317,6 +1240,7 @@ svg {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   max-width: 100%;
   min-width: 0;
@@ -1412,13 +1336,10 @@ svg {
   line-height: 1.3;
 }
 
-/* Model picker in the topbar. The menu opens below the trigger and can
-   extend past the topbar; z-index is managed by .topbar/.topbar-actions. */
 .model-picker {
-  position: relative;
   display: inline-flex;
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 100px;
   max-width: 220px;
 }
 
@@ -1487,14 +1408,13 @@ svg {
 
 .model-menu {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  left: auto;
+  bottom: calc(100% + 8px);
+  left: 12px;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  width: min(320px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
+  width: 320px;
+  max-width: calc(100% - 24px);
   max-height: min(340px, calc(100vh - 120px));
   overflow: hidden;
   border: 1px solid var(--border-strong);
@@ -1504,7 +1424,7 @@ svg {
   box-shadow:
     0 20px 52px rgba(0, 0, 0, 0.52),
     inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  transform-origin: top right;
+  transform-origin: bottom left;
   animation: model-menu-in 140ms var(--ease) both;
 }
 
@@ -1515,7 +1435,7 @@ svg {
 @keyframes model-menu-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.985);
+    transform: translateY(4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -2138,10 +2058,6 @@ svg {
     --content-gutter: 20px;
   }
 
-  .topbar {
-    padding: 0 18px;
-  }
-
   .model-picker {
     max-width: 180px;
   }
@@ -2162,15 +2078,6 @@ svg {
     --content-gutter: 16px;
   }
 
-  .topbar {
-    gap: 10px;
-    padding: 0 14px;
-  }
-
-  .topbar-actions {
-    gap: 4px;
-  }
-
   .composer-context {
     gap: 4px;
   }
@@ -2179,17 +2086,12 @@ svg {
     max-width: 166px;
   }
 
-  .breadcrumb-labels > strong {
-    font-size: 13px;
-  }
-
   .composer-folder {
     max-width: 132px;
   }
 
   .model-menu {
-    width: min(300px, calc(100vw - 24px));
-    max-width: calc(100vw - 24px);
+    width: 300px;
   }
 
   .empty-state {
@@ -2265,5 +2167,10 @@ svg {
 .attachment-error { color:var(--danger); }
 .attachment-disclosure { padding:8px 12px; font-size:12px; color:var(--muted); }
 .attachment-disclosure input { margin-right:6px; }
-.attach-button { min-height:28px; padding:3px 9px; }
-.sent-attachments { font-size:12px; color:var(--muted); padding-left:18px; }
+.attach-button { flex:0 0 32px; }
+.sent-attachments { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; list-style:none; font-size:12px; color:var(--muted); padding:0; }
+.attachment-image { display:flex; align-items:center; justify-content:center; width:220px; max-width:100%; min-height:80px; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--bg-raised); }
+.attachment-image img { display:block; width:100%; max-height:180px; object-fit:contain; }
+.attachment-image > span { padding:10px; font-size:12px; color:var(--muted); }
+.attachment-chip .attachment-image { width:64px; height:64px; min-height:0; border-radius:6px; }
+.attachment-chip .attachment-image img { height:100%; object-fit:cover; }

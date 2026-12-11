@@ -4,7 +4,7 @@ mod discovery;
 mod pdf_io;
 mod html_preview;
 mod attachment_io;
-use attachment_io::store_attachment;
+use attachment_io::{read_image_attachment, store_attachment};
 use html_preview::{create_html_preview, discard_html_preview, HtmlPreviews};
 mod providers;
 mod word_export;
@@ -238,6 +238,7 @@ pub fn run() {
             create_html_preview,
             discard_html_preview,
             store_attachment,
+            read_image_attachment,
             connect_provider,
             run_turn,
             stop_turn

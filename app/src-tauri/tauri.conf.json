@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; worker-src 'self'; frame-src 'self' tnia-preview://localhost http://tnia-preview.localhost; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'"
+      "csp": "default-src 'self'; img-src 'self' blob:; worker-src 'self'; frame-src 'self' tnia-preview://localhost http://tnia-preview.localhost; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'"
     }
   },
   "bundle": {

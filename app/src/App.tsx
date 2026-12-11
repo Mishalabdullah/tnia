@@ -10,6 +10,7 @@ import { createDocumentStore } from "./documents/store";
 import { newId } from "./localId";
 import { prepareAttachment, type AttachmentJob, type AttachmentRef } from "./attachments";
 import Icon from "./Icon";
+import AttachmentImage from "./AttachmentImage";
 import "./App.css";
 
 const availableProviders = Object.values(providers);
@@ -47,6 +48,7 @@ function App() {
   const [connecting, setConnecting] = createSignal<Partial<Record<Provider, boolean>>>({});
   const [connectionErrors, setConnectionErrors] = createSignal<Partial<Record<Provider, string>>>({});
   const [modelMenu, setModelMenu] = createSignal(false);
+  const [modelMenuHeight, setModelMenuHeight] = createSignal(340);
   const [modelSearch, setModelSearch] = createSignal("");
   const [sidebar, setSidebar] = createSignal(true);
   const [documentWidth, setDocumentWidth] = createSignal(480);
@@ -321,6 +323,8 @@ function App() {
 
   function openModelMenu() {
     if (!connection() || currentRun()) return;
+    const top = modelTrigger?.closest("form")?.getBoundingClientRect().top ?? 356;
+    setModelMenuHeight(Math.max(80, Math.min(340, top - 16)));
     setModelSearch("");
     setModelMenu(true);
   }
@@ -634,101 +638,6 @@ function App() {
       </Show>
 
       <main class="workspace" classList={{ "has-chat": Boolean(chat()) }}>
-        <header class="topbar">
-          <div class="breadcrumb">
-            <Show when={!sidebar()}>
-              <button ref={sidebarToggle} class="icon-button" aria-label="Show sidebar" title="Show sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>
-            </Show>
-            <div class="breadcrumb-labels">
-              <span class="breadcrumb-path" title={folderPath() || "Workspace"}>
-                <Show when={folder()}>{(item) => <Icon name={item().icon} />}</Show>
-                <span>{folderPath() || "Workspace"}</span>
-              </span>
-              <strong title={chat()?.title ?? "New chat"}>{chat()?.title ?? "New chat"}</strong>
-            </div>
-          </div>
-          <div class="topbar-actions">
-            <Show when={chat()} fallback={
-              <Show when={connection()}>
-                <label class="provider-picker">
-                  <Icon name="terminal" />
-                  <select aria-label="Chat provider" value={provider() ?? ""} onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    if (isProvider(value) && connections()[value]) {
-                      setSelectedProvider(value);
-                      setModelMenu(false);
-                    }
-                  }}>
-                    <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
-                  </select>
-                </label>
-              </Show>
-            }>
-              <span class="fixed-provider" title="The provider is fixed for this chat">
-                <Icon name="terminal" />{providerName()}
-              </span>
-            </Show>
-            <Show when={connection()}>
-              <div class="model-picker" ref={modelPicker}
-                onFocusOut={(event) => {
-                  if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
-                    setModelMenu(false);
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && !event.isComposing && modelMenu()) {
-                    event.preventDefault();
-                    setModelMenu(false);
-                    modelTrigger?.focus();
-                  }
-                }}>
-                <button ref={modelTrigger} class="model-trigger" type="button" aria-label={`Chat model: ${modelName()}`}
-                  aria-expanded={modelMenu()} aria-controls="chat-model-menu" disabled={Boolean(currentRun())}
-                  title={modelName()} onClick={() => modelMenu() ? setModelMenu(false) : openModelMenu()}>
-                  {modelName()} <Icon name="chevron" />
-                </button>
-                <Show when={modelMenu()}>
-                  <div class="model-menu" id="chat-model-menu" onKeyDown={navigateModels}>
-                    <input type="search" aria-label="Search models" placeholder="Search models…" value={modelSearch()}
-                      ref={(element) => {
-                        modelInput = element;
-                        queueMicrotask(() => { if (element.isConnected) element.focus(); });
-                      }}
-                      onInput={(event) => setModelSearch(event.currentTarget.value)}
-                      onKeyDown={(event) => {
-                        if (event.key !== "Enter" || event.isComposing) return;
-                        event.preventDefault();
-                        if (!modelSearch().trim()) {
-                          chooseModel(null);
-                          return;
-                        }
-                        const first = matchingModels()[0];
-                        if (first) chooseModel(first.id);
-                      }} />
-                    <div class="model-options" ref={modelOptions} role="group" aria-label="Models">
-                      <Show when={!modelSearch().trim()}>
-                        <button class="model-option" type="button" aria-pressed={model() === null}
-                          onClick={() => chooseModel(null)}>CLI default</button>
-                      </Show>
-                      <For each={matchingModels()} fallback={<p>No matching models.</p>}>{(option) =>
-                        <button class="model-option" type="button" aria-pressed={model() === option.id}
-                          onClick={() => chooseModel(option.id)}>
-                          <span>{option.name}</span>
-                          <Show when={option.name !== option.id}><small title={option.id}>{option.id}</small></Show>
-                        </button>
-                      }</For>
-                    </div>
-                  </div>
-                </Show>
-              </div>
-            </Show>
-            <Show when={!sidebar()}>
-              <button class="icon-button" title={newChatLabel()} aria-label={newChatLabel()} disabled={!storageReady()}
-                onClick={() => newChat(activeFolderId())}><Icon name="edit" /></button>
-            </Show>
-            <button class="icon-button" title="Provider settings" aria-label="Provider settings" disabled={!storageReady()} onClick={openSettings}><Icon name="settings" /></button>
-          </div>
-        </header>
         <Show when={chat()} fallback={
           <section class="empty-state">
             <span class="empty-mark"><Icon name={connection() ? "chat" : "terminal"} /></span>
@@ -778,7 +687,9 @@ function App() {
             onSubmit={(event) => { event.preventDefault(); void send(); }}>
             <div class="attachment-list" aria-label="Message attachments">
               <For each={attachments()}>{(item) => <div class="attachment-chip">
-                <span>{item.name} · Ready · {item.kind === "image" ? "image" : `${item.textChars.toLocaleString()} text characters`}</span>
+                <Show when={item.kind === "image"} fallback={<span>{item.name} · Ready · {item.textChars.toLocaleString()} text characters</span>}>
+                  <AttachmentImage attachment={item} />
+                </Show>
                 <For each={item.warnings}>{(warning) => <small>{warning}</small>}</For>
                 <button type="button" aria-label={`Remove ${item.name}`} onClick={() => removeAttachment(draftKey(), item.id)}>×</button>
               </div>}</For>
@@ -810,8 +721,14 @@ function App() {
               }} />
             <div class="composer-toolbar">
               <div class="composer-context">
-                <button class="secondary-button attach-button" type="button" disabled={!desktop || !storageReady()}
-                  onClick={() => attachmentPicker.click()}>Attach</button>
+                <Show when={!sidebar()}>
+                  <button ref={sidebarToggle} class="icon-button" type="button" aria-label="Show sidebar" title="Show sidebar"
+                    onClick={toggleSidebar}><Icon name="sidebar" /></button>
+                  <button class="icon-button" type="button" title={newChatLabel()} aria-label={newChatLabel()} disabled={!storageReady()}
+                    onClick={() => newChat(activeFolderId())}><Icon name="edit" /></button>
+                </Show>
+                <button class="icon-button attach-button" type="button" aria-label="Attach" title="Attach files"
+                  disabled={!desktop || !storageReady()} onClick={() => attachmentPicker.click()}><Icon name="paperclip" /></button>
                 <input ref={attachmentPicker} type="file" hidden multiple aria-label="Attach documents or images"
                   accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg" onChange={(event) => {
                     const files = Array.from(event.currentTarget.files ?? []);
@@ -819,6 +736,80 @@ function App() {
                     event.currentTarget.value = "";
                     for (const file of files) void attachFile(file, key);
                   }} />
+                <Show when={chat()} fallback={
+                  <Show when={connection()}>
+                    <label class="provider-picker">
+                      <Icon name="terminal" />
+                      <select aria-label="Chat provider" value={provider() ?? ""} onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        if (isProvider(value) && connections()[value]) {
+                          setSelectedProvider(value);
+                          setModelMenu(false);
+                        }
+                      }}>
+                        <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
+                      </select>
+                    </label>
+                  </Show>
+                }>
+                  <span class="fixed-provider" title="The provider is fixed for this chat">
+                    <Icon name="terminal" />{providerName()}
+                  </span>
+                </Show>
+                <Show when={connection()}>
+                  <div class="model-picker" ref={modelPicker}
+                    onFocusOut={(event) => {
+                      if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
+                        setModelMenu(false);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && !event.isComposing && modelMenu()) {
+                        event.preventDefault();
+                        setModelMenu(false);
+                        modelTrigger?.focus();
+                      }
+                    }}>
+                    <button ref={modelTrigger} class="model-trigger" type="button" aria-label={`Chat model: ${modelName()}`}
+                      aria-expanded={modelMenu()} aria-controls="chat-model-menu" disabled={Boolean(currentRun())}
+                      title={modelName()} onClick={() => modelMenu() ? setModelMenu(false) : openModelMenu()}>
+                      {modelName()} <Icon name="chevron" />
+                    </button>
+                    <Show when={modelMenu()}>
+                      <div class="model-menu" id="chat-model-menu" style={{ "max-height": `${modelMenuHeight()}px` }} onKeyDown={navigateModels}>
+                        <input type="search" aria-label="Search models" placeholder="Search models…" value={modelSearch()}
+                          ref={(element) => {
+                            modelInput = element;
+                            queueMicrotask(() => { if (element.isConnected) element.focus(); });
+                          }}
+                          onInput={(event) => setModelSearch(event.currentTarget.value)}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Enter" || event.isComposing) return;
+                            event.preventDefault();
+                            if (!modelSearch().trim()) {
+                              chooseModel(null);
+                              return;
+                            }
+                            const first = matchingModels()[0];
+                            if (first) chooseModel(first.id);
+                          }} />
+                        <div class="model-options" ref={modelOptions} role="group" aria-label="Models">
+                          <Show when={!modelSearch().trim()}>
+                            <button class="model-option" type="button" aria-pressed={model() === null}
+                              onClick={() => chooseModel(null)}>CLI default</button>
+                          </Show>
+                          <For each={matchingModels()} fallback={<p>No matching models.</p>}>{(option) =>
+                            <button class="model-option" type="button" aria-pressed={model() === option.id}
+                              onClick={() => chooseModel(option.id)}>
+                              <span>{option.name}</span>
+                              <Show when={option.name !== option.id}><small title={option.id}>{option.id}</small></Show>
+                            </button>
+                          }</For>
+                        </div>
+                      </div>
+                    </Show>
+                  </div>
+                </Show>
                 <Show when={folder()}>{(item) => <span class="composer-folder" title={folderPath()}><Icon name={item().icon} /><span>{item().name}</span></span>}</Show>
                 <span class="turn-status" role="status">
                   {activeResponse()?.phase === "stopping" ? "Stopping response…"

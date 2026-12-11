@@ -31,8 +31,8 @@ When you continue a chat from before this update, TNIA starts a new CLI session 
 
 - Click **New folder** beside **Folders** to create a folder. Use a folder’s **Edit folder** button to rename it, choose an icon, or create a subfolder.
 - In **Edit folder**, click **Delete folder** and confirm. Chats and subfolders move up one level.
-- Drag a chat onto a folder to move it. Drag it onto **Unfiled chats** to move it out of a folder. You can also use the chat’s **Move chat** button.
-- Click the plus beside a folder to start a chat in it. The main **New chat** button also uses the folder you’re in. Use the plus beside **Unfiled chats** to start outside any folder.
+- Drag a chat onto a folder to move it. Drag it onto **Chats** to move it out of a folder. You can also use the chat’s **Move chat** button.
+- Click the plus beside a folder to start a chat in it. The main **New chat** button also uses the folder you’re in. Use the plus beside **Chats** to start outside any folder.
 - Click a folder’s chevron to expand or collapse its contents.
 
 Folders organize chats in TNIA. Moving a chat leaves its CLI session and working directory unchanged.

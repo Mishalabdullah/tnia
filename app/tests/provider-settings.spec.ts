@@ -58,7 +58,8 @@ test("first run keeps drafts available and provider setup fits the minimum windo
     await expect(page.getByRole("button", { name: starter })).toBeInViewport({ ratio: 1 });
   }
 
-  await page.getByRole("button", { name: "Provider settings" }).click();
+  await expect(page.getByRole("button", { name: "Provider settings", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await codex.getByRole("button", { name: "Disconnect Codex" }).click();
   await expect(connect).toBeFocused();
   await settings.getByRole("button", { name: "Done" }).click();

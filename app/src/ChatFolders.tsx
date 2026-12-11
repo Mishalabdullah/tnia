@@ -209,12 +209,12 @@ export default function ChatFolders(props: Props) {
         onDragLeave={(event) => leaveDrop(event, null)}
         onDrop={(event) => dropChat(event, null)}>
         <div class="section-heading">
-          <span>Unfiled chats</span>
-          <button class="icon-button" title="New unfiled chat" aria-label="New unfiled chat" disabled={!props.ready}
+          <span>Chats</span>
+          <button class="icon-button" title="New Chat" aria-label="New chat outside folders" disabled={!props.ready}
             onClick={() => props.onNewChat(null)}><Icon name="plus" /></button>
         </div>
-        <Show when={chatsByFolder().get(null)?.length} fallback={<p>No unfiled chats</p>}>
-          <ul class="chat-tree" role="list" aria-label="Unfiled chats"><ChatRows folderId={null} /></ul>
+        <Show when={chatsByFolder().get(null)?.length} fallback={<p>No chats</p>}>
+          <ul class="chat-tree" role="list" aria-label="Chats"><ChatRows folderId={null} /></ul>
         </Show>
       </section>
 
@@ -286,7 +286,7 @@ export default function ChatFolders(props: Props) {
           <div class="modal-body">
             <label class="field"><span>Destination</span>
               <select value={destination()} onChange={(event) => setDestination(event.currentTarget.value)}>
-                <option value="">Unfiled chats</option>
+                <option value="">Chats</option>
                 <For each={props.folders}>{(item) =>
                   <option value={item.id}>{folderTrail(indexedFolders(), item.id).map((folder) => folder.name).join(" / ")}</option>
                 }</For>

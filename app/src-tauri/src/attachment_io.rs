@@ -1,4 +1,4 @@
-use tauri::ipc::{InvokeBody,Request};
+use tauri::ipc::{InvokeBody,Request,Response};
 use crate::{database::{AttachmentRef,AttachmentUpload},with_document_store};
 #[tauri::command]
 pub(crate) async fn store_attachment(app:tauri::AppHandle,request:Request<'_>)->Result<AttachmentRef,String>{
@@ -10,4 +10,9 @@ pub(crate) async fn store_attachment(app:tauri::AppHandle,request:Request<'_>)->
     let upload:AttachmentUpload=serde_json::from_slice(&body[4..4+length]).map_err(|e|format!("Invalid attachment metadata: {e}"))?;
     let bytes=body[4+length..].to_vec();
     with_document_store(app,move|db|db.store_attachment(upload,&bytes)).await
+}
+
+#[tauri::command]
+pub(crate) async fn read_image_attachment(app: tauri::AppHandle, id: String) -> Result<Response, String> {
+    with_document_store(app, move |db| db.read_image_attachment(&id)).await.map(Response::new)
 }

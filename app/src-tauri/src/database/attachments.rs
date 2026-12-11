@@ -54,6 +54,28 @@ mod tests {
             name:"large.png".into(), format:"png".into(), text:String::new(), warnings:vec![],
         },&png).is_err());
     }
+
+    #[test]
+    fn previews_read_only_bounded_validated_image_assets() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut database = Database::open(&directory.path().join("test.sqlite")).unwrap();
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        png.extend_from_slice(&1u32.to_be_bytes());
+        png.extend_from_slice(&1u32.to_be_bytes());
+        png.resize(33, 0);
+        let image = database.store_attachment(AttachmentUpload {
+            name: "pixel.png".into(), format: "png".into(), text: String::new(), warnings: vec![],
+        }, &png).unwrap();
+        assert_eq!(database.read_image_attachment(&image.id).unwrap(), png);
+        let document = database.store_attachment(AttachmentUpload {
+            name: "note.txt".into(), format: "txt".into(), text: "text".into(), warnings: vec![],
+        }, b"text").unwrap();
+        assert!(database.read_image_attachment(&document.id).is_err());
+        assert!(database.read_image_attachment("/etc/passwd").is_err());
+        assert!(database.read_image_attachment(&"0".repeat(32)).is_err());
+        database.connection.execute("UPDATE attachment_assets SET payload=?1 WHERE id=?2", params![&b"not an image"[..], image.id]).unwrap();
+        assert!(database.read_image_attachment(&image.id).is_err());
+    }
 }
 #[derive(Debug,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -92,6 +114,15 @@ fn image_type(bytes:&[u8])->Result<&'static str,String>{
     Ok(mime)
 }
 impl Database {
+    pub(crate) fn read_image_attachment(&self, id: &str) -> Result<Vec<u8>, String> {
+        let attachment = self.resolve_attachments(&[id.to_owned()])?.pop()
+            .ok_or("The image attachment is missing.")?;
+        match attachment.data {
+            AttachmentData::Image { bytes, .. } => Ok(bytes),
+            AttachmentData::Document(_) => Err("Only image attachments can be previewed.".into()),
+        }
+    }
+
     pub(crate) fn store_attachment(&mut self, upload:AttachmentUpload, bytes:&[u8])->Result<AttachmentRef,String>{
         if upload.name.is_empty() || upload.name.chars().count()>180 || upload.name.chars().any(char::is_control)
             || upload.name.contains(['/', '\\']) || upload.warnings.len()>12 || upload.warnings.iter().any(|s|s.chars().count()>240 || s.chars().any(char::is_control))

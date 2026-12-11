@@ -250,6 +250,34 @@ test("streaming follows the latest reply until the reader scrolls back", async (
   await expect(viewport.getByText("End of the reply.")).toBeInViewport();
 });
 
+test("keeps model selection and icon-only attachments in the composer without a workspace header", async ({ page }, testInfo) => {
+  await openTranscript(page, ["Saved reply"]);
+  for (const size of [{ width: 1200, height: 800 }, { width: 720, height: 520 }]) {
+    await page.setViewportSize(size);
+    await expect(page.locator(".topbar")).toHaveCount(0);
+    const composer = page.locator("form.composer");
+    const attach = composer.getByRole("button", { name: "Attach", exact: true });
+    await expect(attach).toBeInViewport();
+    await expect(attach).toHaveText("");
+    await expect(attach.locator("svg")).toHaveCount(1);
+    const model = composer.getByRole("button", { name: /^Chat model:/ });
+    await expect(model).toBeInViewport();
+    await model.click();
+    const menu = page.locator("#chat-model-menu");
+    await expect(page.getByRole("searchbox", { name: "Search models" })).toBeFocused();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const bounds = await menu.boundingBox();
+    const composerBounds = await composer.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(composerBounds).not.toBeNull();
+    if (bounds && composerBounds) expect(bounds.y + bounds.height).toBeLessThan(composerBounds.y);
+    await page.screenshot({ path: testInfo.outputPath(`composer-${size.width}.png`) });
+    await page.keyboard.press("Escape");
+    await expect(model).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test("recovers an unavailable model using the keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 520 });
   await openTranscript(page, ["Saved reply"], undefined, "retired-model");

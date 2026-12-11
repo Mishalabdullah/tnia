@@ -17,6 +17,7 @@ fn main() {
             "create_html_preview",
             "discard_html_preview",
             "store_attachment",
+            "read_image_attachment",
             "connect_provider",
             "run_turn",
             "stop_turn",

@@ -20,6 +20,7 @@
     "allow-create-html-preview",
     "allow-discard-html-preview",
     "allow-store-attachment",
+    "allow-read-image-attachment",
     "allow-connect-provider",
     "allow-run-turn",
     "allow-stop-turn"

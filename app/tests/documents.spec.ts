@@ -108,6 +108,9 @@ async function openWorkspace(page: Page, response = draftOffer("html"), connecte
               await new Promise<void>((resolve) => window.addEventListener("release-upload", () => resolve(), { once: true }));
             }
             const id = crypto.randomUUID().replace(/-/g, "");
+            const attachments = JSON.parse(sessionStorage.getItem("fixture-attachment-assets") ?? "{}");
+            attachments[id] = bytes;
+            sessionStorage.setItem("fixture-attachment-assets", JSON.stringify(attachments));
             return { id, name: manifest.name, kind: ["png", "jpeg"].includes(manifest.format) ? "image" : "document",
               mediaType: manifest.format === "png" ? "image/png" : manifest.format === "jpeg" ? "image/jpeg" : "text/plain",
               byteLength: bytes.length, textChars: Array.from(manifest.text).length, warnings: manifest.warnings };
@@ -140,6 +143,12 @@ async function openWorkspace(page: Page, response = draftOffer("html"), connecte
             return { ...document, recovery: versions[versions.length - 1] };
           };
           switch (command) {
+            case "read_image_attachment": {
+              if (sessionStorage.getItem("fixture-image-read-failure")) throw new Error("Image unavailable");
+              const attachments = JSON.parse(sessionStorage.getItem("fixture-attachment-assets") ?? "{}");
+              if (!attachments[args.id]) throw new Error("Missing image attachment");
+              return Uint8Array.from(attachments[args.id]).buffer;
+            }
             case "create_html_preview":
               sessionStorage.setItem(`fixture-preview:${args.id}`, args.html);
               return `http://127.0.0.1:14825/__fixture_preview/${args.id}`;
@@ -510,7 +519,7 @@ test("images require explicit unknown-vision confirmation and send asset IDs, ne
     name: "pixel.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"),
   });
-  await expect(page.getByText("pixel.png · Ready", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove pixel.png" })).toBeVisible();
   const send = page.getByRole("button", { name: "Send message" });
   await expect(send).toBeDisabled();
   await page.getByRole("checkbox", { name: /Send actual image bytes/ }).check();
@@ -524,10 +533,59 @@ test("images require explicit unknown-vision confirmation and send asset IDs, ne
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
 });
 
+test("image attachments render local thumbnails in drafts and sent messages, survive reload, and release preview URLs", async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = (url) => {
+      sessionStorage.setItem("fixture-revoked-images", String(Number(sessionStorage.getItem("fixture-revoked-images") ?? "0") + 1));
+      revoke(url);
+    };
+  });
+  await openWorkspace(page);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 48;
+    canvas.height = 32;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Missing canvas context");
+    context.fillStyle = "#4285F4";
+    context.fillRect(0, 0, 48, 32);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Attach documents or images").setInputFiles({
+    name: "preview.png", mimeType: "image/png", buffer: Buffer.from(png, "base64"),
+  });
+  const draft = page.locator(".attachment-chip").getByRole("img", { name: "preview.png" });
+  await expect(draft).toBeVisible();
+  await expect.poll(() => draft.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(48);
+  await page.getByRole("checkbox", { name: /Send actual image bytes/ }).check();
+  await page.getByRole("button", { name: "Send message" }).click();
+  const sent = page.locator(".sent-attachments").getByRole("img", { name: "preview.png" });
+  await expect(sent).toBeVisible();
+  await expect.poll(() => sent.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(48);
+  await expect(page.locator(".sent-attachments")).not.toContainText("preview.png");
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
+  await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem("fixture-revoked-images")))).toBeGreaterThan(0);
+  await page.reload();
+  await expect(sent).toBeVisible();
+  await expect.poll(() => sent.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(48);
+  await page.screenshot({ path: testInfo.outputPath("sent-image-preview.png") });
+  const revoked = await page.evaluate(() => Number(sessionStorage.getItem("fixture-revoked-images")));
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(sent).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem("fixture-revoked-images")))).toBeGreaterThan(revoked);
+  await page.getByRole("button", { name: "Test chat", exact: true }).click();
+  await expect(sent).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem("fixture-image-read-failure", "true"));
+  await page.reload();
+  await expect(page.getByText("Image preview unavailable: preview.png", { exact: true })).toBeVisible();
+  await expect(sent).toHaveCount(0);
+});
+
 test("unsupported image transports are visible gates before provider requests", async ({ page }) => {
   await openWorkspace(page);
   await page.getByLabel("Attach documents or images").setInputFiles({ name: "image.png", mimeType: "image/png", buffer: Buffer.from([137, 80, 78, 71]) });
-  await expect(page.getByText("image.png · Ready", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove image.png" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture-workspace") ?? "{}").workspace?.draftAttachments.chat?.length)).toBe(1);
   for (const provider of ["antigravity", "claude"]) {
     await page.evaluate((provider) => {

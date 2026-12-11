@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import A2uiMessage from "./A2uiMessage";
 import Icon from "./Icon";
+import AttachmentImage from "./AttachmentImage";
 import { providers, type Chat } from "./workspace";
 import type { ArtifactOffer } from "./documents/artifactOffer";
 import type { ArtifactOrigin, ArtifactOwner, DocumentSummary } from "./documents/types";
@@ -79,7 +80,9 @@ export default function ChatTranscript(props: {
                 </Show>
                 <Show when={message.role === "user" && message.attachments?.length}>
                   <ul class="sent-attachments"><For each={message.role === "user" ? message.attachments : []}>
-                    {(item) => <li>{item.name} · {item.kind === "image" ? "Image" : `${item.textChars.toLocaleString()} text characters`}</li>}
+                    {(item) => <li><Show when={item.kind === "image"} fallback={<>{item.name} · {item.textChars.toLocaleString()} text characters</>}>
+                      <AttachmentImage attachment={item} />
+                    </Show></li>}
                   </For></ul>
                 </Show>
               </article>
