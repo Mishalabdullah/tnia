@@ -6,13 +6,18 @@ use serde_json::Value;
 
 mod documents;
 mod attachments;
+mod memories;
 pub(crate) use attachments::{AttachmentData, AttachmentRef, AttachmentUpload, ResolvedAttachment};
 #[cfg(test)]
 pub(crate) use attachments::AttachmentKind;
 pub(crate) use documents::{Document, DocumentSummary, NewDocument, SaveDraftResult, StageDraft};
 pub(crate) use documents::{MAX_PDF_BYTES, MAX_PDF_JSON, PdfImport};
+pub(crate) use memories::{
+    CORE_PROFILE_BUDGET_CHARS, MAX_MEMORY_ACTIONS, Memory, MemoryAction, MemoryKind,
+    encode_memories, fingerprint as memory_fingerprint, parse_memory_actions,
+};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 8;
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -164,7 +169,12 @@ fn initialize(connection: &mut Connection) -> Result<(), String> {
         documents::migrate(&transaction)?;
     }
     if version < 3 { documents::migrate_drafts(&transaction)?; }
-    attachments::migrate(&transaction)?;
+    if version < 4 { attachments::migrate(&transaction)?; }
+    if version < 7 { memories::migrate(&transaction)?; }
+    if version < 8 {
+        memories::migrate_response_style(&transaction)?;
+        memories::migrate_legacy_names(&transaction)?;
+    }
     transaction
         .pragma_update(None, "user_version", SCHEMA_VERSION)
         .map_err(|error| format!("Couldn't record the workspace schema version: {error}"))?;

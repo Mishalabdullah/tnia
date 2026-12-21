@@ -7,9 +7,12 @@ mod attachment_io;
 use attachment_io::{read_image_attachment, store_attachment};
 use html_preview::{create_html_preview, discard_html_preview, HtmlPreviews};
 mod providers;
+mod recall;
+mod memory_export;
 mod word_export;
 use pdf_io::{copy_pdf_document, import_pdf_document, read_pdf_original};
 
+use memory_export::export_memories;
 use word_export::export_word_document;
 
 use std::collections::HashMap;
@@ -17,7 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use database::{
-    Database, Document, DocumentSummary, NewDocument, SaveDraftResult, StageDraft, StoredWorkspace,
+    Database, Document, DocumentSummary, Memory, MemoryAction, MemoryKind, NewDocument,
+    SaveDraftResult, StageDraft, StoredWorkspace, memory_fingerprint,
 };
 use providers::{Provider, TurnEvent, TurnRequest, TurnResult};
 use tauri::{Manager, ipc::Channel};
@@ -112,6 +116,43 @@ async fn discard_document_draft(
 }
 
 #[tauri::command]
+async fn list_memories(app: tauri::AppHandle) -> Result<Vec<Memory>, String> {
+    with_document_store(app, |database| database.list_memories()).await
+}
+
+#[tauri::command]
+async fn add_memory(
+    app: tauri::AppHandle,
+    key: String,
+    text: String,
+    kind: MemoryKind,
+) -> Result<Vec<Memory>, String> {
+    with_document_store(app, move |database| {
+        database.add_memory(&key, &text, kind)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn update_memory(
+    app: tauri::AppHandle,
+    id: i64,
+    key: Option<String>,
+    text: Option<String>,
+    kind: Option<MemoryKind>,
+) -> Result<Vec<Memory>, String> {
+    with_document_store(app, move |database| {
+        database.update_memory(id, key.as_deref(), text.as_deref(), kind)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn delete_memory(app: tauri::AppHandle, id: i64) -> Result<Vec<Memory>, String> {
+    with_document_store(app, move |database| database.delete_memory(id)).await
+}
+
+#[tauri::command]
 async fn connect_provider(
     app: tauri::AppHandle,
     provider: Provider,
@@ -154,7 +195,7 @@ fn workspace_folder(app: &tauri::AppHandle, folder: Option<&Path>) -> Result<Pat
 #[tauri::command]
 async fn run_turn(
     app: tauri::AppHandle,
-    request: TurnRequest,
+    mut request: TurnRequest,
     events: Channel<TurnEvent>,
 ) -> Result<TurnResult, String> {
     request.validate()?;
@@ -170,12 +211,34 @@ async fn run_turn(
 
     let result = async {
         let ids = request.attachment_ids.clone();
-        let attachments = tokio::select! {
+        let lookup = recall::profile_key(&request.prompt, !ids.is_empty());
+        let (attachments, memories, core) = tokio::select! {
             biased;
             _ = &mut cancelled => return Ok(TurnResult::stopped()),
-            result = with_document_store(app.clone(), move |database| database.resolve_attachments(&ids)) => result?,
+            result = with_document_store(app.clone(), move |database| {
+                let attachments = database.resolve_attachments(&ids)?;
+                let (memories, mut core) = database.memories_for_turn()?;
+                recall::include_requested_fact(&memories, &mut core, lookup);
+                Ok((attachments, memories, core))
+            }) => result?,
         };
-        let delivery = providers::Delivery::prepare(&request, attachments)?;
+        let fingerprint = memory_fingerprint(&memories);
+        let provider = request.provider;
+        let check_fingerprint = fingerprint.clone();
+        let has_memories = !memories.is_empty();
+        let requested_session = request.session_id.clone();
+        request.session_id = with_document_store(app.clone(), move |database| {
+            providers::resumable_session(
+                database,
+                provider,
+                requested_session.as_deref(),
+                &check_fingerprint,
+                has_memories,
+            )
+        })
+        .await?;
+        let has_attachments = !attachments.is_empty();
+        let delivery = providers::Delivery::prepare(&request, attachments, &core)?;
         let folder = if request.provider == Provider::Antigravity {
             // Discover the Wing agent without copying configuration into a user's project.
             let folder = workspace_folder(&app, None)?;
@@ -186,9 +249,56 @@ async fn run_turn(
             workspace_folder(&app, request.folder.as_deref())?
         };
         let opencode_config = opencode_config(&app)?;
-        providers::run(&request, &delivery, &folder, &opencode_config, cancelled, |event| {
-            let _ = events.send(event);
-        }).await
+        let search_app = app.clone();
+        let mut result = providers::run_with_memory_search(
+            &request,
+            &delivery,
+            &folder,
+            &opencode_config,
+            &mut cancelled,
+            |event| {
+                let _ = events.send(event);
+            },
+            move |query| {
+                let app = search_app.clone();
+                async move {
+                    with_document_store(app, move |database| {
+                        database.search_memories(&query)
+                    })
+                    .await
+                }
+            },
+        )
+        .await?;
+        if request.auto_memory
+            && !has_attachments
+            && request.attachment_ids.is_empty()
+            && result.succeeded()
+        {
+            let actions = result.take_memory_actions();
+            if !actions.is_empty()
+                && !actions
+                    .iter()
+                    .any(|action| matches!(action, MemoryAction::Search { .. }))
+            {
+                let applied = with_document_store(app.clone(), move |database| {
+                    database.apply_memory_actions(&memories, &actions)
+                })
+                .await?;
+                if applied {
+                    result.mark_memory_changed();
+                }
+            }
+        }
+        if let Some(session_id) = result.session_id() {
+            let session_id = session_id.to_owned();
+            let provider_key = request.provider.key();
+            let fingerprint = fingerprint.clone();
+            with_document_store(app.clone(), move |database| {
+                database.record_session(provider_key, &session_id, &fingerprint)
+            }).await?;
+        }
+        Ok(result)
     }.await;
 
     running
@@ -239,6 +349,11 @@ pub fn run() {
             discard_html_preview,
             store_attachment,
             read_image_attachment,
+            list_memories,
+            add_memory,
+            update_memory,
+            delete_memory,
+            export_memories,
             connect_provider,
             run_turn,
             stop_turn

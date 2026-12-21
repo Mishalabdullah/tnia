@@ -38,11 +38,12 @@ async function openTranscript(page: Page, replies: string[], streamed?: string, 
           return callbackId;
         },
         unregisterCallback(id: number) { callbacks.delete(id); },
-        async invoke(command: string, args: { revision: number; events: { id: number } }) {
+        async invoke(command: string, args: { revision: number; events: { id: number }; request: { autoMemory: boolean; responseStyle: string } }) {
           if (command === "load_workspace") return { revision: 0, workspace };
           if (command === "save_workspace") return args.revision + 1;
           if (command === "stop_turn") return null;
           if (command === "run_turn" && stream) {
+            sessionStorage.setItem("sent-style", args.request.responseStyle);
             const callback = callbacks.get(args.events.id);
             callback?.({ index: 0, message: { kind: "text", text: stream } });
             let text = stream;
@@ -56,7 +57,8 @@ async function openTranscript(page: Page, replies: string[], streamed?: string, 
             await new Promise((resolve) => window.addEventListener("finish-test-turn", resolve, { once: true }));
             window.removeEventListener("append-test-turn", append);
             callback?.({ index, end: true });
-            return { text, sessionId: "native-test", notice: null };
+            return { text, sessionId: "native-test", notice: null,
+              memoryChanged: args.request.autoMemory && stream === "Metric units it is." };
           }
           throw new Error(`Unexpected desktop command: ${command}`);
         },
@@ -65,6 +67,31 @@ async function openTranscript(page: Page, replies: string[], streamed?: string, 
   }, { texts: replies, stream: streamed, savedModel });
   await page.goto("/");
 }
+
+test("the next chat turn carries the selected response style", async ({ page }) => {
+  await openTranscript(page, [], "Hello there.");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Response style" }).click();
+  await page.getByRole("radio", { name: "Casual" }).check();
+  await page.keyboard.press("Escape");
+  const editor = page.getByRole("textbox", { name: "Message" });
+  await editor.fill("Hi");
+  await editor.press("Enter");
+  await expect(page.getByText("Hello there.")).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("sent-style"))).toBe("casual");
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-test-turn")));
+});
+
+test("memory confirmation appears only after a successful write", async ({ page }) => {
+  await openTranscript(page, [], "Metric units it is.");
+  const editor = page.getByRole("textbox", { name: "Message" });
+  await editor.fill("I prefer metric units.");
+  await editor.press("Enter");
+  await expect(page.getByText("Metric units it is.")).toBeVisible();
+  await expect(page.getByText(/Memory updated/)).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-test-turn")));
+  await expect(page.getByText(/Memory updated/)).toBeVisible();
+});
 
 function interest(compound: boolean) {
   const sliders = [

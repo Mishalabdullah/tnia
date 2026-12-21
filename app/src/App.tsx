@@ -1,11 +1,12 @@
 import { batch, createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace } from "./workspace";
+import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace, responseStyles } from "./workspace";
 import type { Chat, ChatMessage, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
 import { accentInk, accents, applyAppearance, readLocalAppearance, writeLocalAppearance, type AccentId, type ThemeMode } from "./appearance";
 import { matchesShortcut, modLabel, shortcutText } from "./shortcuts";
 import ShortcutKeys from "./ShortcutKeys";
 import ShortcutGroups from "./ShortcutGroups";
+import MemorySettings from "./MemorySettings";
 import ChatFolders from "./ChatFolders";
 import ChatTranscript from "./ChatTranscript";
 import { firstHtmlOffer, hasArtifactOffer, omitArtifactBodies } from "./documents/artifactOffer";
@@ -21,19 +22,21 @@ import "./App.css";
 const availableProviders = Object.values(providers);
 type ActiveResponse = { text: string; phase: "streaming" | "stopping" };
 type RunningResponse = ActiveResponse | { text: ""; phase: "saving" };
-type SettingsCategory = "providers" | "appearance" | "shortcuts";
-const settingsCategories: { id: SettingsCategory; label: string; icon: "terminal" | "palette" | "keyboard" }[] = [
+const settingsCategories = [
   { id: "providers", label: "Providers", icon: "terminal" },
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard" },
-];
+  { id: "memory", label: "Memory", icon: "book" },
+  { id: "responses", label: "Response style", icon: "chat" },
+] as const;
+type SettingsCategory = typeof settingsCategories[number]["id"];
 const themeOptions: { id: ThemeMode; label: string; icon: "monitor" | "sun" | "moon" }[] = [
   { id: "system", label: "System", icon: "monitor" },
   { id: "light", label: "Light", icon: "sun" },
   { id: "dark", label: "Dark", icon: "moon" },
 ];
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
-const chatPromptVersion = 8;
+const chatPromptVersion = 12;
 
 function App() {
   const initial = emptyWorkspace;
@@ -66,6 +69,13 @@ function App() {
   const localAppearance = readLocalAppearance();
   const [accent, setAccent] = createSignal<AccentId>(localAppearance.accent ?? initial.view.accent);
   const [themeMode, setThemeMode] = createSignal<ThemeMode>(localAppearance.theme ?? initial.view.theme);
+  const [autoMemory, setAutoMemory] = createSignal(initial.view.autoMemory);
+  const [responseStyle, setResponseStyle] = createSignal(initial.view.responseStyle);
+  const [memoryRevision, setMemoryRevision] = createSignal(0);
+  function refreshMemory() {
+    setChats(items => items.map(chat => chat.sessionId ? { ...chat, sessionId: null } : chat));
+    setMemoryRevision(value => value + 1);
+  }
   const [systemLight, setSystemLight] = createSignal(typeof window !== "undefined"
     && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches);
   const [settingsCategory, setSettingsCategory] = createSignal<SettingsCategory>("providers");
@@ -184,7 +194,8 @@ function App() {
     folders: folders(), chats: chats(), drafts: drafts(), draftAttachments: draftAttachments(), paths: paths(), connections: connections(), defaultProvider: defaultProvider(),
     view: {
       chatId: activeChat(), folderId: activeFolderId(), collapsedFolders: collapsedFolders(), provider: selectedProvider(), sidebar: sidebar(),
-      documentWidth: documentWidth(), accent: accent(), theme: themeMode(),
+      documentWidth: documentWidth(), accent: accent(), theme: themeMode(), autoMemory: autoMemory(),
+      responseStyle: responseStyle(),
     },
   }));
 
@@ -379,6 +390,8 @@ function App() {
         setDocumentWidth(saved.view.documentWidth ?? 480);
         setAccent(saved.view.accent);
         setThemeMode(saved.view.theme);
+        setAutoMemory(saved.view.autoMemory);
+        setResponseStyle(saved.view.responseStyle);
         setStorageReady(true);
       });
     } catch (reason) {
@@ -680,7 +693,8 @@ function App() {
       const result = await invoke<TurnResult>("run_turn", {
         request: {
           id, provider: selected, prompt, folder: item.workingDirectory,
-          sessionId, executable, model: item.model,
+          sessionId, executable, model: item.model, autoMemory: autoMemory(),
+          responseStyle: responseStyle(),
           attachmentIds: capturedAttachments.map((attachment) => attachment.id), imageConsent: capturedConsent,
         },
         events,
@@ -696,8 +710,10 @@ function App() {
           ...previous.messages,
           ...(result.text ? [{ role: "assistant" as const, text: result.text, ...(artifactId && { artifactId }) }] : []),
           ...(result.notice ? [{ role: "notice" as const, text: result.notice }] : []),
+          ...(result.memoryChanged ? [{ role: "notice" as const, text: "Memory updated · Review in Settings → Memory" }] : []),
         ],
       }));
+      if (result.memoryChanged) refreshMemory();
     } catch (reason) {
       const partial = running()[id]?.text;
       updateChat(id, (previous) => ({
@@ -823,6 +839,12 @@ function App() {
 
   function settingsMeta() {
     const category = settingsCategory();
+    if (category === "responses") {
+      return { title: "Response style", description: "Applies to your next message in every chat, across all providers. You can ask for a different style in any message." };
+    }
+    if (category === "memory") {
+      return { title: "Memory", description: "Stored on this Mac without sync. Your provider receives core details and any search matches." };
+    }
     if (category === "appearance") {
       return { title: "Appearance settings", description: "Pick an accent color and theme. Changes apply instantly and are saved with your workspace." };
     }
@@ -1206,6 +1228,21 @@ function App() {
                     </div>
                   </div>
                 </Match>
+                <Match when={settingsCategory() === "responses"}>
+                  <div class="response-styles" role="radiogroup" aria-label="Response style">
+                    <For each={responseStyles}>{style =>
+                      <label classList={{ selected: responseStyle() === style.id }}>
+                        <span>{style.label}<small>{style.description}</small></span>
+                        <input type="radio" name="response-style" aria-label={style.label}
+                          checked={responseStyle() === style.id} onChange={() => setResponseStyle(style.id)} />
+                      </label>
+                    }</For>
+                  </div>
+                </Match>
+                <Match when={settingsCategory() === "memory"}>
+                  <MemorySettings automatic={autoMemory()} onToggle={setAutoMemory}
+                    revision={memoryRevision()} onChanged={refreshMemory} />
+                </Match>
                 <Match when={settingsCategory() === "appearance"}>
                   <div class="settings-group">
                     <div class="settings-group-heading">
@@ -1258,7 +1295,7 @@ function App() {
               </Switch>
             </div>
             <div class="modal-footer">
-              <span class="settings-footer-note">Changes save automatically</span>
+              <span class="settings-footer-note">{settingsCategory() === "memory" ? "Stored locally · No sync" : "Changes save automatically"}</span>
               <button class="primary-button" type="button" onClick={() => settings.close()}>Done</button>
             </div>
           </form>

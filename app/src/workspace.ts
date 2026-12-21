@@ -44,7 +44,14 @@ export type ModelOption = { id: string; name: string };
 export type Connection = { models: ModelOption[]; model: string | null };
 export type Connections = Partial<Record<Provider, Connection>>;
 export type TurnEvent = { kind: "session"; id: string } | { kind: "text"; text: string };
-export type TurnResult = { sessionId: string | null; text: string; notice: string | null };
+export type TurnResult = { sessionId: string | null; text: string; notice: string | null; memoryChanged: boolean };
+export const responseStyles = [
+  { id: "default", label: "Default", description: "Adapt the tone and detail to the question." },
+  { id: "formal", label: "Formal", description: "Use professional language and a measured tone." },
+  { id: "casual", label: "Casual", description: "Keep it relaxed and conversational." },
+  { id: "concise", label: "Concise", description: "Get to the point and keep explanations short." },
+  { id: "elaborate", label: "Elaborate", description: "Explain in depth with context and examples." },
+] as const;
 export type Workspace = {
   folders: Folder[];
   chats: Chat[];
@@ -55,14 +62,15 @@ export type Workspace = {
   draftAttachments?: Record<string, AttachmentRef[]>;
   view: {
     chatId: string | null; folderId: string | null; collapsedFolders: string[]; provider: Provider | null;
-    sidebar: boolean; documentWidth?: number; accent: AccentId; theme: ThemeMode;
+    sidebar: boolean; documentWidth?: number; accent: AccentId; theme: ThemeMode; autoMemory: boolean;
+    responseStyle: typeof responseStyles[number]["id"];
   };
 };
 
 export const legacyStorageKey = "tnia.workspace.v1";
 export const emptyWorkspace: Workspace = {
   folders: [], chats: [], paths: {}, connections: {}, defaultProvider: null, drafts: {},
-  view: { chatId: null, folderId: null, collapsedFolders: [], provider: null, sidebar: true, accent: "blue", theme: "system" },
+  view: { chatId: null, folderId: null, collapsedFolders: [], provider: null, sidebar: true, accent: "blue", theme: "system", autoMemory: true, responseStyle: "default" },
 };
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -192,6 +200,8 @@ export function decodeWorkspace(saved: unknown): Workspace {
         && view.documentWidth >= 320 && view.documentWidth <= 1600 ? view.documentWidth : 480,
       accent: isAccentId(view.accent) ? view.accent : "blue",
       theme: isThemeMode(view.theme) ? view.theme : "system",
+      autoMemory: view.autoMemory !== false,
+      responseStyle: responseStyles.find(style => style.id === view.responseStyle)?.id ?? "default",
     },
   };
 }

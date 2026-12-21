@@ -43,10 +43,18 @@ async function openWorkspace(page: Page, fixture: Fixture = {}) {
       view: { chatId: null, folderId: null, collapsedFolders: [], provider: "codex", sidebar: true, accent: "blue", theme: "dark", ...view },
     };
     const storageKey = "fixture-redesign-workspace";
+    type Fields = { key: string; text: string; kind: string };
+    let memories: (Fields & { id: number })[] = [];
     Object.assign(globalThis, {
       isTauri: true,
       __TAURI_INTERNALS__: {
-        async invoke(command: string, args: { revision: number; workspace: unknown }) {
+        async invoke(command: string, args: Fields & { revision: number; workspace: unknown; id: number }) {
+          if (command === "list_memories") return memories;
+          if (command === "add_memory" || command === "update_memory") {
+            const entry = { ...args, id: args.id ?? memories.length + 1 };
+            return memories = command === "add_memory" ? [...memories, entry] : memories.map(m => m.id === args.id ? entry : m);
+          }
+          if (command === "delete_memory") return memories = memories.filter(m => m.id !== args.id);
           if (command === "load_workspace") {
             const stored = sessionStorage.getItem(storageKey);
             return { revision: 0, workspace: stored ? JSON.parse(stored) : initial };
@@ -223,6 +231,80 @@ test("chat search opens from the keyboard, filters, and switches chats with focu
   await input.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(editor).toBeFocused();
+});
+
+test("response style persists independently of memory", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 520 });
+  await openWorkspace(page, { view: { autoMemory: false } });
+  const open = async () => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("tab", { name: "Response style" }).click();
+  };
+  await open();
+  await expect(page.getByRole("radio", { name: "Default" })).toBeChecked();
+  for (const name of ["Formal", "Casual", "Concise", "Elaborate"]) {
+    const option = page.getByRole("radio", { name });
+    await option.check();
+    await expect(option).toBeChecked();
+  }
+  await page.reload();
+  await open();
+  await expect(page.getByRole("radio", { name: "Elaborate" })).toBeChecked();
+  await page.getByRole("tab", { name: "Memory" }).click();
+  await expect(page.getByRole("checkbox", { name: /Automatically save/ })).not.toBeChecked();
+  await expect(page.getByRole("tabpanel").locator("article")).toHaveCount(0);
+});
+
+test("memory settings save, reopen, edit and confirm deletion", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 520 });
+  await openWorkspace(page);
+  const open = async () => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("tab", { name: "Memory" }).click();
+  };
+  await open();
+  const panel = page.getByRole("tabpanel");
+  const automatic = panel.getByRole("checkbox", { name: "Automatically save and update memories" });
+  await expect(automatic).toBeChecked();
+  await automatic.uncheck();
+  await panel.getByLabel("Add core detail").click();
+  await panel.getByLabel("Memory key").fill("units");
+  await panel.getByLabel("Memory value").fill("metric");
+  await panel.getByText("Add memory").click();
+  await expect(panel.getByRole("region", { name: "Core memory" }).locator("article")).toContainText("metric");
+  await page.keyboard.press("Escape");
+  await open();
+  await panel.getByLabel("Edit units").click();
+  await panel.getByLabel("Memory type").selectOption("memory");
+  await panel.getByLabel("Memory value").fill("Celsius");
+  await panel.getByText("Save changes").click();
+  await expect(panel.getByRole("region", { name: "Memory", exact: true }).locator("article")).toContainText("Celsius");
+  await panel.getByLabel("Delete units").click();
+  await panel.getByText("Cancel").click();
+  await panel.getByLabel("Delete units").click();
+  await panel.getByText("Confirm delete").click();
+  await expect(panel.locator("article")).toHaveCount(0);
+  await page.reload();
+  await open();
+  await expect(automatic).not.toBeChecked();
+});
+
+test("memory search reaches entries beyond the first page without a storage cap", async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Memory" }).click();
+  const panel = page.getByRole("tabpanel");
+  for (let i = 1; i <= 31; i++) {
+    await panel.getByLabel("New memory").click();
+    await panel.getByLabel("Memory key").fill(`project_${i}`);
+    await panel.getByLabel("Memory value").fill(`Topic ${i}`);
+    await panel.getByText("Add memory").click();
+  }
+  await expect(panel.getByText("31", { exact: true })).toBeVisible();
+  await expect(panel.locator("article")).toHaveCount(30);
+  await panel.getByRole("searchbox").fill("topic 31");
+  await expect(panel.locator("article")).toHaveCount(1);
+  await expect(panel.locator("article")).toContainText("project 31");
 });
 
 test("settings tabs support arrow keys and Escape returns focus to the opener", async ({ page }) => {

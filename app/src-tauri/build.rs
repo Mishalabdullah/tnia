@@ -4,6 +4,11 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "load_workspace",
             "save_workspace",
+            "list_memories",
+            "add_memory",
+            "update_memory",
+            "delete_memory",
+            "export_memories",
             "list_documents",
             "open_document",
             "create_document",

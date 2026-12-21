@@ -1,4 +1,6 @@
 const paths = {
+  profile: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0",
+  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   terminal: "M5 6l5 6-5 6m8 0h6",
   sidebar: "M3 5h18v14H3zM9 5v14",
   edit: "M11 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M13 15l-5 1 1-5 9-9 4 4z",
