@@ -1,10 +1,11 @@
-import { For, Match, Switch, createMemo, createSignal, onMount } from "solid-js";
+import { For, Index, Match, Switch, createMemo, createSignal, createUniqueId, onMount } from "solid-js";
 import ChatMarkdown from "./ChatMarkdown";
 import Icon from "./Icon";
-import { bindingKey, dataKey, finite, readData, readResult, record } from "./a2uiValues";
+import { createSurfaceData, finite, formatValue, record, bindingKey, dataKey, readData, readResult } from "./a2uiValues";
 import type { ResultText, SurfaceData } from "./a2uiValues";
 import { messageFences } from "./messageFences";
 import { artifactFence, parseArtifactOffer, type ArtifactOffer } from "./documents/artifactOffer";
+import "./a2ui.css";
 
 type Point = { label: string; value: number };
 type Chart = { title: string; points: Point[] };
@@ -18,7 +19,7 @@ type Node =
   | ({ kind: "BarChart" | "PieChart" } & Chart);
 
 type Surface = { root: Node; initialData: SurfaceData };
-type Part = { kind: "text"; text: string } | { kind: "surface"; surface: Surface } | { kind: "invalid" }
+type Part = { kind: "text"; text: string } | { kind: "pending"; text: string } | { kind: "surface"; surface: Surface } | { kind: "invalid" }
   | { kind: "artifact"; offer: ArtifactOffer; ordinal: number };
 type OpenArtifact = (offer: ArtifactOffer, ordinal: number, trigger: HTMLButtonElement) => void;
 
@@ -138,6 +139,9 @@ function parseSurface(source: string): Surface | undefined {
 }
 
 function splitMessage(text: string, streaming: boolean, offers: boolean): Part[] {
+  if (!text) return [];
+  // Fast path for ordinary Markdown: most streamed chunks have no fences.
+  if (!text.includes("```") && !text.includes("~~~")) return [{ kind: "text", text }];
   const parts: Part[] = [];
   let offset = 0;
   for (const fence of messageFences(text)) {
@@ -145,11 +149,11 @@ function splitMessage(text: string, streaming: boolean, offers: boolean): Part[]
     let part: Part | undefined;
     if (preview && (streaming || fence.close)) {
       const surface = !streaming && fence.close ? parseSurface(text.slice(fence.content, fence.close.start)) : undefined;
-      part = streaming ? { kind: "text", text: "Preparing interactive preview…" }
+      part = streaming ? { kind: "pending", text: "Preparing interactive preview…" }
         : surface ? { kind: "surface", surface } : { kind: "invalid" };
     } else if (fence.info === artifactFence) {
       if (streaming) {
-        part = { kind: "text", text: "Preparing artifact…" };
+        part = { kind: "pending", text: "Preparing artifact…" };
       } else if (offers && fence.close) {
         const offer = parseArtifactOffer(text.slice(fence.content, fence.close.start), fence.ordinal);
         if (offer) part = { kind: "artifact", offer, ordinal: fence.ordinal };
@@ -165,14 +169,20 @@ function splitMessage(text: string, streaming: boolean, offers: boolean): Part[]
 }
 
 type SurfaceState = {
-  data: () => SurfaceData;
+  data: SurfaceData;
   set: (key: string, value: number) => void;
 };
 
 function RangeControl(props: { slider: Slider; state: SurfaceState }) {
   const { key } = props.slider;
+  const id = createUniqueId();
   const [localValue, setLocalValue] = createSignal(props.slider.value);
-  const value = () => key === undefined ? localValue() : props.state.data().get(key) ?? props.slider.value;
+  const value = () => key === undefined ? localValue() : props.state.data.get(key) ?? props.slider.value;
+  const text = () => formatValue(value());
+  const fill = () => {
+    const span = props.slider.max - props.slider.min;
+    return span > 0 ? Math.min(100, Math.max(0, (value() - props.slider.min) / span * 100)) : 0;
+  };
   const update = (number: number) => {
     if (!finite(number)) return;
     if (key === undefined) setLocalValue(number);
@@ -181,41 +191,53 @@ function RangeControl(props: { slider: Slider; state: SurfaceState }) {
   let input!: HTMLInputElement;
   onMount(() => update(input.valueAsNumber));
   return (
-    <label class="a2ui-slider">
-      <span>{props.slider.label} <output>{value()}</output></span>
-      <input ref={input} type="range" min={props.slider.min} max={props.slider.max} step={props.slider.step}
-        value={value()} aria-label={props.slider.label}
+    <label class="a2ui-slider" for={id}>
+      <span class="a2ui-slider-head">
+        <span class="a2ui-slider-label">{props.slider.label}</span>
+        <output class="a2ui-slider-value" for={id}>{text()}</output>
+      </span>
+      <input id={id} ref={input} type="range" min={props.slider.min} max={props.slider.max} step={props.slider.step}
+        value={value()} aria-label={props.slider.label} aria-valuetext={text()}
+        style={{ "--a2ui-fill": `${fill()}%` }}
         onInput={(event) => update(event.currentTarget.valueAsNumber)} />
+      <span class="a2ui-slider-range" aria-hidden="true">
+        <span>{formatValue(props.slider.min)}</span>
+        <span>{formatValue(props.slider.max)}</span>
+      </span>
     </label>
   );
 }
 
 function BarChart(props: Chart) {
-  const bounds = createMemo(() => {
+  const titleId = createUniqueId();
+  const rows = createMemo(() => {
     const scale = Math.max(...props.points.map(({ value }) => Math.abs(value))) || 1;
     const values = props.points.map(({ value }) => value / scale);
     const minimum = Math.min(0, ...values);
     const span = Math.max(0, ...values) - minimum || 1;
-    return { scale, minimum, span };
+    const zero = (0 - minimum) / span * 100;
+    return props.points.map((point) => {
+      const end = (point.value / scale - minimum) / span * 100;
+      return {
+        label: point.label,
+        text: formatValue(point.value),
+        left: Math.min(zero, end),
+        width: Math.abs(end - zero),
+        zero,
+      };
+    });
   });
-  const position = (value: number) => {
-    const { scale, minimum, span } = bounds();
-    return (value / scale - minimum) / span * 100;
-  };
   return (
-    <figure class="a2ui-chart a2ui-bar-chart">
-      <figcaption>{props.title}</figcaption>
-      <ul role="list">
-        <For each={props.points}>{(point) =>
-          <li>
-            <span>{point.label}</span>
-            <span class="a2ui-chart-value">{point.value}</span>
+    <figure class="a2ui-chart a2ui-bar-chart" aria-labelledby={titleId}>
+      <figcaption id={titleId}>{props.title}</figcaption>
+      <ul role="list" class="a2ui-bar-list">
+        <For each={rows()}>{(row) =>
+          <li class="a2ui-bar-row">
+            <span class="a2ui-bar-label" title={row.label}>{row.label}</span>
+            <span class="a2ui-chart-value">{row.text}</span>
             <span class="a2ui-bar-track" aria-hidden="true">
-              <span class="a2ui-bar" style={{
-                left: `${Math.min(position(0), position(point.value))}%`,
-                width: `${Math.abs(position(point.value) - position(0))}%`,
-              }} />
-              <span class="a2ui-bar-zero" style={{ left: `${position(0)}%` }} />
+              <span class="a2ui-bar" style={{ left: `${row.left}%`, width: `${row.width}%` }} />
+              <span class="a2ui-bar-zero" style={{ left: `${row.zero}%` }} />
             </span>
           </li>
         }</For>
@@ -233,6 +255,7 @@ const pieColors = [
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 
 function PieChart(props: Chart) {
+  const titleId = createUniqueId();
   const slices = createMemo(() => {
     // Normalize before adding so finite input values cannot overflow the total.
     const scale = Math.max(...props.points.map(({ value }) => value));
@@ -245,6 +268,7 @@ function PieChart(props: Chart) {
       cumulative += weight;
       return {
         ...point,
+        text: formatValue(point.value),
         share: weight / total,
         start,
         end: cumulative / total * 100,
@@ -252,20 +276,26 @@ function PieChart(props: Chart) {
       };
     });
   });
-  const gradient = () => `conic-gradient(${slices().map(({ color, start, end }) =>
-    `${color} ${start}%, ${color} ${end}%`).join(", ")})`;
+  const total = () => slices().reduce((sum, slice) => sum + slice.value, 0);
+  const gradient = createMemo(() => `conic-gradient(${slices().map(({ color, start, end }) =>
+    `${color} ${start}%, ${color} ${end}%`).join(", ")})`);
+  const summary = () => `${props.title}: ${slices().map(({ label, share }) =>
+    `${label} ${share > 0 && share < 0.001 ? `<${percent.format(0.001)}` : percent.format(share)}`).join(", ")}`;
   return (
-    <figure class="a2ui-chart">
-      <figcaption>{props.title}</figcaption>
+    <figure class="a2ui-chart a2ui-pie-chart" aria-labelledby={titleId}>
+      <figcaption id={titleId}>
+        <span>{props.title}</span>
+        <span class="a2ui-chart-total">Total {formatValue(total())}</span>
+      </figcaption>
       <div class="a2ui-pie-layout">
-        <div class="a2ui-pie" aria-hidden="true" style={{ "background-image": gradient() }} />
+        <div class="a2ui-pie" role="img" aria-label={summary()} style={{ "background-image": gradient() }} />
         <ul class="a2ui-pie-legend" role="list">
           <For each={slices()}>{(slice) =>
             <li>
               <span class="a2ui-pie-key" aria-hidden="true" style={{ "background-color": slice.color }} />
-              <span>{slice.label}</span>
+              <span class="a2ui-pie-label" title={slice.label}>{slice.label}</span>
               <span class="a2ui-chart-value">
-                {slice.value} <span>({slice.value > 0 && slice.share < 0.001 ? `<${percent.format(0.001)}` : percent.format(slice.share)})</span>
+                {slice.text} <span>({slice.value > 0 && slice.share < 0.001 ? `<${percent.format(0.001)}` : percent.format(slice.share)})</span>
               </span>
             </li>
           }</For>
@@ -285,7 +315,7 @@ function Widget({ node, state }: { node: Node; state: SurfaceState }) {
     case "Text":
       return <div>{node.text}</div>;
     case "Result":
-      return <output class="a2ui-result">{node.text(state.data())}</output>;
+      return <output class="a2ui-result" aria-live="polite" aria-atomic="true">{node.text(state.data)}</output>;
     case "Slider":
       return <RangeControl slider={node} state={state} />;
     case "BarChart":
@@ -295,27 +325,43 @@ function Widget({ node, state }: { node: Node; state: SurfaceState }) {
   }
 }
 
-function Preview({ surface }: { surface: Surface }) {
-  const [data, setData] = createSignal(surface.initialData);
-  const state: SurfaceState = {
-    data,
-    set: (key, value) => setData((current) =>
-      current.get(key) === value ? current : new Map(current).set(key, value)),
-  };
-  return <div class="a2ui-surface"><Widget node={surface.root} state={state} /></div>;
+function Preview(props: { surface: Surface }) {
+  const store = createSurfaceData(props.surface.initialData);
+  const state: SurfaceState = { data: store.data, set: store.set };
+  return <div class="a2ui-surface"><Widget node={props.surface.root} state={state} /></div>;
+}
+
+function partText(part: Part) {
+  return part.kind === "text" ? part.text : undefined;
+}
+
+function partPending(part: Part) {
+  return part.kind === "pending" ? part.text : undefined;
+}
+
+function partSurface(part: Part) {
+  return part.kind === "surface" ? part.surface : undefined;
+}
+
+function partArtifact(part: Part) {
+  return part.kind === "artifact" ? part : undefined;
 }
 
 export default function A2uiMessage(props: { text: string; streaming?: boolean; onOpenArtifact?: OpenArtifact }) {
   const parts = createMemo(() => splitMessage(props.text, props.streaming ?? false, Boolean(props.onOpenArtifact)));
-  return <For each={parts()}>{(part) =>
+  // Index keeps streamed Markdown mounted in place instead of remounting it for every chunk.
+  return <Index each={parts()}>{(part) =>
     <Switch>
-      <Match when={part.kind === "text" && part.text}>
+      <Match when={partText(part())}>
         {(text) => <ChatMarkdown text={text()} />}
       </Match>
-      <Match when={part.kind === "surface" && part.surface}>
-        {(surface) => <Preview surface={surface()} />}
+      <Match when={partPending(part())}>
+        {(text) => <div class="a2ui-pending" role="status"><span class="a2ui-spinner" aria-hidden="true" />{text()}</div>}
       </Match>
-      <Match when={part.kind === "artifact" && part}>
+      <Match when={partSurface(part())} keyed>
+        {(surface) => <Preview surface={surface} />}
+      </Match>
+      <Match when={partArtifact(part())}>
         {(artifact) => <button class="artifact-offer" type="button"
           onClick={(event) => props.onOpenArtifact?.(artifact().offer, artifact().ordinal, event.currentTarget)}>
           <Icon name={artifact().offer.kind === "html" ? "code" : "book"} />
@@ -323,7 +369,7 @@ export default function A2uiMessage(props: { text: string; streaming?: boolean; 
             <small>{artifact().offer.kind === "html" ? "Open HTML artifact" : "Open Word draft"}</small></span>
         </button>}
       </Match>
-      <Match when={part.kind === "invalid"}><div class="message-text">This interactive preview could not be displayed.</div></Match>
+      <Match when={part().kind === "invalid"}><div class="message-text">This interactive preview could not be displayed.</div></Match>
     </Switch>
-  }</For>;
+  }</Index>;
 }

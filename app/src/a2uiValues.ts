@@ -1,6 +1,55 @@
+import { createSignal, type Signal } from "solid-js";
+
 export type SurfaceData = ReadonlyMap<string, number>;
 export type ResultText = (data: SurfaceData) => string;
 type NumberValue = (data: SurfaceData) => number;
+
+export type SurfaceStore = { data: SurfaceData; set: (key: string, value: number) => void };
+
+/**
+ * Keeps one signal per data key instead of replacing the whole map on every
+ * slider move. Bound sliders and results only re-run when a key they read
+ * changes, while the bounded key set and immutable reads are preserved.
+ */
+export function createSurfaceData(initial: SurfaceData): SurfaceStore {
+  const signals = new Map<string, Signal<number>>();
+  for (const [key, value] of initial) signals.set(key, createSignal(value));
+  const entries = function* (): IterableIterator<[string, number]> {
+    for (const [key, signal] of signals) yield [key, signal[0]()];
+  };
+  const keys = function* (): IterableIterator<string> {
+    yield* signals.keys();
+  };
+  const values = function* (): IterableIterator<number> {
+    for (const [, signal] of signals) yield signal[0]();
+  };
+  const data: SurfaceData = {
+    get size() {
+      return signals.size;
+    },
+    get(key: string) {
+      return signals.get(key)?.[0]();
+    },
+    has(key: string) {
+      return signals.has(key);
+    },
+    entries,
+    keys,
+    values,
+    [Symbol.iterator]: entries,
+    forEach(callback: (value: number, key: string, map: SurfaceData) => void, thisArg?: unknown) {
+      for (const [key, signal] of signals) callback.call(thisArg, signal[0](), key, data);
+    },
+  } as unknown as SurfaceData;
+  return {
+    data,
+    set(key, value) {
+      const signal = signals.get(key);
+      if (!signal || signal[0]() === value) return;
+      signal[1](value);
+    },
+  };
+}
 
 export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -8,6 +57,13 @@ export function record(value: unknown): value is Record<string, unknown> {
 
 export function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+const plainFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
+const currencyFormats = new Map<string, Intl.NumberFormat>();
+
+export function formatValue(value: number): string {
+  return finite(value) ? plainFormat.format(value) : "—";
 }
 
 const keyPattern = /^[a-zA-Z_][a-zA-Z_0-9]{0,63}$/;
@@ -63,17 +119,21 @@ function readNumber(value: unknown, data: SurfaceData, depth = 0): NumberValue |
 const unavailable = "No result for these inputs.";
 
 function numberFormat(currency: unknown): Intl.NumberFormat | undefined {
-  if (currency === undefined) return new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
+  if (currency === undefined) return plainFormat;
   if (typeof currency === "string" && /^[A-Z]{3}$/.test(currency)) {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency });
+    let format = currencyFormats.get(currency);
+    if (!format) {
+      format = new Intl.NumberFormat(undefined, { style: "currency", currency });
+      currencyFormats.set(currency, format);
+    }
+    return format;
   }
 }
 
 export function readResult(value: unknown, data: SurfaceData): ResultText | undefined {
   const key = bindingKey(value, data);
   if (key !== undefined) {
-    const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
-    return (current) => format.format(current.get(key) ?? NaN);
+    return (current) => plainFormat.format(current.get(key) ?? NaN);
   }
   if (!record(value) || !record(value.args)) return;
   const { args } = value;

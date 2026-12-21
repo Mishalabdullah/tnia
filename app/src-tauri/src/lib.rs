@@ -177,7 +177,7 @@ async fn run_turn(
         };
         let delivery = providers::Delivery::prepare(&request, attachments)?;
         let folder = if request.provider == Provider::Antigravity {
-            // Discover the TNIA agent without copying configuration into a user's project.
+            // Discover the Wing agent without copying configuration into a user's project.
             let folder = workspace_folder(&app, None)?;
             providers::prepare_chat_workspace(&folder)
                 .map_err(|error| format!("Couldn't prepare Antigravity's chat agent: {error}"))?;
@@ -244,5 +244,5 @@ pub fn run() {
             stop_turn
         ])
         .run(tauri::generate_context!())
-        .expect("error while running TNIA");
+        .expect("error while running Wing");
 }

@@ -1,7 +1,11 @@
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace } from "./workspace";
 import type { Chat, ChatMessage, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
+import { accentInk, accents, applyAppearance, readLocalAppearance, writeLocalAppearance, type AccentId, type ThemeMode } from "./appearance";
+import { matchesShortcut, modLabel, shortcutText } from "./shortcuts";
+import ShortcutKeys from "./ShortcutKeys";
+import ShortcutGroups from "./ShortcutGroups";
 import ChatFolders from "./ChatFolders";
 import ChatTranscript from "./ChatTranscript";
 import { firstHtmlOffer, hasArtifactOffer, omitArtifactBodies } from "./documents/artifactOffer";
@@ -10,20 +14,26 @@ import { createDocumentStore } from "./documents/store";
 import { newId } from "./localId";
 import { prepareAttachment, type AttachmentJob, type AttachmentRef } from "./attachments";
 import Icon from "./Icon";
+import ProviderIcon from "./ProviderIcon";
 import AttachmentImage from "./AttachmentImage";
 import "./App.css";
 
 const availableProviders = Object.values(providers);
 type ActiveResponse = { text: string; phase: "streaming" | "stopping" };
 type RunningResponse = ActiveResponse | { text: ""; phase: "saving" };
+type SettingsCategory = "providers" | "appearance" | "shortcuts";
+const settingsCategories: { id: SettingsCategory; label: string; icon: "terminal" | "palette" | "keyboard" }[] = [
+  { id: "providers", label: "Providers", icon: "terminal" },
+  { id: "appearance", label: "Appearance", icon: "palette" },
+  { id: "shortcuts", label: "Shortcuts", icon: "keyboard" },
+];
+const themeOptions: { id: ThemeMode; label: string; icon: "monitor" | "sun" | "moon" }[] = [
+  { id: "system", label: "System", icon: "monitor" },
+  { id: "light", label: "Light", icon: "sun" },
+  { id: "dark", label: "Dark", icon: "moon" },
+];
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
 const chatPromptVersion = 8;
-
-const prompts = [
-  { icon: "chat", title: "Explain a topic", prompt: "Explain why the Moon has phases in plain language." },
-  { icon: "spark", title: "Compare two charts", prompt: "What's the difference between a pie chart and a bar graph? Show both using the same example." },
-  { icon: "check", title: "Make a plan", prompt: "Help me make a realistic one-week plan to learn a new skill. Ask me which skill first." },
-] as const;
 
 function App() {
   const initial = emptyWorkspace;
@@ -53,6 +63,18 @@ function App() {
   const [sidebar, setSidebar] = createSignal(true);
   const [documentWidth, setDocumentWidth] = createSignal(480);
   const [expandedDocument, setExpandedDocument] = createSignal(false);
+  const localAppearance = readLocalAppearance();
+  const [accent, setAccent] = createSignal<AccentId>(localAppearance.accent ?? initial.view.accent);
+  const [themeMode, setThemeMode] = createSignal<ThemeMode>(localAppearance.theme ?? initial.view.theme);
+  const [systemLight, setSystemLight] = createSignal(typeof window !== "undefined"
+    && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches);
+  const [settingsCategory, setSettingsCategory] = createSignal<SettingsCategory>("providers");
+  const [switcherOpen, setSwitcherOpen] = createSignal(false);
+  const [settingsMounted, setSettingsMounted] = createSignal(false);
+  const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
+  const [switcherQuery, setSwitcherQuery] = createSignal("");
+  const [switcherIndex, setSwitcherIndex] = createSignal(0);
+  const [newFolderRequest, setNewFolderRequest] = createSignal(0);
   const [error, setError] = createSignal("");
   const [storageError, setStorageError] = createSignal("");
   const [storageReady, setStorageReady] = createSignal(!desktop);
@@ -69,6 +91,13 @@ function App() {
   });
   let settings!: HTMLDialogElement;
   let settingsTrigger: HTMLElement | undefined;
+  let shortcutsDialog!: HTMLDialogElement;
+  let shortcutsTrigger: HTMLElement | undefined;
+  let switcherDialog!: HTMLDialogElement;
+  let switcherInput!: HTMLInputElement;
+  let switcherList!: HTMLDivElement;
+  let switcherTrigger: HTMLElement | undefined;
+  let switcherPicked = false;
   let editor!: HTMLTextAreaElement;
   let attachmentPicker!: HTMLInputElement;
   let stopButton: HTMLButtonElement | undefined;
@@ -153,8 +182,14 @@ function App() {
   };
   const workspace = createMemo<Workspace>(() => ({
     folders: folders(), chats: chats(), drafts: drafts(), draftAttachments: draftAttachments(), paths: paths(), connections: connections(), defaultProvider: defaultProvider(),
-    view: { chatId: activeChat(), folderId: activeFolderId(), collapsedFolders: collapsedFolders(), provider: selectedProvider(), sidebar: sidebar(), documentWidth: documentWidth() },
+    view: {
+      chatId: activeChat(), folderId: activeFolderId(), collapsedFolders: collapsedFolders(), provider: selectedProvider(), sidebar: sidebar(),
+      documentWidth: documentWidth(), accent: accent(), theme: themeMode(),
+    },
   }));
+
+  createEffect(() => { applyAppearance(accent(), themeMode(), systemLight()); });
+  createEffect(() => { writeLocalAppearance(accent(), themeMode()); });
 
   createEffect(() => {
     if (desktop && storageReady()) {
@@ -162,6 +197,31 @@ function App() {
       if (lastSaved) void saveWorkspace(snapshot);
       else lastSaved = snapshot;
     }
+  });
+
+  const switcherResults = createMemo(() => {
+    if (!switcherOpen()) return [];
+    const query = switcherQuery().trim().toLowerCase();
+    if (!query) return chats();
+    return chats().filter((item) => {
+      const trail = folderTrail(indexedFolders(), item.folderId).map(({ name }) => name).join(" / ");
+      return item.title.toLowerCase().includes(query) || trail.toLowerCase().includes(query)
+        || providers[item.provider].name.toLowerCase().includes(query);
+    });
+  });
+
+  createEffect(() => {
+    const length = switcherResults().length;
+    if (switcherIndex() >= length) setSwitcherIndex(Math.max(0, length - 1));
+  });
+
+  createEffect(() => {
+    if (!switcherOpen()) return;
+    switcherIndex();
+    switcherResults();
+    queueMicrotask(() => {
+      switcherList?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    });
   });
 
   createEffect(() => {
@@ -175,14 +235,94 @@ function App() {
 
   onMount(() => {
     void openWorkspace();
+    const media = window.matchMedia?.("(prefers-color-scheme: light)");
+    if (media) {
+      const updateSystemTheme = (event: MediaQueryListEvent) => setSystemLight(event.matches);
+      media.addEventListener("change", updateSystemTheme);
+      onCleanup(() => media.removeEventListener("change", updateSystemTheme));
+    }
     const protectUnbackedDraft = (event: BeforeUnloadEvent) => {
       if (documents.hasUnprotectedDraft()) {
         event.preventDefault();
         event.returnValue = true;
       }
     };
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (document.querySelector("dialog[open]")) return;
+      const target = event.target;
+      const editable = target instanceof HTMLElement
+        && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (matchesShortcut(event, "mod+b")) { event.preventDefault(); toggleSidebar(); return; }
+      if (matchesShortcut(event, "mod+k")) { event.preventDefault(); openSwitcher(); return; }
+      if (matchesShortcut(event, "mod+n")) {
+        if (!storageReady()) return;
+        event.preventDefault();
+        newChat(activeFolderId());
+        return;
+      }
+      if (matchesShortcut(event, "mod+shift+n")) {
+        if (!storageReady()) return;
+        event.preventDefault();
+        if (!sidebar()) setSidebar(true);
+        setNewFolderRequest((value) => value + 1);
+        return;
+      }
+      if (matchesShortcut(event, "mod+,")) {
+        if (!storageReady()) return;
+        event.preventDefault();
+        openSettings();
+        return;
+      }
+      if (matchesShortcut(event, "mod+/")) { event.preventDefault(); openShortcuts(); return; }
+      if (matchesShortcut(event, "mod+shift+m")) {
+        if (!connection() || currentRun()) return;
+        event.preventDefault();
+        if (modelMenu()) { setModelMenu(false); modelTrigger?.focus(); }
+        else openModelMenu();
+        return;
+      }
+      if (matchesShortcut(event, "mod+shift+u")) {
+        if (!desktop || !storageReady()) return;
+        event.preventDefault();
+        attachmentPicker.click();
+        return;
+      }
+      if (matchesShortcut(event, "mod+.")) {
+        if (activeResponse()?.phase !== "streaming") return;
+        event.preventDefault();
+        void stop();
+        return;
+      }
+      if (matchesShortcut(event, "alt+arrowup") || matchesShortcut(event, "alt+arrowdown")) {
+        if (editable) return;
+        const list = chats();
+        if (!list.length) return;
+        event.preventDefault();
+        const current = list.findIndex((item) => item.id === activeChat());
+        const delta = event.key === "ArrowUp" ? -1 : 1;
+        const next = current === -1 ? 0 : (current + delta + list.length) % list.length;
+        openChat(list[next]);
+        return;
+      }
+      if (matchesShortcut(event, "?")) {
+        if (editable) return;
+        event.preventDefault();
+        openShortcuts();
+        return;
+      }
+      if (matchesShortcut(event, "/")) {
+        if (editable || !connection()) return;
+        event.preventDefault();
+        focusComposer();
+      }
+    };
     window.addEventListener("beforeunload", protectUnbackedDraft);
-    onCleanup(() => window.removeEventListener("beforeunload", protectUnbackedDraft));
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    onCleanup(() => {
+      window.removeEventListener("beforeunload", protectUnbackedDraft);
+      window.removeEventListener("keydown", handleGlobalKeyDown);
+    });
   });
 
   function focusComposer() {
@@ -237,6 +377,8 @@ function App() {
         setSelectedProvider(saved.view.provider);
         setSidebar(saved.view.sidebar);
         setDocumentWidth(saved.view.documentWidth ?? 480);
+        setAccent(saved.view.accent);
+        setThemeMode(saved.view.theme);
         setStorageReady(true);
       });
     } catch (reason) {
@@ -508,7 +650,7 @@ function App() {
     let website: { result: NonNullable<ReturnType<typeof firstHtmlOffer>>; messageId: string } | undefined;
 
     try {
-      if (!await saveWorkspace(workspace())) throw new Error("The message wasn't sent because TNIA couldn't save it to SQLite.");
+      if (!await saveWorkspace(workspace())) throw new Error("The message wasn't sent because Wing couldn't save it to SQLite.");
       persisted = true;
       batch(() => {
         setDrafts((all) => all[id] === capturedDraft ? { ...all, [id]: "" } : all);
@@ -598,17 +740,115 @@ function App() {
     }
   }
 
-  function openSettings(event: MouseEvent) {
-    if (!storageReady()) return;
+  function openSettings(event?: MouseEvent) {
+    if (!storageReady() || document.querySelector("dialog[open]")) return;
     setModelMenu(false);
-    settingsTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
+    const current = document.activeElement;
+    settingsTrigger = event?.currentTarget instanceof HTMLElement
+      ? event.currentTarget : current instanceof HTMLElement && current !== document.body ? current : undefined;
+    setSettingsCategory("providers");
+    // Keep expanded provider details and partially edited paths across reopens.
+    setSettingsMounted(true);
     settings.showModal();
   }
 
   function restoreSettingsFocus() {
+    if (settings.open) return;
     if (settingsTrigger?.isConnected) settingsTrigger.focus();
     else if (connection()) focusComposer();
     settingsTrigger = undefined;
+  }
+
+  function openShortcuts(trigger?: HTMLElement) {
+    if (document.querySelector("dialog[open]")) return;
+    setModelMenu(false);
+    const current = document.activeElement;
+    shortcutsTrigger = trigger ?? (current instanceof HTMLElement && current !== document.body ? current : undefined);
+    setShortcutsOpen(true);
+    shortcutsDialog.showModal();
+  }
+
+  function restoreShortcutsFocus() {
+    if (shortcutsDialog.open) return;
+    setShortcutsOpen(false);
+    if (!shortcutsTrigger?.isConnected && connection()) focusComposer();
+    else shortcutsTrigger?.focus({ preventScroll: true });
+    shortcutsTrigger = undefined;
+  }
+
+  function openSwitcher(trigger?: HTMLElement) {
+    if (!storageReady() || document.querySelector("dialog[open]")) return;
+    setModelMenu(false);
+    const current = document.activeElement;
+    switcherTrigger = trigger ?? (current instanceof HTMLElement && current !== document.body ? current : undefined);
+    switcherPicked = false;
+    setSwitcherQuery("");
+    setSwitcherIndex(0);
+    setSwitcherOpen(true);
+    switcherDialog.showModal();
+    queueMicrotask(() => { if (switcherInput?.isConnected) switcherInput.focus(); });
+  }
+
+  function closeSwitcher() {
+    if (switcherDialog.open) switcherDialog.close();
+  }
+
+  function restoreSwitcherFocus() {
+    if (switcherDialog.open) return;
+    setSwitcherOpen(false);
+    const picked = switcherPicked;
+    switcherPicked = false;
+    if (picked) {
+      if (connection()) focusComposer();
+      else if (switcherTrigger?.isConnected) switcherTrigger.focus();
+    } else if (switcherTrigger?.isConnected) {
+      switcherTrigger.focus();
+    } else if (connection()) {
+      focusComposer();
+    }
+    switcherTrigger = undefined;
+  }
+
+  function chooseSwitcher(item: Chat) {
+    switcherPicked = true;
+    switcherDialog.close();
+    openChat(item);
+  }
+
+  function moveSwitcher(delta: number) {
+    const length = switcherResults().length;
+    if (!length) return;
+    setSwitcherIndex((index) => (index + delta + length) % length);
+  }
+
+  function settingsMeta() {
+    const category = settingsCategory();
+    if (category === "appearance") {
+      return { title: "Appearance settings", description: "Pick an accent color and theme. Changes apply instantly and are saved with your workspace." };
+    }
+    if (category === "shortcuts") {
+      return { title: "Keyboard shortcuts", description: "Work without leaving the keyboard. Press ? outside a text box to open this guide anywhere." };
+    }
+    return { title: "Provider settings", description: "Connect the local CLIs you already use. Sign-ins stay with each tool." };
+  }
+
+  function selectSettingsCategory(category: SettingsCategory, focus = false) {
+    setSettingsCategory(category);
+    if (focus) queueMicrotask(() => {
+      settings?.querySelector<HTMLButtonElement>(`#settings-tab-${category}`)?.focus();
+    });
+  }
+
+  function navigateSettingsTabs(event: KeyboardEvent) {
+    const index = settingsCategories.findIndex((item) => item.id === settingsCategory());
+    let next: number | undefined;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % settingsCategories.length;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + settingsCategories.length) % settingsCategories.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = settingsCategories.length - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    selectSettingsCategory(settingsCategories[next].id, true);
   }
 
   return (
@@ -621,51 +861,85 @@ function App() {
       <Show when={sidebar()}>
         <aside class="sidebar" aria-label="Workspace navigation">
           <div class="sidebar-top">
-            <div class="brand"><span class="brand-mark"><Icon name="terminal" /></span><strong>TNIA</strong></div>
-            <button ref={sidebarToggle} class="icon-button" title="Hide sidebar" aria-label="Hide sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>
+            <div class="brand"><img class="brand-mark" src="/wing.svg" alt="" /><strong>Wing</strong></div>
+            <button ref={sidebarToggle} class="icon-button sidebar-toggle" type="button" title={`Hide sidebar (${modLabel}+B)`}
+              aria-label="Hide sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>
           </div>
-          <button class="sidebar-action" title={newChatLabel()} disabled={!storageReady()}
-            onClick={() => newChat(activeFolderId())}><Icon name="edit" /><span>{newChatLabel()}</span></button>
+          <div class="sidebar-actions">
+            <button class="sidebar-action primary" type="button" title={newChatLabel()} disabled={!storageReady()}
+              onClick={() => newChat(activeFolderId())}><Icon name="edit" /><span class="action-label">{newChatLabel()}</span><ShortcutKeys keys="mod+n" /></button>
+            <button class="sidebar-action" type="button" title="Search chats" disabled={!storageReady()}
+              onClick={(event) => openSwitcher(event.currentTarget)}><Icon name="search" /><span class="action-label">Search chats</span><ShortcutKeys keys="mod+k" /></button>
+          </div>
           <nav class="sidebar-scroll">
             <ChatFolders folders={folders()} chats={chats()} selectedFolder={activeFolderId()} selectedChat={activeChat()}
-              collapsed={collapsedFolders()} ready={storageReady()} onToggle={toggleFolder} onNewChat={newChat}
+              collapsed={collapsedFolders()} ready={storageReady()} newFolderRequest={newFolderRequest()} onToggle={toggleFolder} onNewChat={newChat}
               onOpenChat={openChat} onCreate={createFolder} onRename={renameFolder} onDelete={deleteFolder} onMoveChat={moveChat} />
           </nav>
           <div class="sidebar-footer">
-            <button class="nav-item" disabled={!storageReady()} onClick={openSettings}><Icon name="settings" /> Settings</button>
+            <button class="sidebar-action subtle" type="button" title={`Shortcut guide (${modLabel}+/)`}
+              onClick={(event) => openShortcuts(event.currentTarget)}><Icon name="keyboard" /><span class="action-label">Shortcut guide</span><ShortcutKeys keys="mod+/" /></button>
+            <button class="sidebar-action subtle" type="button" title={`Settings (${modLabel}+,)`} disabled={!storageReady()}
+              onClick={openSettings}><Icon name="settings" /><span class="action-label">Settings</span><ShortcutKeys keys="mod+," /></button>
           </div>
         </aside>
       </Show>
 
       <main class="workspace" classList={{ "has-chat": Boolean(chat()) }}>
+        <header class="workspace-header">
+          <Show when={!sidebar()}>
+            <button ref={sidebarToggle} class="icon-button header-toggle" type="button" aria-label="Show sidebar"
+              title={`Show sidebar (${modLabel}+B)`} onClick={toggleSidebar}><Icon name="sidebar" /></button>
+          </Show>
+          <Show when={connection()} fallback={
+            <span class="provider-pill is-muted"><Icon name="terminal" /><span>Not connected</span></span>
+          }>
+            <Show when={chat()} fallback={
+              <label class="provider-pill" title="Choose a provider for this chat">
+                <Icon name="terminal" />
+                <select aria-label="Chat provider" value={provider() ?? ""} onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (isProvider(value) && connections()[value]) {
+                    setSelectedProvider(value);
+                    setModelMenu(false);
+                  }
+                }}>
+                  <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
+                </select>
+              </label>
+            }>
+              <span class="provider-pill is-fixed" title="The provider is fixed for this chat">
+                <Icon name="terminal" /><span>{providerName()}</span>
+              </span>
+            </Show>
+          </Show>
+          <div class="workspace-header-actions">
+            <button class="icon-button" type="button" aria-label="Keyboard shortcuts" title={`Keyboard shortcuts (${modLabel}+/)`}
+              onClick={(event) => openShortcuts(event.currentTarget)}><Icon name="keyboard" /></button>
+            <Show when={!sidebar()}>
+              <button class="icon-button" type="button" aria-label="Settings" title={`Settings (${modLabel}+,)`} disabled={!storageReady()}
+                onClick={openSettings}><Icon name="settings" /></button>
+            </Show>
+          </div>
+        </header>
+
         <Show when={chat()} fallback={
-          <section class="empty-state">
-            <span class="empty-mark"><Icon name={connection() ? "chat" : "terminal"} /></span>
+          <section class="empty-state" classList={{ "empty-first-run": !connection() || !storageReady() || !desktop }}>
             <div class="empty-copy">
               <h1>{!storageReady() ? storageError() ? "Workspace unavailable" : "Opening your workspace…"
-                : !desktop ? "Open TNIA on your desktop"
+                : !desktop ? "Open Wing on your desktop"
                 : !connection() ? "Connect a provider to start chatting"
-                : folder()?.name ?? "What would you like to explore?"}</h1>
-              <p>{!storageReady() ? "Your chats and drafts are stored on this device."
-                : !desktop ? "TNIA needs the desktop app to reach your local CLI."
-                : !connection() ? "Install and sign in to a supported CLI in your terminal, then connect it here. TNIA uses your existing account."
-                : folder()
-                  ? "New chats you start here are saved in this folder."
-                  : "Ask a question, work through a plan, or see an idea as a chart."}</p>
-            </div>
-            <Show when={connection()} fallback={
-              <Show when={desktop && storageReady()}>
-                <button type="button" class="primary-button empty-connect" onClick={openSettings}>
-                  Connect a provider
-                </button>
+                : "How can I help you today?"}</h1>
+              <Show when={!connection() || !storageReady() || !desktop}>
+                <p>{!storageReady() ? "Your chats and drafts are stored on this device."
+                  : !desktop ? "Wing needs the desktop app to reach your local CLI."
+                  : "Sign in to a CLI in your terminal, then connect it here."}</p>
               </Show>
-            }>
-              <div class="suggestions">
-                <For each={prompts}>{(item) =>
-                  <button type="button" class="suggestion" disabled={!storageReady()}
-                    onClick={() => { updateDraft(item.prompt); focusComposer(); }}><Icon name={item.icon} />{item.title}</button>
-                }</For>
-              </div>
+            </div>
+            <Show when={desktop && storageReady() && !connection()}>
+              <button type="button" class="primary-button empty-connect" onClick={openSettings}>
+                Connect a provider
+              </button>
             </Show>
           </section>
         }>
@@ -674,6 +948,7 @@ function App() {
             onOpenArtifact={(offer, origin, trigger) =>
               documents.openOffer(offer, origin, trigger, () => saveWorkspace(workspace()))} />}
         </Show>
+
         <div class="composer-area">
           <Show when={error() || storageError()}>
             <div class="workspace-error" role="alert">
@@ -711,7 +986,7 @@ function App() {
               </div>
             </Show>
             <textarea ref={editor} aria-label="Message" disabled={!desktop}
-              placeholder={connection() ? "Message…" : "Draft a message…"} rows={2}
+              placeholder={connection() ? "Ask me anything…" : "Draft a message…"} rows={2}
               value={draft()} onInput={(event) => updateDraft(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.isComposing && canSend()) {
@@ -721,13 +996,7 @@ function App() {
               }} />
             <div class="composer-toolbar">
               <div class="composer-context">
-                <Show when={!sidebar()}>
-                  <button ref={sidebarToggle} class="icon-button" type="button" aria-label="Show sidebar" title="Show sidebar"
-                    onClick={toggleSidebar}><Icon name="sidebar" /></button>
-                  <button class="icon-button" type="button" title={newChatLabel()} aria-label={newChatLabel()} disabled={!storageReady()}
-                    onClick={() => newChat(activeFolderId())}><Icon name="edit" /></button>
-                </Show>
-                <button class="icon-button attach-button" type="button" aria-label="Attach" title="Attach files"
+                <button class="icon-button attach-button" type="button" aria-label="Attach" title={`Attach files (${shortcutText("mod+shift+u")})`}
                   disabled={!desktop || !storageReady()} onClick={() => attachmentPicker.click()}><Icon name="paperclip" /></button>
                 <input ref={attachmentPicker} type="file" hidden multiple aria-label="Attach documents or images"
                   accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg" onChange={(event) => {
@@ -736,26 +1005,6 @@ function App() {
                     event.currentTarget.value = "";
                     for (const file of files) void attachFile(file, key);
                   }} />
-                <Show when={chat()} fallback={
-                  <Show when={connection()}>
-                    <label class="provider-picker">
-                      <Icon name="terminal" />
-                      <select aria-label="Chat provider" value={provider() ?? ""} onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        if (isProvider(value) && connections()[value]) {
-                          setSelectedProvider(value);
-                          setModelMenu(false);
-                        }
-                      }}>
-                        <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
-                      </select>
-                    </label>
-                  </Show>
-                }>
-                  <span class="fixed-provider" title="The provider is fixed for this chat">
-                    <Icon name="terminal" />{providerName()}
-                  </span>
-                </Show>
                 <Show when={connection()}>
                   <div class="model-picker" ref={modelPicker}
                     onFocusOut={(event) => {
@@ -772,7 +1021,7 @@ function App() {
                     }}>
                     <button ref={modelTrigger} class="model-trigger" type="button" aria-label={`Chat model: ${modelName()}`}
                       aria-expanded={modelMenu()} aria-controls="chat-model-menu" disabled={Boolean(currentRun())}
-                      title={modelName()} onClick={() => modelMenu() ? setModelMenu(false) : openModelMenu()}>
+                      title={`${modelName()} · ${shortcutText("mod+shift+m")}`} onClick={() => modelMenu() ? setModelMenu(false) : openModelMenu()}>
                       {modelName()} <Icon name="chevron" />
                     </button>
                     <Show when={modelMenu()}>
@@ -816,112 +1065,273 @@ function App() {
                     : activeResponse() ? `${providerName()} is responding…` : ""}
                 </span>
               </div>
-              <Show when={activeResponse()} fallback={<button class="send-button" type="submit" aria-label="Send message" title="Send message" disabled={!canSend()}><Icon name="arrow" /></button>}>
+              <Show when={activeResponse()} fallback={<button class="send-button" type="submit" aria-label="Send message" title="Send message (Enter)" disabled={!canSend()}><Icon name="arrow" /></button>}>
                 {(run) => <button ref={stopButton} class="send-button stop-button" type="button" aria-label="Stop response"
-                  title="Stop response" aria-disabled={run().phase === "stopping" ? true : undefined} onClick={stop}><Icon name="stop" /></button>}
+                  title={`Stop response (${modLabel}+.)`} aria-disabled={run().phase === "stopping" ? true : undefined} onClick={stop}><Icon name="stop" /></button>}
               </Show>
             </div>
           </form>
-          <div class="composer-note">
-            <Show when={connection()} fallback={
-              <Show when={desktop && storageReady()}>
+          <Show when={connection() ? !validModel() : desktop && storageReady()}>
+            <div class="composer-note">
+              <Show when={connection()} fallback={
                 <Show when={chat()} fallback="Drafts are saved on this device. Connect to send.">
                   <button type="button" onClick={openSettings}>Reconnect {providerName()} to send</button>
                 </Show>
+              }>
+                This model is unavailable. <button type="button" disabled={Boolean(currentRun())}
+                  onClick={openModelMenu}>Choose a model</button>
               </Show>
-            }>
-              <Show when={validModel()} fallback={
-                <>This model is unavailable. <button type="button" disabled={Boolean(currentRun())}
-                  onClick={openModelMenu}>Choose a model</button></>
-              }>Runs through your local CLI</Show>
-            </Show>
-          </div>
+            </div>
+          </Show>
         </div>
       </main>
       <DocumentPane store={documents} preferredWidth={documentWidth()} onWidthChange={setDocumentWidth}
         sidebar={sidebar()} expanded={expandedDocument()} toggleExpanded={() => setExpandedDocument((value) => !value)} />
 
       <dialog class="modal settings-dialog" ref={settings} aria-labelledby="settings-title" onClose={restoreSettingsFocus}>
-        <div class="modal-header">
-          <div><h2 id="settings-title">Provider settings</h2><p>Install the CLI and sign in from your terminal before connecting it here.</p></div>
-          <button class="icon-button" aria-label="Close settings" onClick={() => settings.close()}><Icon name="close" /></button>
-        </div>
-        <form onSubmit={(event) => event.preventDefault()}>
-          <div class="modal-body">
-            <Show when={connectedProviders().length > 1}>
-              <label class="field default-provider"><span>Default provider for new chats</span>
-                <select value={preferredProvider() ?? ""} onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  if (isProvider(value)) {
-                    batch(() => {
-                      setDefaultProvider(value);
-                      if (!chat()) setSelectedProvider(value);
-                    });
-                  }
-                }}>
-                  <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
-                </select>
-              </label>
-            </Show>
-            <div class="provider-list">
-              <For each={availableProviders}>{(item) => {
-                const connected = () => connections()[item.id];
-                const pending = () => Boolean(connecting()[item.id]);
-                const [details, setDetails] = createSignal(false);
-                let action!: HTMLButtonElement;
-                return (
-                  <section class="provider-card" aria-label={item.name}>
-                    <div class="provider-heading">
-                      <div class="provider-identity">
-                        <strong>{item.name}</strong>
-                        <span class="provider-status" classList={{ ready: Boolean(connected()) }}>
-                          {connected() ? "Connected" : "Not connected"}
-                        </span>
-                      </div>
-                      <div class="provider-tools">
-                        <button class="secondary-button provider-details-toggle" type="button"
-                          aria-label={`Details for ${item.name}`} aria-expanded={details()} aria-controls={`provider-details-${item.id}`}
-                          onClick={() => setDetails(!details())}>Details <Icon name="chevron" /></button>
-                        <button class="secondary-button provider-action" ref={action} type="button" disabled={!desktop}
-                          aria-disabled={pending() ? true : undefined}
-                          aria-label={connected() ? `Refresh ${item.name} models` : `Connect ${item.name}`}
-                          onClick={() => void connect(item.id)}>
-                          {connected() ? pending() ? "Refreshing…" : "Refresh models" : pending() ? "Connecting…" : "Connect"}
-                        </button>
-                      </div>
-                    </div>
-                    <Show when={details()}>
-                      <div class="provider-details" id={`provider-details-${item.id}`}>
-                        <p>{item.description}</p>
-                        <label class="field">
-                          <span>Executable path (optional)</span>
-                          <input value={paths()[item.id] ?? ""} placeholder={item.binary} readOnly={Boolean(connected()) || pending()} onInput={(event) => {
-                            const path = event.currentTarget.value;
-                            setPaths((previous) => ({ ...previous, [item.id]: path }));
-                            setConnectionErrors((previous) => ({ ...previous, [item.id]: undefined }));
-                          }} />
-                        </label>
-                        <Show when={connected()}>
-                          <button class="secondary-button provider-disconnect" type="button" disabled={!desktop || pending()}
-                            aria-label={`Disconnect ${item.name}`} onClick={() => {
-                              action.focus();
-                              disconnect(item.id);
-                            }}>Disconnect</button>
-                        </Show>
-                      </div>
-                    </Show>
-                    <Show when={connectionErrors()[item.id]}>
-                      <p class="workspace-error" role="alert">{connectionErrors()[item.id]}</p>
-                    </Show>
-                  </section>
-                );
-              }}</For>
+        <Show when={settingsMounted()}>
+        <div class="settings-layout">
+          <aside class="settings-side">
+            <div class="settings-brand">
+              <img class="brand-mark" src="/wing.svg" alt="" />
+              <div><strong>Settings</strong><small>Wing</small></div>
             </div>
+            <div class="settings-tabs" role="tablist" aria-label="Settings categories" onKeyDown={navigateSettingsTabs}>
+              <For each={settingsCategories}>{(item) =>
+                <button type="button" role="tab" class="settings-tab" id={`settings-tab-${item.id}`}
+                  aria-selected={settingsCategory() === item.id} aria-controls={`settings-panel-${item.id}`}
+                  tabIndex={settingsCategory() === item.id ? 0 : -1}
+                  onClick={() => selectSettingsCategory(item.id)}><Icon name={item.icon} /><span>{item.label}</span></button>
+              }</For>
+            </div>
+            <p class="settings-nav-note">Connections and appearance are saved on this device.</p>
+          </aside>
+          <form class="settings-main" onSubmit={(event) => event.preventDefault()}>
+            <div class="modal-header">
+              <div><h2 id="settings-title">{settingsMeta().title}</h2><p>{settingsMeta().description}</p></div>
+              <button class="icon-button" type="button" aria-label="Close settings" onClick={() => settings.close()}><Icon name="close" /></button>
+            </div>
+            <div class="modal-body settings-body" role="tabpanel" id={`settings-panel-${settingsCategory()}`}
+              aria-labelledby={`settings-tab-${settingsCategory()}`}>
+              <Switch>
+                <Match when={settingsCategory() === "providers"}>
+                  <div class="settings-group providers-group">
+                    <div class="providers-heading">
+                      <h3>Available CLIs</h3>
+                      <span class="providers-count">{connectedProviders().length} of {availableProviders.length} connected</span>
+                    </div>
+                    <Show when={connectedProviders().length > 1}>
+                      <label class="field default-provider"><span>Default for new chats</span>
+                        <select value={preferredProvider() ?? ""} onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          if (isProvider(value)) {
+                            batch(() => {
+                              setDefaultProvider(value);
+                              if (!chat()) setSelectedProvider(value);
+                            });
+                          }
+                        }}>
+                          <For each={connectedProviders()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
+                        </select>
+                      </label>
+                    </Show>
+                    <div class="provider-list">
+                      <For each={availableProviders}>{(item) => {
+                        const connected = () => connections()[item.id];
+                        const pending = () => Boolean(connecting()[item.id]);
+                        const [details, setDetails] = createSignal(false);
+                        let action!: HTMLButtonElement;
+                        return (
+                          <section class="provider-card" aria-label={item.name}
+                            classList={{ "is-expanded": details(), "is-connected": Boolean(connected()), "has-error": Boolean(connectionErrors()[item.id]) }}>
+                            <div class="provider-heading">
+                              <span class="provider-icon" classList={{ [`is-${item.id}`]: true }}>
+                                <ProviderIcon provider={item.id} />
+                              </span>
+                              <div class="provider-identity">
+                                <div class="provider-name-row">
+                                  <strong>{item.name}</strong>
+                                  <span class="provider-status" classList={{ ready: Boolean(connected()) && !pending(), pending: pending() }}>
+                                    {pending() ? connected() ? "Refreshing…" : "Connecting…" : connected() ? "Connected" : "Not connected"}
+                                  </span>
+                                </div>
+                                <span class="provider-meta">
+                                  {pending()
+                                    ? connected() ? "Refreshing available models…" : "Checking the CLI and available models…"
+                                    : connected()
+                                      ? `${connected()?.models.length === 1 ? "1 model" : `${connected()?.models.length} models`} available · ${item.binary}`
+                                      : "Sign in from your terminal, then connect"}
+                                </span>
+                              </div>
+                              <div class="provider-tools">
+                                <button class="secondary-button provider-details-toggle" type="button"
+                                  aria-label={`Details for ${item.name}`} aria-expanded={details()} aria-controls={`provider-details-${item.id}`}
+                                  onClick={() => setDetails(!details())}>Details <Icon name="chevron" /></button>
+                                <button class="secondary-button provider-action" classList={{ "is-connect": !connected() }} ref={action} type="button" disabled={!desktop}
+                                  aria-disabled={pending() ? true : undefined}
+                                  aria-label={connected() ? `Refresh ${item.name} models` : `Connect ${item.name}`}
+                                  onClick={() => void connect(item.id)}>
+                                  {connected() ? pending() ? "Refreshing…" : "Refresh models" : pending() ? "Connecting…" : "Connect"}
+                                </button>
+                              </div>
+                            </div>
+                            <Show when={details()}>
+                              <div class="provider-details" id={`provider-details-${item.id}`}>
+                                <p>{item.description}</p>
+                                <div class="provider-details-grid">
+                                  <label class="field">
+                                    <span>Executable path (optional)</span>
+                                    <input value={paths()[item.id] ?? ""} placeholder={item.binary} readOnly={Boolean(connected()) || pending()} onInput={(event) => {
+                                      const path = event.currentTarget.value;
+                                      setPaths((previous) => ({ ...previous, [item.id]: path }));
+                                      setConnectionErrors((previous) => ({ ...previous, [item.id]: undefined }));
+                                    }} />
+                                  </label>
+                                  <Show when={connected()}>
+                                    <button class="secondary-button provider-disconnect" type="button" disabled={!desktop || pending()}
+                                      aria-label={`Disconnect ${item.name}`} onClick={() => {
+                                        action.focus();
+                                        disconnect(item.id);
+                                      }}>Disconnect</button>
+                                  </Show>
+                                </div>
+                              </div>
+                            </Show>
+                            <Show when={connectionErrors()[item.id]}>
+                              <p class="workspace-error" role="alert">{connectionErrors()[item.id]}</p>
+                            </Show>
+                          </section>
+                        );
+                      }}</For>
+                    </div>
+                  </div>
+                </Match>
+                <Match when={settingsCategory() === "appearance"}>
+                  <div class="settings-group">
+                    <div class="settings-group-heading">
+                      <h3>Accent color</h3>
+                      <p>Used for highlights, focus rings, and primary actions across Wing.</p>
+                    </div>
+                    <div class="accent-grid" role="group" aria-label="Accent color">
+                      <For each={accents}>{(item) =>
+                        <button type="button" class="accent-swatch" aria-pressed={accent() === item.id}
+                          onClick={() => setAccent(item.id)}>
+                          <span class="accent-dot" style={{ background: item.color, color: accentInk(item.color) }}>
+                            <Show when={accent() === item.id}><Icon name="check" /></Show>
+                          </span>
+                          <span>{item.name}</span>
+                        </button>
+                      }</For>
+                    </div>
+                  </div>
+                  <div class="settings-group">
+                    <div class="settings-group-heading">
+                      <h3>Theme</h3>
+                      <p>System follows your device’s light or dark appearance.</p>
+                    </div>
+                    <div class="theme-options" role="group" aria-label="Theme">
+                      <For each={themeOptions}>{(item) =>
+                        <button type="button" class="theme-option" aria-pressed={themeMode() === item.id}
+                          onClick={() => setThemeMode(item.id)}><Icon name={item.icon} /><span>{item.label}</span></button>
+                      }</For>
+                    </div>
+                  </div>
+                  <div class="settings-group">
+                    <div class="settings-group-heading"><h3>Preview</h3></div>
+                    <div class="appearance-preview" aria-hidden="true">
+                      <span class="preview-dot"><Icon name="arrow" /></span>
+                      <span class="preview-pill">Highlight</span>
+                      <span class="preview-text">Accent text</span>
+                      <span class="preview-button">Primary action</span>
+                    </div>
+                  </div>
+                </Match>
+                <Match when={settingsCategory() === "shortcuts"}>
+                  <div class="settings-group">
+                    <div class="settings-group-heading">
+                      <h3>All shortcuts</h3>
+                      <p>Press ? outside a text box to open this list anywhere in Wing.</p>
+                    </div>
+                    <ShortcutGroups />
+                  </div>
+                </Match>
+              </Switch>
+            </div>
+            <div class="modal-footer">
+              <span class="settings-footer-note">Changes save automatically</span>
+              <button class="primary-button" type="button" onClick={() => settings.close()}>Done</button>
+            </div>
+          </form>
+        </div>
+        </Show>
+      </dialog>
+
+      <dialog class="modal shortcuts-dialog" ref={shortcutsDialog} aria-labelledby="shortcuts-title" onClose={restoreShortcutsFocus}>
+        <Show when={shortcutsOpen()}>
+        <div class="modal-header">
+          <div>
+            <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+            <p>Press {modLabel} for the shortcuts below. Press ? outside a text box to reopen this guide.</p>
           </div>
-          <div class="modal-footer">
-            <button class="primary-button" type="button" onClick={() => settings.close()}>Done</button>
-          </div>
-        </form>
+          <button class="icon-button" type="button" aria-label="Close keyboard shortcuts" onClick={() => shortcutsDialog.close()}><Icon name="close" /></button>
+        </div>
+        <div class="modal-body"><ShortcutGroups /></div>
+        <div class="modal-footer">
+          <span class="shortcut-footer-hint">In menus, use ↑ and ↓ to move, Enter to choose, and Esc to close.</span>
+          <button class="primary-button" type="button" onClick={() => shortcutsDialog.close()}>Done</button>
+        </div>
+        </Show>
+      </dialog>
+
+      <dialog class="modal switcher-dialog" ref={switcherDialog} aria-label="Search chats" onClose={restoreSwitcherFocus}>
+        <div class="switcher-search">
+          <Icon name="search" />
+          <input ref={switcherInput} type="text" role="combobox" aria-label="Search chats" aria-expanded="true"
+            aria-controls="switcher-results" aria-autocomplete="list"
+            aria-activedescendant={switcherResults()[switcherIndex()] ? `switcher-option-${switcherResults()[switcherIndex()].id}` : undefined}
+            placeholder="Search chats by title, project, or provider…" autocomplete="off" spellcheck={false} value={switcherQuery()}
+            onInput={(event) => { setSwitcherQuery(event.currentTarget.value); setSwitcherIndex(0); }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") { event.preventDefault(); moveSwitcher(1); }
+              else if (event.key === "ArrowUp") { event.preventDefault(); moveSwitcher(-1); }
+              else if (event.key === "Home") { event.preventDefault(); setSwitcherIndex(0); }
+              else if (event.key === "End") { event.preventDefault(); setSwitcherIndex(Math.max(0, switcherResults().length - 1)); }
+              else if (event.key === "Enter" && !event.isComposing) {
+                event.preventDefault();
+                const item = switcherResults()[switcherIndex()];
+                if (item) chooseSwitcher(item);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                closeSwitcher();
+              }
+            }} />
+          <button class="icon-button switcher-close" type="button" aria-label="Close chat search" onClick={closeSwitcher}><Icon name="close" /></button>
+        </div>
+        <div class="switcher-results" id="switcher-results" role="listbox" aria-label="Chats" ref={switcherList}>
+          <For each={switcherResults()} fallback={
+            <p class="switcher-empty">{chats().length ? "No chats match your search." : "No chats yet. Start a new chat and it will appear here."}</p>
+          }>
+            {(item, index) => {
+              const trail = () => folderTrail(indexedFolders(), item.folderId).map(({ name }) => name).join(" / ");
+              return (
+                <button type="button" class="switcher-option" id={`switcher-option-${item.id}`} role="option"
+                  aria-selected={index() === switcherIndex()} tabIndex={-1} onClick={() => chooseSwitcher(item)}>
+                  <span class="switcher-option-icon"><Icon name="chat" /></span>
+                  <span class="switcher-option-body">
+                    <strong>{item.title}</strong>
+                    <small>{trail() || "Chats"} · {providers[item.provider].name}</small>
+                  </span>
+                  <Show when={item.id === activeChat()}><span class="switcher-current">Current</span></Show>
+                </button>
+              );
+            }}
+          </For>
+        </div>
+        <div class="switcher-footer" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+          <span><kbd>Enter</kbd> Open</span>
+          <span><kbd>Esc</kbd> Close</span>
+        </div>
       </dialog>
     </div>
   );

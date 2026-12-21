@@ -1,10 +1,11 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import Icon from "./Icon";
 import { folderIcons, folderTrail, isFolderIcon } from "./workspace";
 import type { Chat, Folder, FolderIcon } from "./workspace";
 
 const chatDragType = "application/x-tnia-chat";
 const icons = Object.keys(folderIcons).filter(isFolderIcon);
+let handledNewFolderRequest = 0;
 
 type FolderEdit =
   | { kind: "create"; parentId: string | null }
@@ -18,6 +19,7 @@ type Props = {
   selectedChat: string | null;
   collapsed: string[];
   ready: boolean;
+  newFolderRequest: number;
   onToggle: (id: string) => void;
   onNewChat: (folderId: string | null) => void;
   onOpenChat: (chat: Chat) => void;
@@ -71,6 +73,14 @@ export default function ChatFolders(props: Props) {
     nameInput.select();
   }
 
+  createEffect(() => {
+    const request = props.newFolderRequest;
+    if (request > handledNewFolderRequest && props.ready) {
+      handledNewFolderRequest = request;
+      editFolder({ kind: "create", parentId: null });
+    }
+  });
+
   function saveFolder(event: SubmitEvent) {
     event.preventDefault();
     const action = edit();
@@ -102,6 +112,8 @@ export default function ChatFolders(props: Props) {
   }
 
   function focusMovedChat() {
+    if (moveDialog.open) return;
+    setMoving(null);
     if (movedChatId === undefined) return;
     document.getElementById(`chat-row-${movedChatId}`)?.focus();
     movedChatId = undefined;
@@ -176,9 +188,9 @@ export default function ChatFolders(props: Props) {
               aria-expanded={expanded()} onClick={() => props.onToggle(item.id)}><Icon name="chevron" /></button>
             <button class="nav-item" aria-current={currentDraft() ? "location" : undefined}
               title={item.name} onClick={() => props.onNewChat(item.id)}><Icon name={item.icon} /><span>{item.name}</span></button>
-            <button class="icon-button tree-options" aria-label={`New chat in ${item.name}`} title="New chat in folder"
+            <button class="icon-button tree-options" aria-label={`New chat in ${item.name}`} title="New chat in project"
               disabled={!props.ready} onClick={() => props.onNewChat(item.id)}><Icon name="plus" /></button>
-            <button class="icon-button tree-options" aria-label={`Edit folder: ${item.name}`} title="Edit folder"
+            <button class="icon-button tree-options" aria-label={`Edit project: ${item.name}`} title="Edit project"
               disabled={!props.ready} onClick={() => editFolder({ kind: "edit", folder: item })}><Icon name="more" /></button>
           </div>
           <Show when={expanded()}>
@@ -196,12 +208,12 @@ export default function ChatFolders(props: Props) {
     <>
       <section class="sidebar-section">
         <div class="section-heading">
-          <span>Folders</span>
-          <button class="icon-button" title="New folder" aria-label="New folder" disabled={!props.ready}
+          <span>Projects</span>
+          <button class="icon-button" title="New project" aria-label="New project" disabled={!props.ready}
             onClick={() => editFolder({ kind: "create", parentId: null })}><Icon name="plus" /></button>
         </div>
-        <Show when={props.folders.length} fallback={<p>No folders yet</p>}>
-          <ul class="chat-tree" role="list" aria-label="Folders"><FolderRows parentId={null} /></ul>
+        <Show when={props.folders.length} fallback={<p>No projects yet</p>}>
+          <ul class="chat-tree" role="list" aria-label="Projects"><FolderRows parentId={null} /></ul>
         </Show>
       </section>
       <section class="sidebar-section unfiled-chats" classList={{ "drop-target": dropTarget() === null }}
@@ -210,7 +222,7 @@ export default function ChatFolders(props: Props) {
         onDrop={(event) => dropChat(event, null)}>
         <div class="section-heading">
           <span>Chats</span>
-          <button class="icon-button" title="New Chat" aria-label="New chat outside folders" disabled={!props.ready}
+          <button class="icon-button" title="New Chat" aria-label="New chat outside projects" disabled={!props.ready}
             onClick={() => props.onNewChat(null)}><Icon name="plus" /></button>
         </div>
         <Show when={chatsByFolder().get(null)?.length} fallback={<p>No chats</p>}>
@@ -221,22 +233,22 @@ export default function ChatFolders(props: Props) {
       <dialog class="modal folder-dialog" ref={folderDialog} aria-labelledby="folder-dialog-title">
         <div class="modal-header">
           <div>
-            <h2 id="folder-dialog-title">{deleting() ? "Delete folder?" : edit()?.kind === "edit" ? "Edit folder" : editingParent() ? "New subfolder" : "New folder"}</h2>
+            <h2 id="folder-dialog-title">{deleting() ? "Delete project?" : edit()?.kind === "edit" ? "Edit project" : editingParent() ? "New subproject" : "New project"}</h2>
             <Show when={editingParent()}>{(parent) => <p>Inside {parent().name}</p>}</Show>
           </div>
-          <button class="icon-button" type="button" aria-label="Close folder editor"
+          <button class="icon-button" type="button" aria-label="Close project editor"
             onClick={() => folderDialog.close()}><Icon name="close" /></button>
         </div>
         <form onSubmit={saveFolder}>
           <Show when={deleting()} fallback={
             <>
               <div class="modal-body">
-                <label class="field"><span>Folder name</span>
+                <label class="field"><span>Project name</span>
                   <input ref={nameInput} type="text" autofocus value={name()} maxlength={100} required
                     onInput={(event) => setName(event.currentTarget.value)} />
                 </label>
                 <fieldset class="folder-icons">
-                  <legend>Folder icon</legend>
+                  <legend>Project icon</legend>
                   <For each={icons}>{(choice) =>
                     <button class="icon-button" type="button" title={folderIcons[choice]} aria-label={folderIcons[choice]}
                       aria-pressed={icon() === choice} onClick={() => setIcon(choice)}><Icon name={choice} /></button>
@@ -248,28 +260,28 @@ export default function ChatFolders(props: Props) {
                   <button class="secondary-button folder-delete" type="button" onClick={() => {
                     const action = edit();
                     if (action?.kind === "edit") setEdit({ kind: "delete", folder: action.folder });
-                  }}>Delete folder</button>
+                  }}>Delete project</button>
                   <button class="secondary-button" type="button" onClick={() => {
                     const action = edit();
                     if (action?.kind === "edit") editFolder({ kind: "create", parentId: action.folder.id });
-                  }}>New subfolder</button>
+                  }}>New subproject</button>
                 </Show>
                 <button class="primary-button" type="submit" disabled={!name().trim()}>
-                  {edit()?.kind === "edit" ? "Save folder" : "Create folder"}
+                  {edit()?.kind === "edit" ? "Save project" : "Create project"}
                 </button>
               </div>
             </>
           }>
             {(folder) => <>
               <div class="modal-body folder-confirm">
-                <p>Delete <strong>{folder().name}</strong>? Its chats and subfolders will move up one level.</p>
-                <p>Any unsent new-chat draft in this folder will be discarded.</p>
+                <p>Delete <strong>{folder().name}</strong>? Its chats and subprojects will move up one level.</p>
+                <p>Any unsent new-chat draft in this project will be discarded.</p>
               </div>
               <div class="modal-footer">
                 <button class="secondary-button" type="button"
                   ref={(button) => queueMicrotask(() => { if (button.isConnected) button.focus(); })}
                   onClick={() => editFolder({ kind: "edit", folder: folder() })}>Cancel</button>
-                <button class="primary-button folder-delete-confirm" type="submit">Delete folder</button>
+                <button class="primary-button folder-delete-confirm" type="submit">Delete project</button>
               </div>
             </>}
           </Show>
@@ -287,8 +299,8 @@ export default function ChatFolders(props: Props) {
             <label class="field"><span>Destination</span>
               <select value={destination()} onChange={(event) => setDestination(event.currentTarget.value)}>
                 <option value="">Chats</option>
-                <For each={props.folders}>{(item) =>
-                  <option value={item.id}>{folderTrail(indexedFolders(), item.id).map((folder) => folder.name).join(" / ")}</option>
+                <For each={moving() ? props.folders : []}>{(item) =>
+                  <option value={item.id} selected={destination() === item.id}>{folderTrail(indexedFolders(), item.id).map((folder) => folder.name).join(" / ")}</option>
                 }</For>
               </select>
             </label>

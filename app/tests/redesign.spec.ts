@@ -1,0 +1,286 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const mod = process.platform === "darwin" ? "Meta" : "Control";
+
+type Fixture = {
+  view?: Record<string, unknown>;
+  chats?: unknown[];
+  folders?: unknown[];
+};
+
+const defaultFolders = [
+  { id: "research", name: "Research", parentId: null, icon: "book" },
+];
+
+const defaultChats = [
+  {
+    id: "chat-a", title: "Moon phases", folderId: null, workingDirectory: null, provider: "codex", model: null,
+    sessionId: null, messages: [{ role: "assistant", text: "Saved reply A" }],
+  },
+  {
+    id: "chat-b", title: "Quarterly plan", folderId: "research", workingDirectory: null, provider: "codex", model: null,
+    sessionId: null, messages: [{ role: "assistant", text: "Saved reply B" }],
+  },
+];
+
+async function openWorkspace(page: Page, fixture: Fixture = {}) {
+  await page.addInitScript(({ view, chats, folders }) => {
+    const initial = {
+      folders: folders ?? [{ id: "research", name: "Research", parentId: null, icon: "book" }],
+      chats: chats ?? [
+        {
+          id: "chat-a", title: "Moon phases", folderId: null, workingDirectory: null, provider: "codex", model: null,
+          sessionId: null, messages: [{ role: "assistant", text: "Saved reply A" }],
+        },
+        {
+          id: "chat-b", title: "Quarterly plan", folderId: "research", workingDirectory: null, provider: "codex", model: null,
+          sessionId: null, messages: [{ role: "assistant", text: "Saved reply B" }],
+        },
+      ],
+      drafts: {}, paths: {},
+      connections: { codex: { model: null, models: [{ id: "gpt-5-codex", name: "GPT-5 Codex" }] } },
+      defaultProvider: "codex",
+      view: { chatId: null, folderId: null, collapsedFolders: [], provider: "codex", sidebar: true, accent: "blue", theme: "dark", ...view },
+    };
+    const storageKey = "fixture-redesign-workspace";
+    Object.assign(globalThis, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        async invoke(command: string, args: { revision: number; workspace: unknown }) {
+          if (command === "load_workspace") {
+            const stored = sessionStorage.getItem(storageKey);
+            return { revision: 0, workspace: stored ? JSON.parse(stored) : initial };
+          }
+          if (command === "save_workspace") {
+            sessionStorage.setItem(storageKey, JSON.stringify(args.workspace));
+            return args.revision + 1;
+          }
+          if (command === "stop_turn") return null;
+          throw new Error(`Unexpected desktop command: ${command}`);
+        },
+      },
+    });
+  }, { view: fixture.view ?? {}, chats: fixture.chats ?? null, folders: fixture.folders ?? null });
+  await page.goto("/");
+  await expect(page.locator(".composer")).toBeVisible();
+}
+
+async function savedWorkspace(page: Page) {
+  return page.evaluate(() => {
+    const stored = sessionStorage.getItem("fixture-redesign-workspace");
+    return stored ? JSON.parse(stored) : null;
+  });
+}
+
+test("accent color and theme apply live, persist in the workspace, and survive reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page);
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  expect(await root.evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim())).toBe("#4285f4");
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Provider settings" })).toBeVisible();
+  const settings = page.locator("dialog.settings-dialog");
+  await settings.getByRole("tab", { name: "Appearance" }).click();
+  await expect(page.getByRole("dialog", { name: "Appearance settings" })).toBeVisible();
+
+  await settings.getByRole("button", { name: "Violet", exact: true }).click();
+  await expect(settings.getByRole("button", { name: "Violet", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await root.evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim())).toBe("#8b5cf6");
+  await expect(settings.locator(".preview-button")).toHaveCSS("background-color", "rgb(139, 92, 246)");
+
+  await settings.getByRole("button", { name: "Light", exact: true }).click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 244, 245)");
+  await expect(settings.locator(".primary-button").filter({ hasText: "Done" })).toHaveCSS("background-color", "rgb(139, 92, 246)");
+
+  await expect.poll(async () => {
+    const saved = await savedWorkspace(page);
+    return saved ? [saved.view.accent, saved.view.theme] : null;
+  }).toEqual(["violet", "light"]);
+
+  await settings.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(settings).toBeHidden();
+
+  await page.reload();
+  await expect(page.locator(".composer")).toBeVisible();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  expect(await root.evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim())).toBe("#8b5cf6");
+});
+
+test("keyboard shortcuts toggle the sidebar, open dialogs, and respect modal focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page);
+  const editor = page.getByRole("textbox", { name: "Message" });
+
+  await page.locator("main.workspace").click({ position: { x: 900, y: 120 } });
+  await page.keyboard.press("/");
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press(`${mod}+b`);
+  const show = page.getByRole("button", { name: "Show sidebar" });
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(show).toBeFocused();
+  await page.keyboard.press(`${mod}+b`);
+  const hide = page.getByRole("button", { name: "Hide sidebar" });
+  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(hide).toBeFocused();
+
+  await page.locator(".sidebar").getByRole("button", { name: "Moon phases", exact: true }).click();
+  await expect(page.getByRole("log")).toContainText("Saved reply A");
+  await editor.fill("Follow-up");
+  await page.keyboard.press(`${mod}+n`);
+  await expect(page.getByRole("heading", { name: "How can I help you today?" })).toBeVisible();
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press("Shift+?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toHaveCount(0);
+
+  await page.locator("main.workspace").click({ position: { x: 900, y: 120 } });
+  await page.keyboard.press("Shift+?");
+  const guide = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(guide).toBeVisible();
+  await expect(guide.getByText("Search chats")).toBeVisible();
+  await page.keyboard.press(`${mod}+b`);
+  await expect(page.locator(".sidebar")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeHidden();
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press(`${mod}+,`);
+  const settings = page.getByRole("dialog", { name: "Provider settings" });
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press(`${mod}+Shift+n`);
+  const folderDialog = page.getByRole("dialog", { name: "New project" });
+  await expect(folderDialog).toBeVisible();
+  await expect(folderDialog.getByRole("textbox", { name: "Project name" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(folderDialog).toBeHidden();
+
+  await page.keyboard.press(`${mod}+m`);
+  await expect(page.getByRole("searchbox", { name: "Search models" })).toHaveCount(0);
+  await page.keyboard.press(`${mod}+Shift+m`);
+  const search = page.getByRole("searchbox", { name: "Search models" });
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(page.getByRole("button", { name: "Chat model: CLI default" })).toBeFocused();
+});
+
+test("renaming a saved project keeps its chats and supports subprojects", async ({ page }) => {
+  await openWorkspace(page);
+  const projects = page.getByRole("list", { name: "Projects", exact: true });
+  await projects.getByRole("button", { name: "Edit project: Research" }).click();
+  await page.getByRole("textbox", { name: "Project name" }).fill("Design");
+  await page.getByRole("button", { name: "Save project" }).click();
+  await projects.getByRole("button", { name: "Edit project: Design" }).click();
+  await page.getByRole("button", { name: "New subproject" }).click();
+  await page.getByRole("textbox", { name: "Project name" }).fill("Icons");
+  await page.getByRole("button", { name: "Create project" }).click();
+  const contents = projects.getByRole("list", { name: "Contents of Design" });
+  await expect(contents.getByRole("button", { name: "Icons", exact: true })).toBeVisible();
+  await expect(contents.getByRole("button", { name: "Quarterly plan", exact: true })).toBeVisible();
+});
+
+test("chat search opens from the keyboard, filters, and switches chats with focus restored", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page, { view: { chatId: "chat-b" } });
+  const editor = page.getByRole("textbox", { name: "Message" });
+  await expect(page.getByRole("log")).toContainText("Saved reply B");
+  await editor.focus();
+
+  await page.keyboard.press(`${mod}+k`);
+  const dialog = page.getByRole("dialog", { name: "Search chats" });
+  const input = dialog.getByRole("combobox", { name: "Search chats" });
+  await expect(dialog).toBeVisible();
+  await expect(input).toBeFocused();
+  await input.fill("moon");
+  const moon = dialog.getByRole("option", { name: /Moon phases/ });
+  await expect(moon).toBeVisible();
+  await expect(dialog.getByRole("option")).toHaveCount(1);
+  await input.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("log")).toContainText("Saved reply A");
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press(`${mod}+k`);
+  await expect(input).toHaveValue("");
+  await expect(dialog.getByRole("option", { name: /Moon phases/ })).toHaveAttribute("aria-selected", "true");
+  await input.press("ArrowDown");
+  await expect(dialog.getByRole("option", { name: /Quarterly plan/ })).toHaveAttribute("aria-selected", "true");
+  await input.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("log")).toContainText("Saved reply B");
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press(`${mod}+k`);
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(editor).toBeFocused();
+});
+
+test("settings tabs support arrow keys and Escape returns focus to the opener", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page);
+  const trigger = page.getByRole("button", { name: "Settings", exact: true });
+  await trigger.click();
+  await expect(page.getByRole("dialog", { name: "Provider settings" })).toBeVisible();
+  const settings = page.locator("dialog.settings-dialog");
+  const providers = settings.getByRole("tab", { name: "Providers" });
+  await providers.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(settings.getByRole("tab", { name: "Appearance" })).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Appearance settings" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(settings.getByRole("tab", { name: "Shortcuts" })).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(providers).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Provider settings" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("connected home stays minimal and send activates with text", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page, { view: { folderId: "research" } });
+  await expect(page.getByRole("heading", { name: "How can I help you today?" })).toBeVisible();
+  await expect(page.locator(".composer-folder")).toContainText("Research");
+  await expect(page.locator(".empty-mark, .suggestions, .suggestion, .composer-note")).toHaveCount(0);
+  await expect(page.locator(".empty-copy p")).toHaveCount(0);
+
+  const editor = page.getByRole("textbox", { name: "Message" });
+  await expect(editor).toHaveAttribute("placeholder", "Ask me anything…");
+  const send = page.getByRole("button", { name: "Send message" });
+  await expect(send).toBeDisabled();
+  await expect(send).toHaveCSS("border-radius", "50%");
+  await expect(send).not.toHaveCSS("background-color", "rgb(66, 133, 244)");
+  await editor.fill("Ready");
+  await expect(send).toBeEnabled();
+  await expect(send).toHaveCSS("background-color", "rgb(66, 133, 244)");
+  await editor.clear();
+  await expect(page.getByRole("button", { name: /prompts/i })).toHaveCount(0);
+});
+
+test("shortcut guide is discoverable from the sidebar and its keyboard hint stays out of button names", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openWorkspace(page);
+  const trigger = page.getByRole("button", { name: "Shortcut guide", exact: true });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const guide = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(guide).toBeVisible();
+  for (const group of ["General", "Chats & navigation", "Message box"]) {
+    await expect(guide.getByRole("region", { name: group })).toBeVisible();
+  }
+  await guide.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(guide).toBeHidden();
+  await expect(trigger).toBeFocused();
+});

@@ -19,7 +19,7 @@ fn check_desktop_session() -> Result<(), String> {
     let output = std::process::Command::new("/bin/launchctl")
         .arg("managername")
         .output()
-        .map_err(|error| format!("TNIA could not check the macOS desktop session: {error}"))?;
+        .map_err(|error| format!("Wing could not check the macOS desktop session: {error}"))?;
     let session = String::from_utf8_lossy(&output.stdout);
     let session = session.trim();
     if output.status.success() && session == "Aqua" {
@@ -32,9 +32,9 @@ fn check_desktop_session() -> Result<(), String> {
         session
     };
     Err(format!(
-        "TNIA did not open: this process is in the macOS {session} session, not the desktop (Aqua) session. \
+        "Wing did not open: this process is in the macOS {session} session, not the desktop (Aqua) session. \
          Keystrokes could go to another app.\n\
          Run `npm run tauri dev` from Terminal.app or a Ghostty tab outside your multiplexer, \
-         or open the packaged TNIA.app in Finder."
+         or open the packaged Wing.app in Finder."
     ))
 }

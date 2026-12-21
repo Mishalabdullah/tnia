@@ -7,7 +7,6 @@ import {
 } from "./types";
 import type { ArtifactOrigin, ArtifactOwner, DocumentContent, DocumentSummary, LocalDocument } from "./types";
 import type { ArtifactOffer } from "./artifactOffer";
-import { sanitizeWordHtml } from "./wordHtml";
 
 type SaveStatus = { kind: "saved" } | { kind: "saving" }
   | { kind: "failed"; message: string; backedUp: boolean }
@@ -278,7 +277,10 @@ export function createDocumentStore(onRecoveryCopy?: (summary: DocumentSummary, 
         if (!await saveChat()) throw new Error("Save the chat before opening its artifact. Use Retry to try again.");
         let content: DocumentContent;
         if (offer.kind === "word") {
-          const { wordBodyFromSafeHtml } = await import("./wordEditorSchema");
+          const [{ wordBodyFromSafeHtml }, { sanitizeWordHtml }] = await Promise.all([
+            import("./wordEditorSchema"), import("./wordHtml"),
+          ]);
+          signal.throwIfAborted();
           const { html, omitted } = sanitizeWordHtml(offer.source);
           content = {
             kind: "word", schemaVersion: 1, body: wordBodyFromSafeHtml(html),

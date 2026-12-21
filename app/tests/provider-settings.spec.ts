@@ -52,12 +52,10 @@ test("first run keeps drafts available and provider setup fits the minimum windo
   await expect(editor).toBeFocused();
   await expect(editor).toHaveValue("Keep this draft while connecting.");
   await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Chat model: CLI default" })).toBeVisible();
   await page.getByRole("button", { name: "Chat model: CLI default" }).click();
   await expect(page.getByRole("button", { name: "Refreshed model refreshed" })).toBeVisible();
-  for (const starter of ["Explain a topic", "Compare two charts", "Make a plan"]) {
-    await expect(page.getByRole("button", { name: starter })).toBeInViewport({ ratio: 1 });
-  }
-
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Provider settings", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await codex.getByRole("button", { name: "Disconnect Codex" }).click();

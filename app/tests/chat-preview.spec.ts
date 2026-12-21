@@ -354,3 +354,102 @@ test("returns focus from Stop to the composer only when Stop retained focus", as
     await expect(moveFocus ? history : editor).toBeFocused();
   }
 });
+
+test("slider feedback formats values, fills the track, and updates only dependent results", async ({ page }) => {
+  const preview = surface([
+    { id: "root", component: "Column", children: ["budget", "months", "budgetResult", "monthsResult"] },
+    { id: "budget", component: "Slider", label: "Budget", min: 0, max: 20000, step: 500, value: path("budget") },
+    { id: "months", component: "Slider", label: "Months", min: 1, max: 24, step: 1, value: path("months") },
+    { id: "budgetResult", component: "Text", text: { "@call": "formatNumber", args: { value: path("budget"), label: "Budget" } } },
+    { id: "monthsResult", component: "Text", text: { "@call": "formatNumber", args: { value: path("months"), label: "Months" } } },
+  ], { budget: 10000, months: 12 });
+  await openTranscript(page, [preview]);
+  const surfaceView = page.locator(".a2ui-surface");
+  const budget = surfaceView.getByRole("slider", { name: "Budget" });
+  const months = surfaceView.getByRole("slider", { name: "Months" });
+  const budgetControl = surfaceView.locator(".a2ui-slider").nth(0);
+  const fill = (slider: typeof budget) => slider.evaluate((element) => (element as HTMLElement).style.getPropertyValue("--a2ui-fill"));
+
+  await expect(budget).toHaveAttribute("aria-valuetext", "10,000");
+  await expect(budget).toHaveValue("10000");
+  expect(await fill(budget)).toBe("50%");
+  await expect(budgetControl.locator("output")).toHaveText("10,000");
+  await expect(budgetControl.locator(".a2ui-slider-range span")).toHaveText(["0", "20,000"]);
+  await expect(surfaceView.getByText("Budget: 10,000", { exact: true })).toBeVisible();
+  await expect(surfaceView.getByText("Months: 12", { exact: true })).toBeVisible();
+
+  await budget.press("ArrowRight");
+  await expect(budget).toHaveAttribute("aria-valuetext", "10,500");
+  await expect(budgetControl.locator("output")).toHaveText("10,500");
+  await expect(surfaceView.getByText("Budget: 10,500", { exact: true })).toBeVisible();
+  expect(await fill(budget)).toBe("52.5%");
+  await expect(months).toHaveAttribute("aria-valuetext", "12");
+  await expect(surfaceView.getByText("Months: 12", { exact: true })).toBeVisible();
+
+  await budget.press("End");
+  await expect(budget).toHaveAttribute("aria-valuetext", "20,000");
+  await expect(surfaceView.getByText("Budget: 20,000", { exact: true })).toBeVisible();
+  expect(await fill(budget)).toBe("100%");
+
+  await months.press("Home");
+  await expect(months).toHaveAttribute("aria-valuetext", "1");
+  await expect(surfaceView.getByText("Months: 1", { exact: true })).toBeVisible();
+  await expect(surfaceView.getByText("Budget: 20,000", { exact: true })).toBeVisible();
+  expect(await fill(months)).toBe("0%");
+});
+
+test("bar and pie charts format values and expose readable summaries", async ({ page }) => {
+  const preview = surface([
+    { id: "root", component: "Column", children: ["bars", "pie"] },
+    { id: "bars", component: "BarChart", title: "Monthly costs", points: [
+      { label: "Rent", value: 2400 }, { label: "Food", value: 650 }, { label: "Travel", value: 12500 },
+    ] },
+    { id: "pie", component: "PieChart", title: "Budget share", points: [
+      { label: "Housing", value: 50 }, { label: "Food", value: 30 }, { label: "Other", value: 20 },
+    ] },
+  ]);
+  await openTranscript(page, [preview]);
+  const bars = page.getByRole("figure", { name: "Monthly costs" });
+  await expect(bars).toBeVisible();
+  await expect(bars.getByRole("listitem")).toHaveCount(3);
+  await expect(bars.getByText("12,500", { exact: true })).toBeVisible();
+  await expect(bars.getByText("2,400", { exact: true })).toBeVisible();
+  const barWidths = await bars.locator(".a2ui-bar").evaluateAll((elements) =>
+    elements.map((element) => parseFloat((element as HTMLElement).style.width)));
+  expect(barWidths[0]).toBeCloseTo(19.2, 3);
+  expect(barWidths[1]).toBeCloseTo(5.2, 3);
+  expect(barWidths[2]).toBe(100);
+  const titleId = await bars.locator("figcaption").getAttribute("id");
+  expect(titleId).toBeTruthy();
+  await expect(bars).toHaveAttribute("aria-labelledby", titleId ?? "");
+
+  const pie = page.getByRole("figure", { name: "Budget share" });
+  await expect(pie).toBeVisible();
+  await expect(pie.locator(".a2ui-chart-total")).toHaveText("Total 100");
+  await expect(pie.getByRole("listitem")).toHaveCount(3);
+  await expect(pie.locator(".a2ui-chart-value").nth(0)).toHaveText("50 (50%)");
+  await expect(pie.locator(".a2ui-chart-value").nth(1)).toHaveText("30 (30%)");
+  await expect(pie.locator(".a2ui-chart-value").nth(2)).toHaveText("20 (20%)");
+  await expect(pie.getByRole("img", { name: "Budget share: Housing 50%, Food 30%, Other 20%" })).toBeVisible();
+  const gradient = await pie.locator(".a2ui-pie").evaluate((element) => (element as HTMLElement).style.backgroundImage);
+  expect(gradient).toContain("conic-gradient");
+});
+
+test("streaming previews show a pending status chip and swap to sliders when finished", async ({ page }) => {
+  await openTranscript(page, [], `**Simple interest**\n\n${interest(false)}`);
+  await page.getByRole("textbox", { name: "Message" }).fill("Give me a simple interest calculator");
+  await page.getByRole("button", { name: "Send message" }).click();
+  const transcript = page.getByRole("log");
+  const pending = transcript.locator(".a2ui-pending");
+  await expect(pending).toBeVisible();
+  await expect(pending).toHaveAttribute("role", "status");
+  await expect(pending).toContainText("Preparing interactive preview…");
+  await expect(pending.locator(".a2ui-spinner")).toHaveCount(1);
+  await expect(transcript.getByRole("slider")).toHaveCount(0);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-test-turn")));
+  await expect(pending).toHaveCount(0);
+  await expect(transcript.getByRole("slider")).toHaveCount(3);
+  await expect(transcript.getByText("Interest: $4,180.00 · Ending balance: $7,980.00")).toBeVisible();
+  await expect(transcript.locator(".a2ui-result")).toHaveAttribute("aria-live", "polite");
+});

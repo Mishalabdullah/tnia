@@ -23,5 +23,5 @@ fn main() {
             "stop_turn",
         ]),
     ))
-    .expect("could not build the TNIA command permissions")
+    .expect("could not build the Wing command permissions")
 }

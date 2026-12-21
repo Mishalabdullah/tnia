@@ -1,4 +1,5 @@
 import { isLocalId } from "./localId";
+import { isAccentId, isThemeMode, type AccentId, type ThemeMode } from "./appearance";
 import { isAttachmentRef, type AttachmentRef } from "./attachments";
 import { decodeSummary, type DocumentSummary } from "./documents/types";
 
@@ -52,13 +53,16 @@ export type Workspace = {
   defaultProvider: Provider | null;
   drafts: Record<string, string>;
   draftAttachments?: Record<string, AttachmentRef[]>;
-  view: { chatId: string | null; folderId: string | null; collapsedFolders: string[]; provider: Provider | null; sidebar: boolean; documentWidth?: number };
+  view: {
+    chatId: string | null; folderId: string | null; collapsedFolders: string[]; provider: Provider | null;
+    sidebar: boolean; documentWidth?: number; accent: AccentId; theme: ThemeMode;
+  };
 };
 
 export const legacyStorageKey = "tnia.workspace.v1";
 export const emptyWorkspace: Workspace = {
   folders: [], chats: [], paths: {}, connections: {}, defaultProvider: null, drafts: {},
-  view: { chatId: null, folderId: null, collapsedFolders: [], provider: null, sidebar: true },
+  view: { chatId: null, folderId: null, collapsedFolders: [], provider: null, sidebar: true, accent: "blue", theme: "system" },
 };
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -127,7 +131,7 @@ export function decodeWorkspace(saved: unknown): Workspace {
     ? legacy.map(({ id, name }): Folder => ({ id, name, parentId: null, icon: "folder" }))
     : saved.folders;
   if (!Array.isArray(entries) || !entries.every(isFolder)) {
-    throw new Error("The saved chat folders have an unrecognized format.");
+    throw new Error("The saved chat projects have an unrecognized format.");
   }
   const indexed = new Map(entries.map((folder) => [folder.id, folder]));
   const folders = [...indexed.values()].map((folder) => {
@@ -186,6 +190,8 @@ export function decodeWorkspace(saved: unknown): Workspace {
       sidebar: view.sidebar !== false,
       documentWidth: typeof view.documentWidth === "number" && Number.isInteger(view.documentWidth)
         && view.documentWidth >= 320 && view.documentWidth <= 1600 ? view.documentWidth : 480,
+      accent: isAccentId(view.accent) ? view.accent : "blue",
+      theme: isThemeMode(view.theme) ? view.theme : "system",
     },
   };
 }

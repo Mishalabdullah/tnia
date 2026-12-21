@@ -27,7 +27,7 @@ pub fn prepare_chat_workspace(folder: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(&agent)?;
     let path = agent.join("agent.md");
     let text = format!(
-        "---\nname: {CHAT_AGENT}\ndescription: TNIA chat\ntools: [finish]\n\
+        "---\nname: {CHAT_AGENT}\ndescription: Wing chat\ntools: [finish]\n\
          commandExecutionPolicy: \"off\"\nsubagent: false\n---\n{SYSTEM_PROMPT}"
     );
     if std::fs::read(&path).is_ok_and(|stored| stored == text.as_bytes()) {
@@ -215,7 +215,7 @@ impl Provider {
                         serde_json::json!({
                             "agents": {
                                 CHAT_AGENT: {
-                                    "description": "TNIA chat",
+                                    "description": "Wing chat",
                                     "mode": "primary",
                                     "system": SYSTEM_PROMPT,
                                     "permissions": [{"action": "*", "resource": "*", "effect": "deny"}]
@@ -665,7 +665,7 @@ pub async fn run(
 async fn stop_child(child: &mut Child) {
     #[cfg(unix)]
     if let Some(pid) = child.id().and_then(|pid| i32::try_from(pid).ok()) {
-        // The child is the leader of its own process group, separate from TNIA.
+        // The child is the leader of its own process group, separate from Wing.
         unsafe { libc::kill(-pid, libc::SIGINT) };
         if matches!(tokio::time::timeout(Duration::from_secs(2), child.wait()).await, Ok(Ok(_))) {
             return;
