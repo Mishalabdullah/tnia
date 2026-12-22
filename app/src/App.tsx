@@ -57,7 +57,6 @@ function App() {
   const [drafts, setDrafts] = createSignal(initial.drafts);
   const [draftAttachments, setDraftAttachments] = createSignal<Record<string, AttachmentRef[]>>({});
   const [attachmentJobs, setAttachmentJobs] = createSignal<Record<string, AttachmentJob[]>>({});
-  const [imageConsent, setImageConsent] = createSignal(false);
   const imports = new Map<string, AbortController>();
   onCleanup(() => { for (const controller of imports.values()) controller.abort(); });
   const [running, setRunning] = createSignal<Partial<Record<string, RunningResponse>>>({});
@@ -182,8 +181,7 @@ function App() {
   const imageGate = () => !hasImages() ? "" : provider() === "antigravity"
     ? "Antigravity is text-only. Remove images or choose another provider."
     : provider() === "claude" ? "Claude image delivery is not locally verified. Choose Codex or OpenCode."
-    : !imageConsent() ? "Model vision support is unknown. Confirm image delivery below." : "";
-  createEffect(() => { draftKey(); provider(); model(); setImageConsent(false); });
+    : "";
   const currentRun = () => running()[chat()?.id ?? ""];
   const activeResponse = () => {
     const run = currentRun();
@@ -703,6 +701,12 @@ function App() {
     setDraftAttachments((all) => ({ ...all, [key]: (all[key] ?? []).filter((item) => item.id !== id) }));
   }
 
+  function attachFiles(files: FileList | null) {
+    if (!desktop || !storageReady() || !files?.length) return;
+    const key = draftKey();
+    for (const file of Array.from(files)) void attachFile(file, key);
+  }
+
   async function attachFile(file: File, key: string) {
     const id = newId();
     if ((draftAttachments()[key]?.length ?? 0) + (attachmentJobs()[key]?.length ?? 0) >= 8) {
@@ -743,7 +747,6 @@ function App() {
     const capturedDraft = fromPanel ? "" : draft();
     const capturedKey = fromPanel ? "" : draftKey();
     const capturedAttachments = fromPanel ? [] : attachments().slice();
-    const capturedConsent = fromPanel ? false : imageConsent();
     const executable = paths()[selected];
     const current = chat();
     const item: Chat = current ?? {
@@ -821,7 +824,8 @@ function App() {
           id, provider: selected, prompt, folder: item.workingDirectory,
           sessionId, executable, model: item.model, autoMemory: autoMemory(),
           responseStyle: responseStyle(),
-          attachmentIds: capturedAttachments.map((attachment) => attachment.id), imageConsent: capturedConsent,
+          attachmentIds: capturedAttachments.map((attachment) => attachment.id),
+          imageConsent: capturedAttachments.some((attachment) => attachment.kind === "image"),
         },
         events,
       });
@@ -1132,17 +1136,16 @@ function App() {
             <Show when={omittedEarlierAttachments()}>
               <p class="attachment-disclosure">This is a new agent session. Earlier attachment contents won’t be resent; attach those files again if needed.</p>
             </Show>
-            <Show when={hasImages()}>
-              <div class="attachment-disclosure">
-                <Show when={provider() === "codex" || provider() === "opencode"} fallback={<p role="alert">{imageGate()}</p>}>
-                  <label><input type="checkbox" checked={imageConsent()} onChange={(event) => setImageConsent(event.currentTarget.checked)} />
-                    Send actual image bytes. This model's vision support is unknown; it may reject images.</label>
-                </Show>
-              </div>
-            </Show>
+            <Show when={imageGate()}>{(message) => <p class="attachment-disclosure" role="alert">{message()}</p>}</Show>
             <textarea ref={editor} aria-label="Message" disabled={!desktop}
               placeholder={connection() ? "Ask me anything…" : "Draft a message…"} rows={2}
               value={draft()} onInput={(event) => updateDraft(event.currentTarget.value)}
+              onPaste={(event) => {
+                const files = event.clipboardData?.files;
+                if (!files?.length) return;
+                event.preventDefault();
+                attachFiles(files);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.isComposing && canSend()) {
                   event.preventDefault();
@@ -1155,10 +1158,8 @@ function App() {
                   disabled={!desktop || !storageReady()} onClick={() => attachmentPicker.click()}><Icon name="paperclip" /></button>
                 <input ref={attachmentPicker} type="file" hidden multiple aria-label="Attach documents or images"
                   accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg" onChange={(event) => {
-                    const files = Array.from(event.currentTarget.files ?? []);
-                    const key = draftKey();
+                    attachFiles(event.currentTarget.files);
                     event.currentTarget.value = "";
-                    for (const file of files) void attachFile(file, key);
                   }} />
                 <Show when={connection()}>
                   <div class="model-picker" ref={modelPicker}

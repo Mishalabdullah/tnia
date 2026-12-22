@@ -128,6 +128,22 @@ test("renders Markdown around a saved preview and keeps model HTML inert", async
   await expect(transcript.getByRole("heading", { name: "Simple interest" })).toBeVisible();
 });
 
+test("renders display and inline equations while preserving prices and code", async ({ page }) => {
+  await openTranscript(page, [
+    String.raw`Standard error:
+\[
+SE=\sqrt{\frac{8^2}{25}+\frac{7^2}{25}}\approx2.126
+\]
+Critical values: \(\pm1.96\).` + "\n\n$x_1$ and $$y^2$$\n\n$10 and $20. `\\(raw\\)`",
+  ]);
+  const log = page.getByRole("log");
+  await expect(log.locator(".katex-display")).toHaveCount(2);
+  await expect(log.locator(".katex")).toHaveCount(4);
+  await expect(log.locator(".katex-error")).toHaveCount(0);
+  await expect(log.locator("code")).toHaveText("\\(raw\\)");
+  await expect(log).toContainText("$10 and $20");
+});
+
 test("wide Markdown tables keep amounts intact and scroll horizontally by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await openTranscript(page, [

@@ -390,6 +390,27 @@ test("fixture-isolated preview visibly retains root/body CSS, grids and colors w
   }
 });
 
+test("message paste attaches files together and leaves text paste to the editor", async ({ page }) => {
+  await openWorkspace(page);
+  await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeEnabled();
+  const message = page.getByRole("textbox", { name: "Message" });
+  await message.fill("Keep this draft");
+  const prevented = await message.evaluate((editor) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "clipboard text");
+    const paste = () => !editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    const text = paste();
+    clipboardData.items.add(new File(["notes"], "notes.txt", { type: "text/plain" }));
+    const png = document.createElement("canvas").toDataURL().split(",")[1];
+    clipboardData.items.add(new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], "image.png", { type: "image/png" }));
+    return [text, paste()];
+  });
+  expect(prevented).toEqual([false, true]);
+  await expect(message).toHaveValue("Keep this draft");
+  await expect(page.getByText("notes.txt · Ready", { exact: false })).toBeVisible();
+  await expect(page.getByRole("img", { name: "image.png" })).toBeVisible();
+});
+
 test("attachments prepare explicitly, persist references before send, and preserve newer composition during save", async ({ page }) => {
   await openWorkspace(page);
   await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeVisible();
@@ -513,7 +534,7 @@ test("DOCX and PDF attachments contain real extracted text and invalid imports a
   await expect(page.getByRole("alert")).toContainText("Scanned PDFs need OCR");
 });
 
-test("images require explicit unknown-vision confirmation and send asset IDs, never user paths", async ({ page }) => {
+test("images send directly using asset IDs without an extra confirmation", async ({ page }) => {
   await openWorkspace(page);
   await page.getByLabel("Attach documents or images").setInputFiles({
     name: "pixel.png", mimeType: "image/png",
@@ -521,8 +542,7 @@ test("images require explicit unknown-vision confirmation and send asset IDs, ne
   });
   await expect(page.getByRole("button", { name: "Remove pixel.png" })).toBeVisible();
   const send = page.getByRole("button", { name: "Send message" });
-  await expect(send).toBeDisabled();
-  await page.getByRole("checkbox", { name: /Send actual image bytes/ }).check();
+  await expect(page.getByRole("checkbox", { name: /Send actual image bytes/ })).toHaveCount(0);
   await expect(send).toBeEnabled();
   await send.click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("fixture-request") !== null)).toBe(true);
@@ -558,11 +578,18 @@ test("image attachments render local thumbnails in drafts and sent messages, sur
   const draft = page.locator(".attachment-chip").getByRole("img", { name: "preview.png" });
   await expect(draft).toBeVisible();
   await expect.poll(() => draft.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(48);
-  await page.getByRole("checkbox", { name: /Send actual image bytes/ }).check();
+  const preview = page.getByRole("dialog", { name: "preview.png" });
+  await draft.click();
+  await expect(preview.getByRole("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
   await page.getByRole("button", { name: "Send message" }).click();
   const sent = page.locator(".sent-attachments").getByRole("img", { name: "preview.png" });
   await expect(sent).toBeVisible();
   await expect.poll(() => sent.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(48);
+  await sent.click();
+  await preview.getByRole("button", { name: "Close preview" }).click();
+  await expect(preview).toBeHidden();
   await expect(page.locator(".sent-attachments")).not.toContainText("preview.png");
   await page.evaluate(() => window.dispatchEvent(new Event("finish-turn")));
   await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem("fixture-revoked-images")))).toBeGreaterThan(0);
