@@ -168,6 +168,35 @@ function splitMessage(text: string, streaming: boolean, offers: boolean): Part[]
   return parts;
 }
 
+function describeWidget(node: Node, data: SurfaceData): string {
+  switch (node.kind) {
+    case "Row":
+    case "Column":
+      return node.children.map(child => describeWidget(child, data)).join("\n");
+    case "Card": return describeWidget(node.child, data);
+    case "Text": return node.text;
+    case "Result": return node.text(data);
+    case "Slider": return `${node.label}: ${formatValue(node.value)}`;
+    case "BarChart":
+    case "PieChart":
+      return `**${node.title}**\n${node.points.map(point => `${point.label}: ${formatValue(point.value)}`).join(" · ")}`;
+  }
+}
+
+/** The native transcript displays a static summary; controls stay in the full workspace. */
+export function edgeReply(text: string, streaming: boolean) {
+  if (!text.includes("a2ui") && !text.includes(artifactFence)) return text;
+  return splitMessage(text, streaming, true).map(part => {
+    switch (part.kind) {
+      case "text": return part.text;
+      case "pending": return `${part.text}\n`;
+      case "invalid": return "Preview unavailable.\n";
+      case "artifact": return `**${part.offer.title}** · Open in Wing\n`;
+      case "surface": return `${describeWidget(part.surface.root, part.surface.initialData)}\n`;
+    }
+  }).join("").trim();
+}
+
 type SurfaceState = {
   data: SurfaceData;
   set: (key: string, value: number) => void;

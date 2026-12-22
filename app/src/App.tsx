@@ -1,8 +1,10 @@
 import { batch, createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace, responseStyles } from "./workspace";
 import type { Chat, ChatMessage, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
-import { accentInk, accents, applyAppearance, readLocalAppearance, writeLocalAppearance, type AccentId, type ThemeMode } from "./appearance";
+import { accentColor, accentInk, accents, applyAppearance, readLocalAppearance, writeLocalAppearance, type AccentId, type ThemeMode } from "./appearance";
+import { buildDesktopTranscript, desktopHistory, readLocalDesktopSettings, writeLocalDesktopSettings, type DesktopAction, type DesktopSettings, type DesktopSnapshot } from "./desktop";
 import { matchesShortcut, modLabel, shortcutText } from "./shortcuts";
 import ShortcutKeys from "./ShortcutKeys";
 import ShortcutGroups from "./ShortcutGroups";
@@ -28,6 +30,7 @@ const settingsCategories = [
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard" },
   { id: "memory", label: "Memory", icon: "book" },
   { id: "responses", label: "Response style", icon: "chat" },
+  { id: "desktop", label: "Desktop", icon: "monitor" },
 ] as const;
 type SettingsCategory = typeof settingsCategories[number]["id"];
 const themeOptions: { id: ThemeMode; label: string; icon: "monitor" | "sun" | "moon" }[] = [
@@ -71,6 +74,9 @@ function App() {
   const [themeMode, setThemeMode] = createSignal<ThemeMode>(localAppearance.theme ?? initial.view.theme);
   const [autoMemory, setAutoMemory] = createSignal(initial.view.autoMemory);
   const [responseStyle, setResponseStyle] = createSignal(initial.view.responseStyle);
+  const [desktopSettings, setDesktopSettings] = createSignal<DesktopSettings>(readLocalDesktopSettings());
+  const [completion, setCompletion] = createSignal(0);
+  const [ack, setAck] = createSignal("");
   const [memoryRevision, setMemoryRevision] = createSignal(0);
   function refreshMemory() {
     setChats(items => items.map(chat => chat.sessionId ? { ...chat, sessionId: null } : chat));
@@ -186,6 +192,14 @@ function App() {
   const validModel = () => model() === null || connection()?.models.some(({ id }) => id === model());
   const canSend = () => Boolean(desktop && storageReady() && (draft().trim() || attachments().length)
     && !jobs().length && !imageGate() && !attachmentLimit() && !currentRun() && connection() && validModel());
+  function sendBlockedReason() {
+    if (!desktop) return "Open Wing on your desktop.";
+    if (!storageReady()) return storageError() ? "Workspace unavailable." : "Opening workspace…";
+    if (!connection()) return "Connect a provider to send.";
+    if (!validModel()) return "This model is unavailable.";
+    if (currentRun()) return "A response is already running.";
+    return "";
+  }
   const providerName = () => {
     const id = provider();
     return id ? providers[id].name : "";
@@ -201,6 +215,67 @@ function App() {
 
   createEffect(() => { applyAppearance(accent(), themeMode(), systemLight()); });
   createEffect(() => { writeLocalAppearance(accent(), themeMode()); });
+  createEffect(() => { writeLocalDesktopSettings(desktopSettings()); });
+
+  const runningChatIds = createMemo(() => Object.keys(running()).join("\0"));
+  const desktopChats = createMemo(() => {
+    if (!desktop || !desktopSettings().dock) return [];
+    const busy = new Set(runningChatIds().split("\0"));
+    return chats().map(({ id, title, folderId, provider }) => ({
+      id, title, provider, running: busy.has(id),
+      project: folderTrail(indexedFolders(), folderId).map(({ name }) => name).join(" / "),
+    }));
+  });
+  const panelHistory = createMemo(() => desktop && desktopSettings().dock ? desktopHistory(chat()?.messages ?? []) : []);
+  const desktopSnapshot = createMemo<DesktopSnapshot>(() => {
+    const settings = desktopSettings();
+    const current = chat();
+    return {
+      dock: settings.dock, notch: settings.notch, chime: settings.chime,
+      active: current?.id ?? "",
+      title: current?.title ?? "New chat",
+      provider: provider() ?? "",
+      chats: desktopChats(),
+      messages: desktop && settings.dock ? buildDesktopTranscript(panelHistory(), activeResponse()?.text ?? "") : [],
+      running: Object.values(running()).filter(Boolean).length,
+      busy: Boolean(current && currentRun()),
+      blocked: sendBlockedReason(),
+      completion: completion(),
+      accent: accentColor(accent()),
+      ack: ack(),
+    };
+  });
+  let pendingDesktopSnapshot: DesktopSnapshot | undefined;
+  let desktopSnapshotScheduled = false;
+  let desktopSnapshotInFlight = false;
+  let deliveredChats: DesktopSnapshot["chats"] | undefined;
+  function flushDesktopSnapshot() {
+    desktopSnapshotScheduled = false;
+    if (!desktop || desktopSnapshotInFlight || !pendingDesktopSnapshot) return;
+    const { chats, ...snapshot } = pendingDesktopSnapshot;
+    pendingDesktopSnapshot = undefined;
+    desktopSnapshotInFlight = true;
+    // Send the menu once per change, even when streaming coalesces updates.
+    const payload = chats === deliveredChats ? snapshot : { ...snapshot, chats };
+    void invoke("desktop_snapshot", { snapshot: payload }).then(() => {
+      deliveredChats = chats;
+    }).catch(() => { deliveredChats = undefined; }).finally(() => {
+      desktopSnapshotInFlight = false;
+      if (pendingDesktopSnapshot && !desktopSnapshotScheduled) {
+        desktopSnapshotScheduled = true;
+        queueMicrotask(flushDesktopSnapshot);
+      }
+    });
+  }
+  function scheduleDesktopSnapshot(snapshot: DesktopSnapshot) {
+    if (!desktop) return;
+    pendingDesktopSnapshot = snapshot;
+    if (desktopSnapshotScheduled || desktopSnapshotInFlight) return;
+    desktopSnapshotScheduled = true;
+    // A microtask coalesces bursts of state changes and still runs while the main window is hidden.
+    queueMicrotask(flushDesktopSnapshot);
+  }
+  createEffect(() => { scheduleDesktopSnapshot(desktopSnapshot()); });
 
   createEffect(() => {
     if (desktop && storageReady()) {
@@ -330,11 +405,56 @@ function App() {
     };
     window.addEventListener("beforeunload", protectUnbackedDraft);
     window.addEventListener("keydown", handleGlobalKeyDown);
+    let disposed = false;
+    let stopDesktopActions: (() => void) | undefined;
+    if (desktop) {
+      void listen<DesktopAction>("desktop-action", (event) => {
+        if (!disposed) handleDesktopAction(event.payload);
+      }).then((unlisten) => {
+        if (disposed) void Promise.resolve(unlisten()).catch(() => {});
+        else stopDesktopActions = unlisten;
+      }).catch(() => {});
+    }
     onCleanup(() => {
+      disposed = true;
       window.removeEventListener("beforeunload", protectUnbackedDraft);
       window.removeEventListener("keydown", handleGlobalKeyDown);
+      if (stopDesktopActions) void Promise.resolve(stopDesktopActions()).catch(() => {});
     });
   });
+
+  function handleDesktopAction(payload: unknown) {
+    if (!desktop || typeof payload !== "object" || payload === null) return;
+    const action = payload as Record<string, unknown>;
+    if (action.type === "switch") {
+      if (!storageReady() || typeof action.id !== "string" || action.id === activeChat()) return;
+      const target = chats().find(({ id }) => id === action.id);
+      if (target) openChat(target);
+      return;
+    }
+    if (action.type === "send") {
+      if (typeof action.active !== "string" || typeof action.text !== "string" || typeof action.token !== "string") return;
+      if (action.active !== (activeChat() ?? "")) return;
+      if (sendBlockedReason() || !action.text.trim()) return;
+      setAck(action.token);
+      void send({ text: action.text, fromPanel: true });
+      return;
+    }
+    if (action.type === "stop") {
+      if (typeof action.active !== "string" || !action.active) return;
+      if (action.active !== (activeChat() ?? "")) return;
+      void stop();
+      return;
+    }
+    if (action.type === "new") {
+      if (!storageReady()) return;
+      newChat(activeFolderId());
+    }
+  }
+
+  function setDesktopSetting(key: keyof DesktopSettings, value: boolean) {
+    setDesktopSettings((current) => ({ ...current, [key]: value }));
+  }
 
   function focusComposer() {
     editor.focus({ preventScroll: true });
@@ -611,14 +731,19 @@ function App() {
     } finally { clearTimeout(timeout); imports.delete(id); }
   }
 
-  async function send() {
+  async function send(options?: { text: string; fromPanel?: boolean }) {
     const selected = provider();
-    if (!selected || !canSend()) return;
-    const text = draft().trim();
-    const capturedDraft = draft();
-    const capturedKey = draftKey();
-    const capturedAttachments = attachments().slice();
-    const capturedConsent = imageConsent();
+    const fromPanel = options?.fromPanel === true;
+    const panelText = options?.text ?? "";
+    if (!selected) return;
+    if (fromPanel) {
+      if (sendBlockedReason() || !panelText.trim()) return;
+    } else if (!canSend()) return;
+    const text = fromPanel ? panelText.trim() : draft().trim();
+    const capturedDraft = fromPanel ? "" : draft();
+    const capturedKey = fromPanel ? "" : draftKey();
+    const capturedAttachments = fromPanel ? [] : attachments().slice();
+    const capturedConsent = fromPanel ? false : imageConsent();
     const executable = paths()[selected];
     const current = chat();
     const item: Chat = current ?? {
@@ -645,9 +770,10 @@ function App() {
       : text || "Please review the attached files.";
     const submittedMessage: ChatMessage = { role: "user", text, attachments: capturedAttachments };
     let persisted = false;
+    let completed = false;
     batch(() => {
       setError("");
-      if (!current) {
+      if (!current && !fromPanel) {
         setDrafts(({ [capturedKey]: _, ...all }) => ({ ...all, [id]: capturedDraft }));
         setDraftAttachments(({ [capturedKey]: _, ...all }) => ({ ...all, [id]: capturedAttachments }));
       }
@@ -665,7 +791,7 @@ function App() {
     try {
       if (!await saveWorkspace(workspace())) throw new Error("The message wasn't sent because Wing couldn't save it to SQLite.");
       persisted = true;
-      batch(() => {
+      if (!fromPanel) batch(() => {
         setDrafts((all) => all[id] === capturedDraft ? { ...all, [id]: "" } : all);
         const sent = new Set(capturedAttachments.map((attachment) => attachment.id));
         setDraftAttachments((all) => ({ ...all, [id]: (all[id] ?? []).filter((attachment) => !sent.has(attachment.id)) }));
@@ -701,6 +827,7 @@ function App() {
       });
       const artifactId = !result.notice && running()[id]?.phase === "streaming"
         && hasArtifactOffer(result.text) ? newId() : undefined;
+      if (!result.notice && running()[id]?.phase === "streaming") completed = true;
       const html = artifactId && firstHtmlOffer(result.text);
       if (html && artifactId) website = { result: html, messageId: artifactId };
       updateChat(id, (previous) => ({
@@ -728,6 +855,10 @@ function App() {
       if (activeChat() === id && stopButton === document.activeElement) focusComposer();
       setRunning((items) => ({ ...items, [id]: { text: "", phase: "saving" } }));
       const saved = await saveWorkspace(workspace());
+      batch(() => {
+        setRunning(({ [id]: _, ...rest }) => rest);
+        if (saved && completed) setCompletion((value) => value + 1);
+      });
       if (saved && website) {
         const stillSelected = () => activeChat() === id && chatSelectionEpoch() === selectedEpoch;
         if (documents.pane() === startingPane && stillSelected()) {
@@ -736,7 +867,6 @@ function App() {
           }, stillSelected);
         }
       }
-      setRunning(({ [id]: _, ...rest }) => rest);
     }
   }
 
@@ -850,6 +980,9 @@ function App() {
     }
     if (category === "shortcuts") {
       return { title: "Keyboard shortcuts", description: "Work without leaving the keyboard. Press ? outside a text box to open this guide anywhere." };
+    }
+    if (category === "desktop") {
+      return { title: "Desktop", description: "Choose how Wing appears around your Mac desktop. These preferences are saved on this device." };
     }
     return { title: "Provider settings", description: "Connect the local CLIs you already use. Sign-ins stay with each tool." };
   }
@@ -1292,10 +1425,55 @@ function App() {
                     <ShortcutGroups />
                   </div>
                 </Match>
+                <Match when={settingsCategory() === "desktop"}>
+                  <div class="settings-group">
+                    <div class="settings-group-heading">
+                      <h3>Desktop presence</h3>
+                      <p>Keep Wing within reach without switching away from your current app.</p>
+                    </div>
+                    <div class="desktop-toggle-list">
+                      <label class="desktop-toggle">
+                        <span class="desktop-toggle-copy">
+                          <strong>Edge chat</strong>
+                          <small>Hover over or click the Wing icon on the right edge to chat over other apps.</small>
+                        </span>
+                        <input class="desktop-switch" type="checkbox" role="switch" aria-label="Edge chat"
+                          checked={desktopSettings().dock}
+                          onChange={(event) => setDesktopSetting("dock", event.currentTarget.checked)} />
+                      </label>
+                      <label class="desktop-toggle">
+                        <span class="desktop-toggle-copy">
+                          <strong>Notch status</strong>
+                          <small>Show live chat activity and status in the MacBook notch area.</small>
+                        </span>
+                        <input class="desktop-switch" type="checkbox" role="switch" aria-label="Notch status"
+                          checked={desktopSettings().notch}
+                          onChange={(event) => setDesktopSetting("notch", event.currentTarget.checked)} />
+                      </label>
+                    </div>
+                  </div>
+                  <div class="settings-group">
+                    <div class="settings-group-heading">
+                      <h3>Sound</h3>
+                      <p>Know when a reply is ready while you are working elsewhere.</p>
+                    </div>
+                    <div class="desktop-toggle-list">
+                      <label class="desktop-toggle">
+                        <span class="desktop-toggle-copy">
+                          <strong>Completion chime</strong>
+                          <small>Play a soft chime when a response finishes and is saved.</small>
+                        </span>
+                        <input class="desktop-switch" type="checkbox" role="switch" aria-label="Completion chime"
+                          checked={desktopSettings().chime}
+                          onChange={(event) => setDesktopSetting("chime", event.currentTarget.checked)} />
+                      </label>
+                    </div>
+                  </div>
+                </Match>
               </Switch>
             </div>
             <div class="modal-footer">
-              <span class="settings-footer-note">{settingsCategory() === "memory" ? "Stored locally · No sync" : "Changes save automatically"}</span>
+              <span class="settings-footer-note">{settingsCategory() === "memory" ? "Stored locally · No sync" : settingsCategory() === "desktop" ? "Stored on this device" : "Changes save automatically"}</span>
               <button class="primary-button" type="button" onClick={() => settings.close()}>Done</button>
             </div>
           </form>

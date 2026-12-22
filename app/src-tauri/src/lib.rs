@@ -319,6 +319,8 @@ fn stop_turn(running: tauri::State<'_, RunningTurns>, id: String) -> Result<(), 
     Ok(())
 }
 
+mod desktop;
+
 pub fn run() {
     tauri::Builder::default()
         .manage(HtmlPreviews::default())
@@ -330,10 +332,13 @@ pub fn run() {
             let database =
                 Database::open(&data.join("tnia.sqlite")).map_err(std::io::Error::other)?;
             app.manage(Mutex::new(database));
+            #[cfg(target_os = "macos")]
+            desktop::install(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             load_workspace,
+            desktop::desktop_snapshot,
             save_workspace,
             list_documents,
             open_document,
@@ -358,6 +363,10 @@ pub fn run() {
             run_turn,
             stop_turn
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Wing");
+        .build(tauri::generate_context!())
+        .expect("error while building Wing")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            desktop::handle_event(_app, _event);
+        });
 }
