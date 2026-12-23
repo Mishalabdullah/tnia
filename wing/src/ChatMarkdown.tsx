@@ -52,6 +52,10 @@ function scrollTable(event: KeyboardEvent) {
   tableRegion.scrollLeft += event.key === "ArrowRight" ? 48 : -48;
 }
 
+export function renderMarkdown(text: string) {
+  return markdown.render(text);
+}
+
 export default function ChatMarkdown(props: { text: string }) {
-  return <div class="message-text chat-markdown" innerHTML={markdown.render(props.text)} onKeyDown={scrollTable} />;
+  return <div class="message-text chat-markdown" innerHTML={renderMarkdown(props.text)} onKeyDown={scrollTable} />;
 }

@@ -6,6 +6,7 @@
 //   wing_action(const char *json)    - implemented in Rust; called with DesktopAction JSON objects.
 
 #import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
 
 #if !__has_feature(objc_arc)
 #error "wing_panels.m must be compiled with Objective-C ARC (-fobjc-arc)."
@@ -3049,7 +3050,27 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     return out;
 }
 
-@interface WingBubbleView : NSView
+@interface WingReplyWebView : WKWebView
+@end
+@implementation WingReplyWebView
+- (void)scrollWheel:(NSEvent *)event {
+    if (fabs(event.scrollingDeltaY) > fabs(event.scrollingDeltaX))
+        [self.enclosingScrollView scrollWheel:event];
+    else [super scrollWheel:event];
+}
+@end
+
+@interface WingReplyHeight : NSObject <WKScriptMessageHandler>
+@property (nonatomic, copy) void (^resize)(CGFloat);
+@end
+@implementation WingReplyHeight
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    if ([message.body isKindOfClass:NSNumber.class]) self.resize([message.body doubleValue]);
+}
+@end
+
+@interface WingBubbleView : NSView <WKNavigationDelegate>
+@property (nonatomic, copy) void (^onResize)(void);
 @property (nonatomic, copy, readonly) NSString *role;
 @property (nonatomic, copy, readonly) NSString *text;
 @property (nonatomic, copy, readonly) NSString *provider;
@@ -3059,6 +3080,9 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 @end
 
 @interface WingBubbleView ()
+@property (nonatomic, strong) WKWebView *reply;
+@property (nonatomic) CGFloat replyHeight;
+@property (nonatomic) BOOL ready;
 @property (nonatomic, strong) NSTextField *labelField;
 @property (nonatomic, strong) NSTextField *textField;
 @end
@@ -3120,6 +3144,62 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     _accentColor = accentColor;
     [self setNeedsDisplay:YES];
 }
+- (void)renderReply {
+    if (!self.ready) return;
+    NSData *args = [NSJSONSerialization dataWithJSONObject:@[self.text] options:0 error:nil];
+    NSString *json = [[NSString alloc] initWithData:args encoding:NSUTF8StringEncoding];
+    [self.reply evaluateJavaScript:[NSString stringWithFormat:@"window.renderReply(...%@)", json] completionHandler:nil];
+}
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    self.ready = YES;
+    [self renderReply];
+}
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
+    decide(action.request.URL.isFileURL && action.navigationType == WKNavigationTypeOther
+           ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    self.ready = NO;
+    self.replyHeight = 0;
+    self.textField.hidden = NO;
+    webView.hidden = YES;
+    self.onResize();
+    [webView reload];
+}
+- (void)updateReply {
+    BOOL math = [self.role isEqualToString:@"assistant"] &&
+        ([self.text containsString:@"\\("] || [self.text containsString:@"\\["] ||
+         [self.text rangeOfString:@"\\$[^\\s$].*?\\$|\\$\\$" options:NSRegularExpressionSearch].location != NSNotFound);
+    if (!math) {
+        [self.reply removeFromSuperview];
+        self.reply = nil;
+        self.ready = NO;
+        self.replyHeight = 0;
+        self.textField.hidden = NO;
+        return;
+    }
+    if (self.reply) { [self renderReply]; return; }
+    NSURL *page = [NSBundle.mainBundle URLForResource:@"reply" withExtension:@"html"];
+    if (!page) page = [NSBundle.mainBundle.executableURL.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"reply.html"];
+    WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+    WingReplyHeight *handler = [WingReplyHeight new];
+    __weak typeof(self) weakSelf = self;
+    handler.resize = ^(CGFloat height) {
+        WingBubbleView *bubble = weakSelf;
+        if (!bubble || height <= 0 || height == bubble.replyHeight) return;
+        bubble.replyHeight = height;
+        bubble.textField.hidden = YES;
+        bubble.reply.hidden = NO;
+        bubble.onResize();
+    };
+    [config.userContentController addScriptMessageHandler:handler name:@"replyHeight"];
+    self.reply = [[WingReplyWebView alloc] initWithFrame:self.textField.frame configuration:config];
+    self.reply.navigationDelegate = self;
+    self.reply.hidden = YES;
+    if (@available(macOS 12.0, *)) self.reply.underPageBackgroundColor = WingRGBA(0.071, 0.071, 0.071, 1);
+    [self addSubview:self.reply];
+    [self.reply loadFileURL:page allowingReadAccessToURL:page.URLByDeletingLastPathComponent];
+}
 - (void)configureWithRole:(NSString *)role text:(NSString *)text provider:(NSString *)provider accent:(NSColor *)accent {
     _role = [role copy] ?: @"assistant";
     _text = [text copy] ?: @"";
@@ -3164,6 +3244,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         NSFont *font = [NSFont systemFontOfSize:15.0 weight:NSFontWeightRegular];
         _textField.attributedStringValue = WingMarkdownAttributedString(_text, font, WingBodyTextColor(), 5.0);
     }
+    [self updateReply];
     [self setNeedsDisplay:YES];
 }
 - (NSSize)sizeForMaxWidth:(CGFloat)maxWidth {
@@ -3198,7 +3279,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         height = labelH + gap + bubbleHeight;
     } else {
         width = maxWidth;
-        height = labelH + gap + measured.height;
+        height = labelH + gap + (self.replyHeight > 0 ? self.replyHeight : measured.height);
     }
     NSSize size = NSMakeSize(ceil(width), ceil(height));
     [self setFrameSize:size];
@@ -3225,6 +3306,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         self.labelField.frame = NSMakeRect(0.0, 0.0, size.width, labelH);
         CGFloat textY = labelH + gap;
         self.textField.frame = NSMakeRect(0.0, textY, size.width, MAX(0.0, size.height - textY));
+        self.reply.frame = self.textField.frame;
     }
 }
 - (void)setFrameSize:(NSSize)newSize {
@@ -3295,6 +3377,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 @end
 
 @interface WingTranscriptView ()
+@property (nonatomic, copy) void (^onResize)(void);
 @property (nonatomic, copy) NSArray<WingChatMessage *> *messages;
 @property (nonatomic, strong) NSMutableArray<WingBubbleView *> *bubbles;
 @property (nonatomic, strong) WingLogoView *emptyLogo;
@@ -3363,6 +3446,12 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 - (WingBubbleView *)makeBubbleForMessage:(WingChatMessage *)message {
     WingBubbleView *bubble = [[WingBubbleView alloc] initWithFrame:NSZeroRect];
+    __weak typeof(self) weakSelf = self;
+    bubble.onResize = ^{
+        WingTranscriptView *view = weakSelf;
+        [view relayoutBubbles];
+        if (view.onResize) view.onResize();
+    };
     [bubble configureWithRole:message.role text:message.text provider:self.provider accent:self.accentColor];
     [self addSubview:bubble];
     return bubble;
@@ -3773,6 +3862,11 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     self.scrollView.contentView.drawsBackground = NO;
     self.scrollView.contentView.postsBoundsChangedNotifications = YES;
     self.transcriptView = [[WingTranscriptView alloc] initWithFrame:NSMakeRect(0.0, 0.0, 420.0, 420.0)];
+    __weak typeof(self) weakPanel = self;
+    self.transcriptView.onResize = ^{
+        if (weakPanel.stickToBottom) [weakPanel scrollTranscriptToBottomAnimated:NO];
+        else [weakPanel updateJumpButton];
+    };
     self.transcriptView.accentColor = self.accentColor;
     self.scrollView.documentView = self.transcriptView;
     [root addSubview:self.scrollView];

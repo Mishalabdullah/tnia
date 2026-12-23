@@ -16,6 +16,7 @@ fn main() {
         let path = String::from_utf8(runtime.stdout).expect("Clang runtime path");
         println!("cargo:rustc-link-arg={}", path.trim());
         println!("cargo:rustc-link-lib=framework=Cocoa");
+        println!("cargo:rustc-link-lib=framework=WebKit");
         println!("cargo:rustc-link-lib=framework=QuartzCore");
     }
     // All commands registered in lib.rs must have explicit application permissions.

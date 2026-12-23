@@ -25,6 +25,7 @@
     }
   },
   "bundle": {
+    "resources": ["reply.html", "panel/"],
     "active": true,
     "targets": "all",
     "icon": [

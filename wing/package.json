@@ -4,8 +4,8 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/pdf-resources.mjs",
-    "prebuild": "node scripts/pdf-resources.mjs",
+    "predev": "node scripts/pdf-resources.mjs && node scripts/panel.mjs",
+    "prebuild": "node scripts/pdf-resources.mjs && node scripts/panel.mjs",
     "prestart": "node scripts/pdf-resources.mjs",
     "pretest": "npm run build && vite build --config tests/harness/vite.config.ts",
     "start": "vite",
