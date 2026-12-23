@@ -1,0 +1,436 @@
+---
+import Icon from './Icon.astro';
+import ProviderIcon from './ProviderIcon.astro';
+
+const clis = [
+  { id: 'codex', name: 'Codex' },
+  { id: 'claude', name: 'Claude Code' },
+  { id: 'antigravity', name: 'Google Antigravity' },
+  { id: 'opencode', name: 'OpenCode' },
+] as const;
+
+const bars = [
+  { h: 42, blue: false },
+  { h: 64, blue: false },
+  { h: 88, blue: true },
+  { h: 54, blue: false },
+  { h: 72, blue: false },
+  { h: 34, blue: false },
+];
+---
+
+<section id="features" class="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <div class="features-head">
+      <h2 class="eyebrow" id="features-title">
+        <span class="eyebrow-n">02</span>
+        <span class="eyebrow-slash" aria-hidden="true">/</span>
+        <span>How Wing works</span>
+      </h2>
+      <p class="features-note">Three things it does properly.</p>
+    </div>
+
+    <ol class="feature-list">
+      <li class="feature-row">
+        <span class="feature-num" aria-hidden="true">01</span>
+        <div class="feature-copy">
+          <h3>Use the sign-ins you already have.</h3>
+          <p>
+            Wing launches Codex, Claude Code, Google Antigravity, or OpenCode from the CLIs installed on your
+            machine and reuses each CLI’s existing credentials. No new account to create, and no model downloads
+            in Wing.
+          </p>
+        </div>
+        <div class="feature-art">
+          <ul class="cli-grid" aria-label="Supported CLIs">
+            {
+              clis.map((cli) => (
+                <li class="cli-chip">
+                  <ProviderIcon provider={cli.id} idPrefix={`feat-${cli.id}`} />
+                  <span>{cli.name}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </li>
+
+      <li class="feature-row">
+        <span class="feature-num" aria-hidden="true">02</span>
+        <div class="feature-copy">
+          <h3>Replies you can actually touch.</h3>
+          <p>
+            Ask for a chart, slider, or calculator and it appears inline. Drag the slider and the result updates
+            in place — no extra message, no round trip.
+          </p>
+        </div>
+        <div class="feature-art">
+          <div class="specimen reply-specimen" aria-hidden="true">
+            <div class="specimen-head">
+              <span class="specimen-title">Requests by region</span>
+              <span class="specimen-meta">148k total</span>
+            </div>
+            <div class="bars">
+              {bars.map((bar) => <span class:list={['bar', { 'bar-blue': bar.blue }]} style={`--h:${bar.h}%`}></span>)}
+            </div>
+            <div class="reply-slider">
+              <span class="reply-track"><span class="reply-fill"></span><span class="reply-thumb"></span></span>
+              <span class="reply-value">$675 / mo</span>
+            </div>
+          </div>
+        </div>
+      </li>
+
+      <li class="feature-row">
+        <span class="feature-num" aria-hidden="true">03</span>
+        <div class="feature-copy">
+          <h3>Your chats, kept on your machine.</h3>
+          <p>
+            Projects, transcripts, drafts, and model choices live in a local SQLite file on your device. Organize
+            threads into projects and subprojects — a chat can move without disturbing its CLI session.
+          </p>
+        </div>
+        <div class="feature-art">
+          <div class="specimen tree-specimen" aria-hidden="true">
+            <div class="tree-line"><Icon name="folder" /><span>Launch planning</span><span class="tree-count">2</span></div>
+            <div class="tree-branch">
+              <div class="tree-line active"><Icon name="chat" /><span>Hosting cost estimate</span></div>
+              <div class="tree-line"><Icon name="chat" /><span>Release checklist</span></div>
+            </div>
+            <div class="tree-line"><Icon name="briefcase" /><span>Site refresh</span></div>
+            <div class="tree-line"><span class="tree-arrow">↳</span><Icon name="chat" /><span>API pricing research</span></div>
+            <div class="tree-tag"><span class="pixel-bullet"></span>tnia.sqlite · stays on this device</div>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+  .features {
+    padding: 0 0 clamp(48px, 6vw, 72px);
+  }
+
+  .features-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-bottom: 20px;
+  }
+
+  .features-note {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 450;
+    letter-spacing: -0.005em;
+    line-height: 1.4;
+  }
+
+  .feature-list {
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .feature-row {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1.06fr) minmax(0, 0.94fr);
+    gap: 12px 32px;
+    align-items: center;
+    padding: 28px 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .feature-num {
+    align-self: start;
+    padding-top: 7px;
+    color: var(--blue);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+
+  .feature-copy h3 {
+    color: var(--ink);
+    font-size: clamp(1.3rem, 2.05vw, 1.65rem);
+    font-weight: 600;
+    letter-spacing: -0.028em;
+    line-height: 1.17;
+    text-wrap: balance;
+  }
+
+  .feature-copy p {
+    max-width: 48ch;
+    margin-top: 10px;
+    color: var(--ink-soft);
+    font-size: 14.5px;
+    line-height: 1.66;
+  }
+
+  .feature-art {
+    min-width: 0;
+  }
+
+  /* Row 01 — supported CLIs */
+
+  .cli-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cli-chip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 6px 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    background: var(--paper-raised);
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    line-height: 1.2;
+    box-shadow: 2px 2px 0 var(--lift-shadow);
+  }
+
+  .cli-chip :global(svg) {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Row 02 — inline reply specimen */
+
+  .specimen {
+    padding: 14px 15px;
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    background: var(--paper-raised);
+    box-shadow: 3px 3px 0 var(--lift-shadow-strong);
+  }
+
+  .specimen-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .specimen-title {
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+
+  .specimen-meta {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 9px;
+    height: 60px;
+    padding: 0 2px;
+    border-bottom: 1px solid var(--hairline-strong);
+  }
+
+  .bar {
+    flex: 1 1 0;
+    height: var(--h);
+    min-width: 0;
+    border-radius: 1px 1px 0 0;
+    background: var(--bar-ink);
+  }
+
+  .bar-blue {
+    background: var(--blue);
+  }
+
+  .reply-slider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .reply-track {
+    position: relative;
+    flex: 1 1 auto;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--track-bg);
+  }
+
+  .reply-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    border-radius: 999px;
+    background: var(--blue);
+  }
+
+  .reply-thumb {
+    position: absolute;
+    top: 50%;
+    left: 34%;
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--blue);
+    border-radius: 50%;
+    background: var(--paper-raised);
+    transform: translate(-50%, -50%);
+  }
+
+  .reply-value {
+    flex: 0 0 auto;
+    padding: 3px 8px;
+    border: 1px solid var(--blue-line);
+    border-radius: 999px;
+    background: var(--blue-wash);
+    color: var(--blue-deep);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.40;
+    white-space: nowrap;
+  }
+
+  /* Row 03 — local projects specimen */
+
+  .tree-specimen {
+    padding: 11px 12px 11px;
+  }
+
+  .tree-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 27px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    line-height: 1.3;
+  }
+
+  .tree-line :global(svg) {
+    flex: 0 0 auto;
+    width: 13px;
+    height: 13px;
+    color: var(--muted);
+  }
+
+  .tree-line.active {
+    background: var(--blue-wash);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .tree-line.active :global(svg) {
+    color: var(--blue);
+  }
+
+  .tree-branch {
+    margin: 1px 0 2px 14px;
+    padding-left: 12px;
+    border-left: 1px solid var(--hairline);
+  }
+
+  .tree-count {
+    margin-left: auto;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+  }
+
+  .tree-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    color: var(--muted-soft);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .tree-tag {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 8px;
+    padding: 9px 8px 0;
+    border-top: 1px solid var(--hairline-soft);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .tree-tag .pixel-bullet {
+    width: 5px;
+    height: 5px;
+  }
+
+  @media (max-width: 860px) {
+    .feature-row {
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 14px 12px;
+      align-items: start;
+      padding: 24px 0;
+    }
+
+    .feature-num {
+      padding-top: 4px;
+    }
+
+    .feature-copy p {
+      max-width: 58ch;
+    }
+
+    .feature-art {
+      grid-column: 2;
+      width: 100%;
+      max-width: 440px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .features-head {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      padding-bottom: 16px;
+    }
+
+    .cli-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .feature-copy h3 {
+      font-size: 1.32rem;
+    }
+  }
+</style>

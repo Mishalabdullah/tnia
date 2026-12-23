@@ -1,0 +1,127 @@
+---
+import PixelWordmark from './PixelWordmark.astro';
+
+interface Props {
+  current?: 'home' | 'wing';
+}
+
+const { current = 'home' } = Astro.props;
+const brandHref = current === 'home' ? '#top' : '/';
+---
+
+<footer class="site-footer">
+  <div class="wrap site-footer-inner">
+    <div class="footer-brand">
+      <a
+        class="footer-brand-link"
+        href={brandHref}
+        aria-label={current === 'home' ? 'Tnia — back to top' : 'Tnia — home'}
+      >
+        <PixelWordmark variant="mini" class="footer-mark" />
+      </a>
+      <p>Opinionated tools for developers.</p>
+    </div>
+    <div class="footer-meta">
+      <span>© 2026 Tnia</span>
+      <span class="footer-sep" aria-hidden="true"></span>
+      <span>tnia.xyz</span>
+      {current === 'home' ? <a class="footer-link" href="/wing">Wing</a> : <a class="footer-link" href="/">Home</a>}
+      <a class="footer-top" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    border-top: 1px solid var(--hairline);
+    padding: 26px 0 30px;
+  }
+
+  .site-footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+  }
+
+  .footer-brand {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    color: var(--muted);
+  }
+
+  .footer-brand-link {
+    display: inline-flex;
+    align-items: center;
+    color: var(--ink);
+    transition: color 160ms ease;
+  }
+
+  .footer-brand-link:hover {
+    color: var(--blue);
+  }
+
+  .footer-brand :global(.footer-mark) {
+    height: 15px;
+    color: inherit;
+  }
+
+  .footer-brand p {
+    font-size: 12.5px;
+    font-weight: 450;
+    letter-spacing: -0.005em;
+    line-height: 1.4;
+  }
+
+  .footer-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 450;
+    letter-spacing: 0.07em;
+    line-height: 1.5;
+    text-transform: uppercase;
+  }
+
+  .footer-sep {
+    width: 4px;
+    height: 4px;
+    background: var(--blue);
+  }
+
+  .footer-link,
+  .footer-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+    transition: color 160ms ease;
+  }
+
+  .footer-link {
+    margin-left: 2px;
+  }
+
+  .footer-top {
+    margin-left: 6px;
+  }
+
+  .footer-top span {
+    color: var(--blue);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .footer-link:hover,
+  .footer-top:hover {
+    color: var(--blue);
+  }
+</style>

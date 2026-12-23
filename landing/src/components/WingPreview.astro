@@ -1,0 +1,1707 @@
+---
+import Icon from './Icon.astro';
+import ProviderIcon from './ProviderIcon.astro';
+import WingMark from './WingMark.astro';
+
+const providers = [
+  { id: 'codex', name: 'Codex' },
+  { id: 'claude', name: 'Claude Code' },
+  { id: 'antigravity', name: 'Google Antigravity' },
+  { id: 'opencode', name: 'OpenCode' },
+] as const;
+---
+
+<figure class="preview" id="wing-preview">
+  <div class="preview-stage">
+    <div class="wing-window">
+      <div class="wing-chrome" aria-hidden="true">
+        <div class="wing-lights"><span></span><span></span><span></span></div>
+        <div class="wing-chrome-title">Wing</div>
+        <div class="wing-chrome-side">Chat only</div>
+      </div>
+
+      <div class="wing-app" data-wing-app data-provider="codex">
+        <aside class="wing-sidebar" id="wing-sidebar" aria-label="Sample Wing workspace sidebar">
+          <div class="wing-sidebar-top">
+            <div class="wing-brand">
+              <WingMark size={30} idPrefix="wing-sidebar" decorative />
+              <strong>Wing</strong>
+            </div>
+            <button
+              class="wing-icon-btn wing-sidebar-toggle"
+              type="button"
+              aria-controls="wing-sidebar"
+              aria-expanded="true"
+              aria-label="Toggle sidebar in Wing preview"
+              title="Hide sidebar"
+            >
+              <Icon name="sidebar" />
+            </button>
+          </div>
+
+          <div class="wing-sidebar-actions">
+            <span class="wing-sidebar-action primary">
+              <Icon name="edit" />
+              <span class="wing-action-label">New chat</span>
+              <kbd>⌘N</kbd>
+            </span>
+            <span class="wing-sidebar-action">
+              <Icon name="search" />
+              <span class="wing-action-label">Search chats</span>
+              <kbd>⌘K</kbd>
+            </span>
+          </div>
+
+          <div class="wing-sidebar-scroll">
+            <section class="wing-sidebar-section">
+              <div class="wing-section-heading">
+                <span>Projects</span>
+                <span class="wing-mini-icon"><Icon name="plus" /></span>
+              </div>
+              <ul class="wing-tree">
+                <li>
+                  <div class="wing-tree-row current-folder" data-project-row="launch">
+                    <span class="wing-folder-toggle expanded"><Icon name="chevron" /></span>
+                    <span class="wing-nav-item"><Icon name="code" /><span>Launch planning</span></span>
+                    <span class="wing-tree-option"><Icon name="plus" /></span>
+                  </div>
+                  <ul class="wing-tree nested">
+                    <li>
+                      <div class="wing-tree-row current-row">
+                        <button
+                          class="wing-nav-item"
+                          type="button"
+                          data-wing-chat="hosting"
+                          data-provider="codex"
+                          data-provider-name="Codex"
+                          data-project="launch"
+                          data-folder-name="Launch planning"
+                          aria-current="page"
+                          title="Hosting cost estimate"
+                        >
+                          <Icon name="chat" /><span>Hosting cost estimate</span>
+                        </button>
+                      </div>
+                    </li>
+                    <li>
+                      <div class="wing-tree-row">
+                        <button
+                          class="wing-nav-item"
+                          type="button"
+                          data-wing-chat="checklist"
+                          data-provider="claude"
+                          data-provider-name="Claude Code"
+                          data-project="launch"
+                          data-folder-name="Launch planning"
+                          title="Release checklist"
+                        >
+                          <Icon name="chat" /><span>Release checklist</span>
+                        </button>
+                      </div>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <div class="wing-tree-row">
+                    <span class="wing-folder-toggle"><Icon name="chevron" /></span>
+                    <span class="wing-nav-item"><Icon name="briefcase" /><span>Site refresh</span></span>
+                    <span class="wing-tree-option"><Icon name="plus" /></span>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <section class="wing-sidebar-section">
+              <div class="wing-section-heading">
+                <span>Chats</span>
+                <span class="wing-mini-icon"><Icon name="plus" /></span>
+              </div>
+              <ul class="wing-tree">
+                <li>
+                  <div class="wing-tree-row">
+                    <button
+                      class="wing-nav-item"
+                      type="button"
+                      data-wing-chat="pricing"
+                      data-provider="antigravity"
+                      data-provider-name="Google Antigravity"
+                      title="API pricing research"
+                    >
+                      <Icon name="chat" /><span>API pricing research</span>
+                    </button>
+                  </div>
+                </li>
+                <li>
+                  <div class="wing-tree-row">
+                    <button
+                      class="wing-nav-item"
+                      type="button"
+                      data-wing-chat="postgres"
+                      data-provider="opencode"
+                      data-provider-name="OpenCode"
+                      title="Postgres migration notes"
+                    >
+                      <Icon name="chat" /><span>Postgres migration notes</span>
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </section>
+          </div>
+
+          <div class="wing-sidebar-footer">
+            <span class="wing-sidebar-action subtle">
+              <Icon name="keyboard" />
+              <span class="wing-action-label">Shortcut guide</span>
+            </span>
+            <span class="wing-sidebar-action subtle">
+              <Icon name="settings" />
+              <span class="wing-action-label">Settings</span>
+            </span>
+          </div>
+        </aside>
+
+        <button class="wing-scrim" type="button" aria-label="Close sidebar preview" data-wing-scrim></button>
+
+        <div class="wing-workspace">
+          <header class="wing-header">
+            <button
+              class="wing-icon-btn wing-sidebar-toggle"
+              type="button"
+              aria-controls="wing-sidebar"
+              aria-expanded="true"
+              aria-label="Toggle sidebar in Wing preview"
+              title="Toggle sidebar"
+            >
+              <Icon name="sidebar" />
+            </button>
+
+            <span class="wing-provider-pill is-fixed" title="The provider is fixed for this chat">
+              {
+                providers.map((provider) => (
+                  <span class="wing-provider-icon" data-provider-icon={provider.id}>
+                    <ProviderIcon provider={provider.id} idPrefix={`wing-pill-${provider.id}`} />
+                  </span>
+                ))
+              }
+              <span class="wing-provider-label" data-wing-provider-label>Codex</span>
+            </span>
+
+            <div class="wing-header-actions" aria-hidden="true">
+              <span class="wing-icon-btn"><Icon name="keyboard" /></span>
+              <span class="wing-icon-btn"><Icon name="settings" /></span>
+            </div>
+          </header>
+
+          <div class="wing-scroll">
+            <div class="wing-transcript" role="log" aria-label="Sample Wing conversation">
+              <div class="wing-conversation" data-conversation="hosting">
+                <article class="wing-message wing-message-user">
+                  <div class="wing-message-label">You</div>
+                  <div class="wing-message-text">Estimate our hosting bill at 50,000 requests a day. Monthly, please.</div>
+                </article>
+
+                <article class="wing-message wing-message-assistant">
+                  <div class="wing-message-label">Codex</div>
+                  <div class="wing-message-text wing-markdown">
+                    <p>
+                      Here’s a rough monthly estimate. Drag the slider to test another daily volume — the preview
+                      recalculates in place, without sending a new message.
+                    </p>
+                  </div>
+
+                  <div class="wing-a2ui">
+                    <div class="wing-a2ui-head">
+                      <span class="wing-a2ui-title">Hosting estimate</span>
+                      <span class="wing-a2ui-note">30-day month</span>
+                    </div>
+
+                    <div class="wing-slider">
+                      <div class="wing-slider-head">
+                        <label class="wing-slider-label" for="wing-requests">Requests per day</label>
+                        <output class="wing-slider-value" id="wing-requests-value" for="wing-requests">50,000</output>
+                      </div>
+                      <input
+                        class="wing-range"
+                        id="wing-requests"
+                        type="range"
+                        min="1000"
+                        max="200000"
+                        step="1000"
+                        value="50000"
+                        aria-valuetext="50,000 requests per day, estimated $675 per month"
+                      />
+                      <div class="wing-slider-range" aria-hidden="true"><span>1,000</span><span>200,000</span></div>
+                    </div>
+
+                    <div class="wing-result">
+                      <span class="wing-result-main" id="wing-result" aria-live="polite">Estimated hosting: $675 / month</span>
+                      <span class="wing-result-sub" id="wing-breakdown">1,500,000 requests / month × $0.45 per 1,000</span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+
+              <div class="wing-conversation" data-conversation="checklist" hidden>
+                <article class="wing-message wing-message-user">
+                  <div class="wing-message-label">You</div>
+                  <div class="wing-message-text">Turn our launch notes into a short release checklist.</div>
+                </article>
+
+                <article class="wing-message wing-message-assistant">
+                  <div class="wing-message-label">Claude Code</div>
+                  <div class="wing-message-text wing-markdown">
+                    <p>Here’s a tight checklist for launch day:</p>
+                    <ul>
+                      <li>Freeze schema changes and tag <code>v0.1.0</code>.</li>
+                      <li>Run the smoke test against a clean install.</li>
+                      <li>Verify sign-in, billing, and the rollback path.</li>
+                      <li>Publish release notes, then watch errors for an hour.</li>
+                    </ul>
+                  </div>
+                </article>
+              </div>
+
+              <div class="wing-conversation" data-conversation="pricing" hidden>
+                <article class="wing-message wing-message-user">
+                  <div class="wing-message-label">You</div>
+                  <div class="wing-message-text">Compare flat-rate and per-seat pricing for a small API.</div>
+                </article>
+
+                <article class="wing-message wing-message-assistant">
+                  <div class="wing-message-label">Google Antigravity</div>
+                  <div class="wing-message-text wing-markdown">
+                    <p>Three models to weigh before you publish a price:</p>
+                    <ul>
+                      <li><strong>Usage-based</strong> scales with the value delivered and keeps early adopters.</li>
+                      <li><strong>Flat-rate</strong> is easiest to sell once support load is predictable.</li>
+                      <li><strong>Per-seat</strong> fits shared team access, not metered traffic.</li>
+                    </ul>
+                  </div>
+                </article>
+              </div>
+
+              <div class="wing-conversation" data-conversation="postgres" hidden>
+                <article class="wing-message wing-message-user">
+                  <div class="wing-message-label">You</div>
+                  <div class="wing-message-text">Outline a zero-downtime Postgres column rename.</div>
+                </article>
+
+                <article class="wing-message wing-message-assistant">
+                  <div class="wing-message-label">OpenCode</div>
+                  <div class="wing-message-text wing-markdown">
+                    <p>Expand, migrate, then contract:</p>
+                    <ol>
+                      <li>Add <code>new_column</code> as nullable and deploy.</li>
+                      <li>Dual-write both columns and backfill in batches.</li>
+                      <li>Switch reads to <code>new_column</code>.</li>
+                      <li>Stop writing the old column, then drop it in a later deploy.</li>
+                    </ol>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div class="wing-composer-area" aria-hidden="true">
+            <div class="wing-composer">
+              <div class="wing-composer-placeholder">Ask me anything…</div>
+              <div class="wing-composer-toolbar">
+                <span class="wing-attach"><Icon name="paperclip" /></span>
+                <span class="wing-chip wing-model-chip">CLI default <Icon name="chevron" /></span>
+                <span class="wing-chip wing-folder-chip" data-wing-folder-chip>
+                  <Icon name="folder" /><span data-wing-folder-label>Launch planning</span>
+                </span>
+                <span class="wing-send"><Icon name="arrow" /></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <figcaption class="preview-caption">
+    <span><span class="cap-mark" aria-hidden="true"></span>Fig. 01 — Wing desktop workspace</span>
+    <span class="preview-caption-hint">Live preview · drag the slider or switch sample chats in the sidebar</span>
+  </figcaption>
+</figure>
+
+<style is:global>
+  @font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 100 900;
+    font-stretch: 75% 100%;
+    font-display: swap;
+    src: url("/fonts/roboto-var.woff2") format("woff2");
+  }
+
+  /* ---------- Editorial stage ---------- */
+
+  .preview-stage {
+    position: relative;
+    padding: clamp(12px, 2.6vw, 28px);
+    border: 1px solid var(--hairline);
+    border-radius: 18px;
+    background-color: var(--preview-stage);
+    background-image: radial-gradient(var(--preview-stage-dot) 1px, transparent 1.2px);
+    background-size: 15px 15px;
+    background-position: -1px -1px;
+  }
+
+  .preview-stage::before,
+  .preview-stage::after {
+    content: "";
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: var(--blue);
+  }
+
+  .preview-stage::before {
+    top: 7px;
+    left: 7px;
+  }
+
+  .preview-stage::after {
+    right: 7px;
+    bottom: 7px;
+  }
+
+  .preview-caption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 24px;
+    padding: 14px 2px 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 450;
+    letter-spacing: 0.07em;
+    line-height: 1.5;
+    text-transform: uppercase;
+  }
+
+  .preview-caption > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+  }
+
+  .preview-caption-hint {
+    text-transform: none;
+    letter-spacing: 0.035em;
+  }
+
+  .cap-mark {
+    width: 6px;
+    height: 6px;
+    background: var(--blue);
+  }
+
+  /* ---------- Wing window ---------- */
+
+  .wing-window {
+    position: relative;
+    overflow: hidden;
+    border-radius: 15px;
+    background: #121212;
+    box-shadow:
+      0 0 0 1px var(--preview-window-ring),
+      0 28px 54px -24px var(--preview-window-shadow),
+      0 10px 22px -12px var(--preview-window-shadow-soft);
+    color-scheme: dark;
+    font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
+    text-align: left;
+  }
+
+  .wing-chrome {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: 38px;
+    padding: 0 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+    background: #181818;
+    user-select: none;
+  }
+
+  .wing-lights {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .wing-lights span {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #3a3a3a;
+  }
+
+  .wing-lights span:nth-child(1) {
+    background: #ff5f57;
+  }
+
+  .wing-lights span:nth-child(2) {
+    background: #febc2e;
+  }
+
+  .wing-lights span:nth-child(3) {
+    background: #28c840;
+  }
+
+  .wing-chrome-title {
+    color: #a9a9b2;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+  }
+
+  .wing-chrome-side {
+    justify-self: end;
+    color: #8b8b94;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.13em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .wing-app {
+    --w-bg: #121212;
+    --w-panel: #1a1a1a;
+    --w-panel-hover: #202020;
+    --w-border: rgba(255, 255, 255, 0.07);
+    --w-border-strong: rgba(255, 255, 255, 0.12);
+    --w-text: #ececec;
+    --w-text-strong: #f6f6f6;
+    --w-text-soft: #d2d2d2;
+    --w-muted: #9a9a9a;
+    --w-muted-dim: #6f6f6f;
+    --w-accent: #4285f4;
+    --w-accent-strong: #8ab4f8;
+    --w-accent-wash: rgba(66, 133, 244, 0.15);
+    --w-accent-wash-strong: rgba(66, 133, 244, 0.24);
+    --w-accent-line: rgba(66, 133, 244, 0.46);
+    --w-accent-glow: rgba(66, 133, 244, 0.3);
+    --w-control: rgba(255, 255, 255, 0.06);
+    --w-control-hover: rgba(255, 255, 255, 0.1);
+    --w-user-bubble: #2a2a2a;
+    --w-surface: #1a1c20;
+    --w-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+    position: relative;
+    display: flex;
+    height: 642px;
+    overflow: hidden;
+    background: var(--w-bg);
+    color: var(--w-text);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wing-app svg {
+    max-width: none;
+  }
+
+  /* ---------- Sidebar ---------- */
+
+  .wing-sidebar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex: 0 0 232px;
+    flex-direction: column;
+    width: 232px;
+    min-height: 0;
+    margin: 8px;
+    padding: 10px 8px 8px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 16px;
+    background-color: #171717;
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.045) 44%, rgba(255, 255, 255, 0.03)),
+      radial-gradient(205px 245px at 26% 17%, rgba(66, 133, 244, 0.34), transparent 80%),
+      radial-gradient(180px 220px at 78% 48%, rgba(255, 255, 255, 0.09), transparent 80%),
+      radial-gradient(195px 235px at 20% 82%, rgba(66, 133, 244, 0.2), transparent 80%),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.05), transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+      0 0 0 1px rgba(0, 0, 0, 0.22),
+      0 18px 44px rgba(0, 0, 0, 0.4);
+    transition:
+      margin-left 300ms var(--w-ease),
+      transform 300ms var(--w-ease),
+      opacity 220ms ease,
+      visibility 0s linear 0s;
+  }
+
+  .wing-sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px 8px 4px;
+  }
+
+  .wing-brand {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: var(--w-text-strong);
+  }
+
+  .wing-brand svg {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+  }
+
+  .wing-brand strong {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--w-text-strong);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wing-icon-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--w-muted);
+    transition:
+      background-color 140ms var(--w-ease),
+      color 140ms var(--w-ease);
+  }
+
+  .wing-icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  button.wing-icon-btn {
+    cursor: pointer;
+  }
+
+  button.wing-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--w-text-strong);
+  }
+
+  button.wing-icon-btn:focus-visible {
+    outline: 2px solid var(--w-accent);
+    outline-offset: 1px;
+  }
+
+  .wing-sidebar-top > .wing-icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .wing-sidebar-top > .wing-icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .wing-sidebar-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 4px;
+  }
+
+  .wing-sidebar-action {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 8px;
+    overflow: hidden;
+    border-radius: 9px;
+    color: var(--w-text-soft);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+  }
+
+  .wing-sidebar-action svg {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    color: var(--w-muted);
+  }
+
+  .wing-sidebar-action.primary {
+    color: var(--w-text-strong);
+  }
+
+  .wing-sidebar-action.primary svg {
+    color: var(--w-accent-strong);
+  }
+
+  .wing-sidebar-action.subtle {
+    min-height: 32px;
+    color: var(--w-muted);
+    font-size: 12.5px;
+    font-weight: 450;
+  }
+
+  .wing-sidebar-action.subtle svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .wing-action-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wing-sidebar-action kbd {
+    flex: 0 0 auto;
+    padding: 2px 3px;
+    color: var(--w-muted);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .wing-sidebar-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 2px;
+    padding: 0 2px 12px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .wing-sidebar-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wing-sidebar-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding-top: 12px;
+  }
+
+  .wing-sidebar-section:first-child {
+    padding-top: 4px;
+  }
+
+  .wing-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding: 4px 6px 4px 8px;
+    color: #a8a8b0;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .wing-mini-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--w-sidebar-muted, #a8a8b0);
+  }
+
+  .wing-mini-icon svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .wing-tree {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wing-tree.nested {
+    margin: 0 0 2px 10px;
+    padding-left: 8px;
+    border-left: 1px solid var(--w-border);
+  }
+
+  .wing-tree-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border-radius: 8px;
+  }
+
+  .wing-tree-row.current-folder {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .wing-tree-row.current-row {
+    background: var(--w-accent-wash);
+  }
+
+  .wing-folder-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 29px;
+    color: var(--w-muted);
+  }
+
+  .wing-folder-toggle svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .wing-folder-toggle:not(.expanded) svg {
+    transform: rotate(-90deg);
+  }
+
+  .wing-nav-item {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: 31px;
+    padding: 5px 6px;
+    overflow: hidden;
+    color: var(--w-text-soft);
+    font-size: 12.5px;
+    font-weight: 450;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .wing-folder-toggle + .wing-nav-item {
+    padding-left: 1px;
+  }
+
+  .wing-nav-item svg {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    color: var(--w-muted);
+    opacity: 0.9;
+  }
+
+  .wing-nav-item > span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  button.wing-nav-item {
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 140ms var(--w-ease),
+      color 140ms var(--w-ease);
+  }
+
+  button.wing-nav-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--w-text-strong);
+  }
+
+  button.wing-nav-item:hover svg {
+    color: var(--w-text-soft);
+    opacity: 1;
+  }
+
+  button.wing-nav-item:focus-visible {
+    outline: 2px solid var(--w-accent);
+    outline-offset: -2px;
+  }
+
+  .wing-tree-row.current-row button.wing-nav-item:hover {
+    background: transparent;
+  }
+
+  .wing-tree-row.current-folder .wing-nav-item,
+  .wing-tree-row.current-row .wing-nav-item {
+    color: var(--w-text-strong);
+    font-weight: 550;
+  }
+
+  .wing-tree-row.current-folder .wing-nav-item svg,
+  .wing-tree-row.current-row .wing-nav-item svg {
+    color: var(--w-accent-strong);
+    opacity: 1;
+  }
+
+  .wing-tree-option {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 26px;
+    color: var(--w-muted);
+    opacity: 0.8;
+  }
+
+  .wing-tree-option svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .wing-sidebar-footer {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 1px;
+    margin-top: auto;
+    padding: 6px 0 0;
+    border-top: 1px solid var(--w-border);
+  }
+
+  .wing-scrim {
+    display: none;
+  }
+
+  @media (min-width: 861px) {
+    .wing-app:not([data-sidebar="closed"]) .wing-header > .wing-sidebar-toggle {
+      display: none;
+    }
+
+    .wing-app[data-sidebar="closed"] .wing-sidebar {
+      margin-left: -240px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition:
+        margin-left 300ms var(--w-ease),
+        opacity 220ms ease,
+        visibility 0s linear 300ms;
+    }
+  }
+
+  /* ---------- Workspace ---------- */
+
+  .wing-workspace {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--w-bg);
+  }
+
+  .wing-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 50px;
+    padding: 12px 16px 2px 14px;
+  }
+
+  .wing-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+  }
+
+  .wing-provider-pill {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    min-width: 0;
+    padding: 0 11px;
+    border: 1px solid var(--w-border);
+    border-radius: 999px;
+    background: var(--w-panel);
+    color: var(--w-text-soft);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .wing-provider-pill.is-fixed {
+    cursor: default;
+  }
+
+  .wing-provider-icon {
+    display: none;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    color: var(--w-accent-strong);
+  }
+
+  .wing-provider-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .wing-app[data-provider="codex"] .wing-provider-icon[data-provider-icon="codex"],
+  .wing-app[data-provider="claude"] .wing-provider-icon[data-provider-icon="claude"],
+  .wing-app[data-provider="antigravity"] .wing-provider-icon[data-provider-icon="antigravity"],
+  .wing-app[data-provider="opencode"] .wing-provider-icon[data-provider-icon="opencode"] {
+    display: inline-flex;
+  }
+
+  .wing-provider-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wing-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: clamp(14px, 2.8vh, 24px) 24px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  }
+
+  .wing-transcript {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    width: min(760px, 100%);
+    margin: 0 auto;
+    padding-bottom: 6px;
+  }
+
+  .wing-conversation {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .wing-conversation[hidden] {
+    display: none;
+  }
+
+  .wing-message {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .wing-message-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--w-muted);
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 1.35;
+  }
+
+  .wing-message-text {
+    color: var(--w-text-soft);
+    font-size: 15px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+
+  .wing-message-user {
+    align-self: flex-end;
+    align-items: flex-end;
+    width: fit-content;
+    max-width: min(84%, 600px);
+  }
+
+  .wing-message-user .wing-message-label {
+    padding-right: 4px;
+  }
+
+  .wing-message-user .wing-message-text {
+    padding: 9px 14px;
+    border: 1px solid var(--w-border);
+    border-radius: 16px 16px 5px 16px;
+    background: var(--w-user-bubble);
+    color: var(--w-text-strong);
+  }
+
+  .wing-message-assistant {
+    align-self: stretch;
+  }
+
+  .wing-markdown p {
+    margin: 0;
+  }
+
+  .wing-markdown :is(ul, ol) {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 10px 0 0;
+    padding-left: 20px;
+    list-style: disc;
+  }
+
+  .wing-markdown ol {
+    list-style: decimal;
+  }
+
+  .wing-markdown li {
+    padding-left: 2px;
+  }
+
+  .wing-markdown li::marker {
+    color: var(--w-muted);
+  }
+
+  .wing-markdown strong {
+    color: var(--w-text-strong);
+    font-weight: 600;
+  }
+
+  .wing-markdown code {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--w-text-strong);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.88em;
+  }
+
+  /* ---------- Inline A2UI preview ---------- */
+
+  .wing-a2ui {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin: 5px 0 0;
+    padding: 13px 14px 14px;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--w-accent-line);
+    border-radius: 12px;
+    background: var(--w-surface);
+    color: var(--w-text);
+  }
+
+  .wing-a2ui-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .wing-a2ui-title {
+    color: var(--w-text-strong);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    line-height: 1.35;
+  }
+
+  .wing-a2ui-note {
+    flex: 0 0 auto;
+    color: var(--w-muted);
+    font-size: 11.5px;
+    font-weight: 450;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+
+  .wing-slider {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .wing-slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .wing-slider-label {
+    min-width: 0;
+    color: var(--w-text-strong);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .wing-slider-value {
+    flex: 0 0 auto;
+    padding: 2px 9px;
+    border: 1px solid var(--w-accent-line);
+    border-radius: 999px;
+    background: var(--w-accent-wash-strong);
+    color: var(--w-accent-strong);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+
+  .wing-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 22px;
+    min-height: 22px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    outline: none;
+    background: transparent;
+    cursor: pointer;
+    --wing-fill: 24.62%;
+  }
+
+  .wing-range:focus-visible {
+    outline: 2px solid var(--w-accent);
+    outline-offset: 3px;
+  }
+
+  .wing-range::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--w-accent) 0 var(--wing-fill, 0%),
+      var(--w-border-strong) var(--wing-fill, 0%) 100%
+    );
+  }
+
+  .wing-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -5px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--w-accent);
+    box-shadow:
+      0 0 0 1px var(--w-accent-line),
+      0 2px 6px var(--w-accent-glow);
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .wing-range:hover::-webkit-slider-thumb,
+  .wing-range:active::-webkit-slider-thumb {
+    transform: scale(1.12);
+    box-shadow:
+      0 0 0 4px var(--w-accent-wash),
+      0 2px 8px var(--w-accent-glow);
+  }
+
+  .wing-range::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--w-border-strong);
+  }
+
+  .wing-range::-moz-range-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--w-accent);
+  }
+
+  .wing-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--w-accent);
+    box-shadow:
+      0 0 0 1px var(--w-accent-line),
+      0 2px 6px var(--w-accent-glow);
+  }
+
+  .wing-slider-range {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--w-muted);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .wing-result {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 13px 11px;
+    border: 1px solid var(--w-accent-line);
+    border-left-width: 3px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--w-accent-wash), transparent 92%);
+  }
+
+  .wing-result-main {
+    color: var(--w-accent-strong);
+    font-size: 13.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+
+  .wing-result-sub {
+    color: var(--w-muted);
+    font-size: 11.5px;
+    font-weight: 450;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+
+  /* ---------- Composer ---------- */
+
+  .wing-composer-area {
+    position: relative;
+    z-index: 3;
+    flex: 0 0 auto;
+    padding: 8px 24px 14px;
+    background: linear-gradient(180deg, transparent, var(--w-bg) 32%);
+  }
+
+  .wing-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(840px, 100%);
+    margin-inline: auto;
+    padding: 13px 14px 10px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.05) 48%, rgba(255, 255, 255, 0.035));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.055),
+      0 0 0 1px rgba(0, 0, 0, 0.22),
+      0 26px 68px rgba(0, 0, 0, 0.5);
+  }
+
+  .wing-composer-placeholder {
+    min-height: 26px;
+    padding: 2px 4px 2px 0;
+    color: var(--w-muted);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .wing-composer-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .wing-attach {
+    display: inline-flex;
+    flex: 0 0 32px;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    color: var(--w-muted);
+  }
+
+  .wing-attach svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .wing-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--w-control);
+    color: var(--w-text-soft);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .wing-model-chip {
+    padding-right: 9px;
+  }
+
+  .wing-model-chip svg {
+    width: 13px;
+    height: 13px;
+    color: var(--w-muted);
+  }
+
+  .wing-folder-chip {
+    color: var(--w-muted);
+    font-size: 11.5px;
+  }
+
+  .wing-folder-chip[hidden] {
+    display: none;
+  }
+
+  .wing-folder-chip svg {
+    width: 12px;
+    height: 12px;
+    color: var(--w-muted-dim);
+  }
+
+  .wing-send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: var(--w-accent);
+    color: #fff;
+    box-shadow: 0 2px 10px var(--w-accent-glow);
+  }
+
+  .wing-send svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2;
+  }
+
+  /* ---------- Preview responsive ---------- */
+
+  @media (max-width: 860px) {
+    .wing-app {
+      height: auto;
+      min-height: 560px;
+    }
+
+    .wing-sidebar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 6;
+      height: auto;
+      margin: 8px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateX(calc(-100% - 24px));
+      transition:
+        transform 300ms var(--w-ease),
+        opacity 220ms ease,
+        visibility 0s linear 300ms;
+    }
+
+    .wing-app[data-sidebar="open"] .wing-sidebar {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: none;
+      transition:
+        transform 300ms var(--w-ease),
+        opacity 220ms ease,
+        visibility 0s linear 0s;
+    }
+
+    .wing-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      padding: 0;
+      border: 0;
+      background: rgba(4, 4, 6, 0.62);
+      cursor: pointer;
+    }
+
+    .wing-app[data-sidebar="open"] .wing-scrim {
+      display: block;
+    }
+
+    .wing-workspace {
+      min-height: 560px;
+    }
+
+    .wing-scroll {
+      overflow: visible;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .preview-stage {
+      padding: 12px;
+      border-radius: 14px;
+    }
+
+    .preview-stage::before {
+      top: 4px;
+      left: 4px;
+    }
+
+    .preview-stage::after {
+      right: 4px;
+      bottom: 4px;
+    }
+
+    .wing-window {
+      border-radius: 13px;
+    }
+
+    .wing-chrome {
+      height: 34px;
+      padding: 0 12px;
+    }
+
+    .wing-chrome-side {
+      display: none;
+    }
+
+    .wing-header {
+      gap: 4px;
+      min-height: 46px;
+      padding: 10px 10px 2px 8px;
+    }
+
+    .wing-header-actions {
+      display: none;
+    }
+
+    .wing-scroll {
+      padding: 14px 14px 0;
+    }
+
+    .wing-transcript,
+    .wing-conversation {
+      gap: 18px;
+    }
+
+    .wing-message-text {
+      font-size: 14.5px;
+    }
+
+    .wing-message-user {
+      max-width: 92%;
+    }
+
+    .wing-a2ui {
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .wing-a2ui-head {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .wing-result-main {
+      font-size: 13px;
+    }
+
+    .wing-composer-area {
+      padding: 8px 12px 12px;
+    }
+
+    .wing-composer {
+      padding: 11px 12px 9px 14px;
+      border-radius: 20px;
+    }
+
+    .wing-composer-placeholder {
+      font-size: 14px;
+    }
+
+    .preview-caption {
+      font-size: 9.5px;
+      padding-top: 12px;
+    }
+  }
+
+  @media (max-width: 430px) {
+    .wing-folder-chip {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wing-sidebar {
+      transition: none;
+    }
+
+    .wing-range::-webkit-slider-thumb {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const app = document.querySelector<HTMLElement>('[data-wing-app]');
+
+  if (app) {
+    const range = app.querySelector<HTMLInputElement>('#wing-requests');
+    const valueOutput = app.querySelector<HTMLOutputElement>('#wing-requests-value');
+    const result = app.querySelector<HTMLElement>('#wing-result');
+    const breakdown = app.querySelector<HTMLElement>('#wing-breakdown');
+    const providerLabel = app.querySelector<HTMLElement>('[data-wing-provider-label]');
+    const chatButtons = Array.from(app.querySelectorAll<HTMLButtonElement>('[data-wing-chat]'));
+    const conversations = Array.from(app.querySelectorAll<HTMLElement>('[data-conversation]'));
+    const projectRow = app.querySelector<HTMLElement>('[data-project-row]');
+    const folderChip = app.querySelector<HTMLElement>('[data-wing-folder-chip]');
+    const folderLabel = app.querySelector<HTMLElement>('[data-wing-folder-label]');
+
+    const number = new Intl.NumberFormat('en-US');
+    const wholeDollars = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
+    const exactDollars = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const ratePerThousand = 0.45;
+    const daysPerMonth = 30;
+
+    const updateEstimate = () => {
+      if (!range || !valueOutput || !result || !breakdown) return;
+
+      const requestsPerDay = Number(range.value);
+      const monthlyRequests = requestsPerDay * daysPerMonth;
+      const cost = (monthlyRequests / 1000) * ratePerThousand;
+      const costText = Number.isInteger(cost) ? wholeDollars.format(cost) : exactDollars.format(cost);
+      const min = Number(range.min);
+      const max = Number(range.max);
+      const fill = ((requestsPerDay - min) / (max - min)) * 100;
+
+      range.style.setProperty('--wing-fill', `${fill}%`);
+      valueOutput.textContent = number.format(requestsPerDay);
+      result.textContent = `Estimated hosting: ${costText} / month`;
+      breakdown.textContent = `${number.format(monthlyRequests)} requests / month × ${exactDollars.format(ratePerThousand)} per 1,000`;
+      range.setAttribute(
+        'aria-valuetext',
+        `${number.format(requestsPerDay)} requests per day, estimated ${costText} per month`,
+      );
+    };
+
+    if (range) {
+      range.addEventListener('input', updateEstimate);
+      updateEstimate();
+    }
+
+    const compact = window.matchMedia('(max-width: 860px)');
+    const toggles = app.querySelectorAll<HTMLButtonElement>('.wing-sidebar-toggle');
+    const headerToggle = app.querySelector<HTMLButtonElement>('.wing-header .wing-sidebar-toggle');
+    const sidebarToggle = app.querySelector<HTMLButtonElement>('.wing-sidebar .wing-sidebar-toggle');
+    const workspace = app.querySelector<HTMLElement>('.wing-workspace');
+    const scrim = app.querySelector<HTMLButtonElement>('[data-wing-scrim]');
+
+    const setSidebar = (open: boolean, focusTarget?: HTMLButtonElement | null) => {
+      app.dataset.sidebar = open ? 'open' : 'closed';
+      toggles.forEach((toggle) => toggle.setAttribute('aria-expanded', String(open)));
+      workspace?.toggleAttribute('inert', compact.matches && open);
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
+    };
+
+    setSidebar(!compact.matches);
+    headerToggle?.addEventListener('click', () => setSidebar(true, sidebarToggle));
+    sidebarToggle?.addEventListener('click', () => setSidebar(false, headerToggle));
+    compact.addEventListener('change', (event) => setSidebar(!event.matches));
+    scrim?.addEventListener('click', () => setSidebar(false, headerToggle));
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && compact.matches && app.dataset.sidebar === 'open') {
+        setSidebar(false, headerToggle);
+      }
+    });
+
+    // Each sample chat belongs to one provider; switching chats opens a different
+    // conversation instead of relabeling the current one.
+    const openConversation = (button: HTMLButtonElement) => {
+      const chatId = button.dataset.wingChat;
+      if (!chatId) return;
+
+      app.dataset.provider = button.dataset.provider ?? 'codex';
+      if (providerLabel) providerLabel.textContent = button.dataset.providerName ?? '';
+
+      conversations.forEach((conversation) => {
+        conversation.hidden = conversation.dataset.conversation !== chatId;
+      });
+
+      chatButtons.forEach((candidate) => {
+        const active = candidate === button;
+        candidate.closest('.wing-tree-row')?.classList.toggle('current-row', active);
+        if (active) candidate.setAttribute('aria-current', 'page');
+        else candidate.removeAttribute('aria-current');
+      });
+
+      projectRow?.classList.toggle('current-folder', button.dataset.project === 'launch');
+
+      const folderName = button.dataset.folderName ?? '';
+      if (folderChip) folderChip.hidden = !folderName;
+      if (folderLabel) folderLabel.textContent = folderName;
+    };
+
+    chatButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        openConversation(button);
+        if (compact.matches) setSidebar(false, headerToggle);
+      });
+    });
+  }
+</script>

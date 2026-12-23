@@ -1,0 +1,916 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import WingMark from '../components/WingMark.astro';
+import WingPreview from '../components/WingPreview.astro';
+import ProviderIcon from '../components/ProviderIcon.astro';
+---
+
+<Layout
+  title="Wing — A macOS desktop chat for your AI CLIs · Tnia"
+  description="Wing is a macOS desktop chat app for Codex, Claude Code, Google Antigravity, and OpenCode. One chat window for the CLIs and sign-ins you already have — no models to download, chat-only replies, and local projects."
+  path="/wing"
+>
+  <SiteHeader current="wing" />
+
+  <main>
+    <section class="wing-hero" aria-labelledby="wing-page-title">
+      <div class="wrap">
+        <div class="wing-hero-meta">
+          <nav class="wing-crumb" aria-label="Breadcrumb">
+            <a href="/">Tnia</a>
+            <span class="wing-crumb-sep" aria-hidden="true">/</span>
+            <span aria-current="page">Wing</span>
+          </nav>
+          <span class="wing-hero-stamp">
+            <span class="pixel-bullet" aria-hidden="true"></span>macOS desktop app · In studio
+          </span>
+        </div>
+
+        <div class="wing-hero-grid">
+          <div class="wing-hero-lead">
+            <div class="wing-hero-title-row">
+              <span class="wing-hero-icon" aria-hidden="true">
+                <WingMark size={96} idPrefix="wing-hero" decorative />
+              </span>
+              <div class="wing-hero-heading">
+                <p class="wing-hero-platform">Desktop chat for macOS</p>
+                <h1 id="wing-page-title">Wing</h1>
+              </div>
+            </div>
+            <p class="wing-hero-kicker">One chat window for the AI CLIs you already sign in to on your Mac.</p>
+          </div>
+
+          <div class="wing-hero-aside">
+            <p>
+              Wing is a desktop chat app for Codex, Claude Code, Google Antigravity, and OpenCode. It launches the
+              CLIs installed on your Mac with their existing sign-ins — one chat interface, no models to download,
+              and no silent edits to your project.
+            </p>
+            <div class="wing-hero-actions">
+              <a class="btn-primary" href="#wing-preview">
+                <span class="btn-pixel" aria-hidden="true"></span>
+                <span>Try the live preview</span>
+                <span class="btn-arrow" aria-hidden="true">↓</span>
+              </a>
+              <a class="text-link" href="#setup">
+                Set up Wing <span class="link-arrow" aria-hidden="true">↓</span>
+              </a>
+            </div>
+            <p class="meta">macOS · Chat only · Local SQLite</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wing-preview-section" aria-labelledby="preview-heading">
+      <div class="wrap">
+        <div class="section-bar">
+          <h2 id="preview-heading" class="eyebrow">
+            <span class="eyebrow-n">01</span>
+            <span class="eyebrow-slash" aria-hidden="true">/</span>
+            <span>Live preview</span>
+          </h2>
+          <p>Try it without installing anything.</p>
+        </div>
+        <WingPreview />
+      </div>
+    </section>
+
+    <section id="capabilities" class="wing-section" aria-labelledby="capabilities-heading">
+      <div class="wrap">
+        <div class="section-bar">
+          <h2 id="capabilities-heading" class="eyebrow">
+            <span class="eyebrow-n">02</span>
+            <span class="eyebrow-slash" aria-hidden="true">/</span>
+            <span>What Wing does</span>
+          </h2>
+          <p>Small surface, thought through.</p>
+        </div>
+
+        <div class="cap-grid">
+          <article class="cap-card">
+            <span class="cap-num" aria-hidden="true">01</span>
+            <h3>Your CLIs, already signed in.</h3>
+            <p>
+              No new accounts, and no model downloads to manage. Open <strong>Settings</strong> in Wing and click
+              <strong>Connect</strong> next to each harness; Wing launches the CLI already installed on your Mac and
+              reuses its credentials. If a binary isn’t found, enter its absolute executable path.
+            </p>
+          </article>
+
+          <article class="cap-card">
+            <span class="cap-num" aria-hidden="true">02</span>
+            <h3>Chat only, on purpose.</h3>
+            <p>
+              Every harness starts with chat-only restrictions and receives Wing’s shared system prompt and A2UI
+              catalog instructions, so assistants can talk through a plan without editing project files.
+            </p>
+          </article>
+
+          <article class="cap-card">
+            <span class="cap-num" aria-hidden="true">03</span>
+            <h3>Replies you can use.</h3>
+            <p>
+              Markdown replies render inline. Ask for a pie chart, bar graph, slider, or calculator and a preview
+              appears in the reply — moving a slider recalculates the result in place without sending another
+              message.
+            </p>
+          </article>
+
+          <article class="cap-card">
+            <span class="cap-num" aria-hidden="true">04</span>
+            <h3>Projects that stay local.</h3>
+            <p>
+              Organize threads into projects and subprojects, drag a chat to move it, and reopen any chat to
+              continue its CLI session. Projects, transcripts, drafts, connections, and model choices live in
+              <code>tnia.sqlite</code> on your Mac; each CLI keeps its own credentials and session history.
+            </p>
+          </article>
+        </div>
+
+        <p class="cap-also">
+          <span class="pixel-bullet" aria-hidden="true"></span>
+          <span>
+            Also in the window: <code>⌘K</code> chat search, a full shortcut guide, accent colors, and system, light,
+            or dark themes.
+          </span>
+        </p>
+      </div>
+    </section>
+
+    <section id="compatibility" class="wing-section" aria-labelledby="compat-heading">
+      <div class="wrap">
+        <div class="section-bar">
+          <h2 id="compat-heading" class="eyebrow">
+            <span class="eyebrow-n">03</span>
+            <span class="eyebrow-slash" aria-hidden="true">/</span>
+            <span>Compatibility</span>
+          </h2>
+          <p>Bring the CLIs you already have.</p>
+        </div>
+
+        <div class="compat-scroll">
+          <table class="compat-table">
+            <caption class="sr-only">
+              Supported CLI harnesses for Wing, their executable names, and sign-in notes
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Harness</th>
+                <th scope="col">CLI binary</th>
+                <th scope="col">Sign-in &amp; notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" class="compat-harness">
+                  <span class="compat-name">
+                    <span class="compat-icon"><ProviderIcon provider="codex" idPrefix="compat-codex" /></span>
+                    <span>Codex</span>
+                  </span>
+                </th>
+                <td class="compat-binary"><code>codex</code></td>
+                <td class="compat-note">Uses your existing OpenAI Codex CLI sign-in.</td>
+              </tr>
+              <tr>
+                <th scope="row" class="compat-harness">
+                  <span class="compat-name">
+                    <span class="compat-icon"><ProviderIcon provider="claude" idPrefix="compat-claude" /></span>
+                    <span>Claude Code</span>
+                  </span>
+                </th>
+                <td class="compat-binary"><code>claude</code></td>
+                <td class="compat-note">Uses your existing Anthropic Claude Code CLI sign-in.</td>
+              </tr>
+              <tr>
+                <th scope="row" class="compat-harness">
+                  <span class="compat-name">
+                    <span class="compat-icon"><ProviderIcon provider="antigravity" idPrefix="compat-antigravity" /></span>
+                    <span>Google Antigravity</span>
+                  </span>
+                </th>
+                <td class="compat-binary"><code>agy</code></td>
+                <td class="compat-note">
+                  Uses your existing Google Antigravity CLI sign-in and requires <code>agy</code> 1.5.24 or later.
+                  Wing loads the chat agent from its own working directory.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" class="compat-harness">
+                  <span class="compat-name">
+                    <span class="compat-icon"><ProviderIcon provider="opencode" idPrefix="compat-opencode" /></span>
+                    <span>OpenCode</span>
+                  </span>
+                </th>
+                <td class="compat-binary"><code>opencode</code></td>
+                <td class="compat-note">
+                  Uses your existing OpenCode sign-in with a separate configuration directory, so your plugins and
+                  MCP servers do not load through Wing. Custom models defined in OpenCode configuration do not
+                  appear.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="compat-foot">
+          <span class="pixel-bullet" aria-hidden="true"></span>
+          <span>
+            All four harnesses receive Wing’s shared system prompt and A2UI catalog instructions, with chat-only
+            restrictions on every turn.
+          </span>
+        </p>
+      </div>
+    </section>
+
+    <section id="setup" class="wing-section wing-setup" aria-labelledby="setup-heading">
+      <div class="wrap setup-grid">
+        <div class="setup-intro">
+          <div class="eyebrow">
+            <span class="eyebrow-n">04</span>
+            <span class="eyebrow-slash" aria-hidden="true">/</span>
+            <span>Setup</span>
+          </div>
+          <h2 id="setup-heading">Run Wing on your Mac.</h2>
+          <p>
+            Wing is in studio, and there is no public app download or public repository link on this site yet.
+            Running the macOS app from source requires access to an existing copy of this repository, plus
+            Node.js and Tauri’s macOS build prerequisites.
+          </p>
+          <p class="setup-status">
+            <span class="pixel-bullet" aria-hidden="true"></span>In studio · Source build only
+          </p>
+        </div>
+
+        <ol class="setup-steps">
+          <li class="setup-step">
+            <span class="step-num" aria-hidden="true">01</span>
+            <div class="step-body">
+              <h3>Sign in to your CLIs.</h3>
+              <p>
+                Install and sign in to the CLI harnesses you want to use in your terminal — there are no models to
+                download inside Wing. Google Antigravity needs <code>agy</code> 1.5.24 or later.
+              </p>
+            </div>
+          </li>
+
+          <li class="setup-step">
+            <span class="step-num" aria-hidden="true">02</span>
+            <div class="step-body">
+              <h3>Launch the desktop app.</h3>
+              <p>From your existing copy of this repository, install the dependencies and start Wing:</p>
+              <pre class="setup-code"><code>cd wing
+npm ci
+npm run tauri dev</code></pre>
+              <p class="step-note">
+                On macOS, run from Terminal.app or a plain Ghostty tab — Wing stops before opening a window if it
+                can’t verify the desktop session, so avoid background multiplexers such as Herdr.
+              </p>
+              <p class="step-note">Prefer a local app bundle instead of a dev window? Run:</p>
+              <pre class="setup-code setup-code--slim"><code>npm run tauri build -- --debug --bundles app</code></pre>
+              <p class="step-note">
+                Then open <code>src-tauri/target/debug/bundle/macos/Wing.app</code> in Finder.
+              </p>
+            </div>
+          </li>
+
+          <li class="setup-step">
+            <span class="step-num" aria-hidden="true">03</span>
+            <div class="step-body">
+              <h3>Connect a harness and talk.</h3>
+              <p>
+                Open <strong>Settings</strong> in Wing and click <strong>Connect</strong> next to each harness you
+                want. If Wing can’t find a CLI, enter its absolute executable path and try again. Pick a connected
+                harness and model (or <strong>CLI default</strong>) in the top bar, then reopen any chat from the
+                sidebar to continue its CLI session.
+              </p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <SiteFooter current="wing" />
+</Layout>
+
+<style>
+  /* ---------- Wing hero ---------- */
+
+  .wing-hero {
+    padding-bottom: clamp(26px, 3.4vw, 40px);
+  }
+
+  .wing-hero-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 15px 0 14px;
+    border-bottom: 1px solid var(--hairline-soft);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.11em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .wing-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .wing-crumb a {
+    color: var(--muted);
+    transition: color 160ms ease;
+  }
+
+  .wing-crumb a:hover {
+    color: var(--blue);
+  }
+
+  .wing-crumb-sep {
+    color: var(--muted-soft);
+  }
+
+  .wing-crumb [aria-current="page"] {
+    color: var(--ink);
+  }
+
+  .wing-hero-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .wing-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: clamp(30px, 4.6vw, 60px);
+    align-items: end;
+    padding-top: clamp(28px, 3.8vw, 46px);
+  }
+
+  .wing-hero-lead {
+    min-width: 0;
+  }
+
+  .wing-hero-title-row {
+    display: flex;
+    align-items: center;
+    gap: clamp(18px, 2.2vw, 26px);
+  }
+
+  .wing-hero-icon {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
+  .wing-hero-icon::before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    right: -9px;
+    bottom: -9px;
+    left: 9px;
+    border-radius: 20px;
+    background: var(--blue);
+  }
+
+  .wing-hero-icon :global(svg) {
+    position: relative;
+    z-index: 1;
+    width: clamp(76px, 7.2vw, 96px);
+    height: auto;
+    aspect-ratio: 1;
+    filter: drop-shadow(0 14px 22px var(--mark-shadow));
+  }
+
+  .wing-hero-platform {
+    margin-bottom: 10px;
+    color: var(--blue);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .wing-hero-heading h1 {
+    color: var(--ink);
+    font-size: clamp(4.2rem, 9vw, 7.4rem);
+    font-weight: 700;
+    letter-spacing: -0.055em;
+    line-height: 0.82;
+  }
+
+  .wing-hero-kicker {
+    max-width: 24ch;
+    margin-top: clamp(18px, 2vw, 24px);
+    color: var(--ink);
+    font-size: clamp(1.2rem, 1.9vw, 1.55rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.28;
+    text-wrap: balance;
+  }
+
+  .wing-hero-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    min-width: 0;
+    padding-bottom: 3px;
+  }
+
+  .wing-hero-aside > p:not(.meta) {
+    max-width: 46ch;
+    color: var(--ink-soft);
+    font-size: 15.5px;
+    line-height: 1.66;
+  }
+
+  .wing-hero-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+
+  /* ---------- Shared section framing ---------- */
+
+  .wing-preview-section,
+  .wing-section {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .wing-preview-section {
+    padding: 18px 0 clamp(48px, 6vw, 72px);
+  }
+
+  .wing-section {
+    padding: clamp(42px, 5.4vw, 64px) 0;
+  }
+
+  .section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 24px;
+    padding-bottom: 18px;
+  }
+
+  .section-bar p {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 450;
+    letter-spacing: -0.005em;
+    line-height: 1.4;
+  }
+
+  /* ---------- Capabilities ---------- */
+
+  .cap-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    background: var(--hairline);
+  }
+
+  .cap-card {
+    padding: clamp(20px, 2.6vw, 28px) clamp(20px, 2.6vw, 30px) clamp(24px, 3vw, 32px);
+    background: var(--paper-raised);
+  }
+
+  .cap-num {
+    display: block;
+    margin-bottom: 16px;
+    color: var(--blue);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+
+  .cap-card h3 {
+    color: var(--ink);
+    font-size: clamp(1.25rem, 1.9vw, 1.5rem);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+  }
+
+  .cap-card p {
+    max-width: 50ch;
+    margin-top: 10px;
+    color: var(--ink-soft);
+    font-size: 14.5px;
+    line-height: 1.66;
+  }
+
+  .cap-card strong,
+  .step-body strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  code {
+    padding: 2px 5px;
+    border: 1px solid var(--hairline-soft);
+    border-radius: 3px;
+    background: var(--paper-deep);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    line-height: 1.4;
+  }
+
+  .cap-also,
+  .compat-foot {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+
+  .cap-also .pixel-bullet,
+  .compat-foot .pixel-bullet {
+    width: 5px;
+    height: 5px;
+    margin-top: 6px;
+  }
+
+  /* ---------- Compatibility ---------- */
+
+  .compat-scroll {
+    overflow-x: auto;
+  }
+
+  .compat-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .compat-table thead th {
+    padding: 0 18px 12px 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .compat-table th:first-child {
+    width: 25%;
+  }
+
+  .compat-table th:nth-child(2) {
+    width: 15%;
+  }
+
+  .compat-table tbody th,
+  .compat-table td {
+    padding: 16px 18px 16px 0;
+    border-top: 1px solid var(--hairline);
+    vertical-align: top;
+  }
+
+  .compat-table tbody th:last-child,
+  .compat-table td:last-child {
+    padding-right: 0;
+  }
+
+  .compat-harness {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .compat-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+  }
+
+  .compat-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    color: var(--ink-soft);
+  }
+
+  .compat-icon :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+
+  .compat-binary code {
+    white-space: nowrap;
+  }
+
+  .compat-note {
+    color: var(--ink-soft);
+    font-size: 14px;
+    line-height: 1.62;
+  }
+
+  /* ---------- Setup ---------- */
+
+  .wing-setup {
+    padding-bottom: clamp(56px, 7vw, 88px);
+  }
+
+  .setup-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    gap: clamp(30px, 5vw, 64px);
+    align-items: start;
+  }
+
+  .setup-intro h2 {
+    margin-top: 16px;
+    color: var(--ink);
+    font-size: clamp(2.2rem, 4.2vw, 3.3rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+
+  .setup-intro > p {
+    max-width: 42ch;
+    margin-top: 20px;
+    color: var(--ink-soft);
+    font-size: 15px;
+    line-height: 1.66;
+  }
+
+  .setup-intro .setup-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .setup-steps {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .setup-step {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 8px 16px;
+    padding: 22px 0 24px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .setup-step:first-child {
+    padding-top: 20px;
+  }
+
+  .step-num {
+    padding-top: 5px;
+    color: var(--blue);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+
+  .step-body h3 {
+    color: var(--ink);
+    font-size: clamp(1.15rem, 1.7vw, 1.35rem);
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.25;
+  }
+
+  .step-body p {
+    max-width: 56ch;
+    margin-top: 8px;
+    color: var(--ink-soft);
+    font-size: 14.5px;
+    line-height: 1.66;
+  }
+
+  .step-body .step-note {
+    max-width: 58ch;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.62;
+  }
+
+  .setup-code {
+    margin: 14px 0 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.7;
+    box-shadow: 3px 3px 0 var(--lift-shadow-strong);
+  }
+
+  .setup-code--slim {
+    padding: 10px 14px;
+    font-size: 11.5px;
+  }
+
+  .step-note code {
+    white-space: nowrap;
+  }
+
+  .setup-code code {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre;
+  }
+
+  /* ---------- Responsive ---------- */
+
+  @media (max-width: 900px) {
+    .wing-hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .wing-hero-kicker {
+      max-width: 28ch;
+    }
+
+    .wing-hero-aside > p:not(.meta) {
+      max-width: 56ch;
+    }
+
+    .setup-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .cap-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .compat-scroll {
+      overflow: visible;
+    }
+
+    .compat-table,
+    .compat-table tbody {
+      display: block;
+    }
+
+    .compat-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .compat-table tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px 14px;
+      padding: 16px 0;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .compat-table tbody th,
+    .compat-table td {
+      display: block;
+      width: auto;
+      padding: 0;
+      border: 0;
+    }
+
+    .compat-binary {
+      justify-self: end;
+    }
+
+    .compat-note {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .wing-hero-meta {
+      font-size: 9.5px;
+      letter-spacing: 0.09em;
+    }
+
+    .wing-hero-title-row {
+      gap: 16px;
+    }
+
+    .wing-hero-icon :global(svg) {
+      width: 76px;
+    }
+
+    .wing-hero-icon::before {
+      top: 7px;
+      right: -7px;
+      bottom: -7px;
+      left: 7px;
+      border-radius: 16px;
+    }
+
+    .section-bar {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      padding-bottom: 16px;
+    }
+
+    .wing-hero-aside > p:not(.meta) {
+      font-size: 15px;
+    }
+
+    .setup-step {
+      grid-template-columns: 30px minmax(0, 1fr);
+      gap: 8px 10px;
+    }
+
+    .setup-code {
+      padding: 12px 13px;
+      font-size: 11.5px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .setup-code code {
+      white-space: pre-wrap;
+    }
+
+    .compat-name {
+      white-space: normal;
+    }
+
+    .step-note code {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .wing-hero-meta {
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+
+    .wing-hero-stamp {
+      white-space: normal;
+    }
+  }
+</style>

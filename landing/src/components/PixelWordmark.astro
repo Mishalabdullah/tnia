@@ -1,0 +1,210 @@
+---
+interface Props {
+  variant?: 'hero' | 'mini';
+  class?: string;
+}
+
+const { variant = 'hero', class: className } = Astro.props;
+const isHero = variant === 'hero';
+
+// Custom pixel letterforms for "tnia" on a 9-row grid.
+const glyphs: Record<string, string[]> = {
+  t: ['..##..', '######', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..', '.####.'],
+  n: ['......', '......', '.####.', '##..##', '##..##', '##..##', '##..##', '##..##', '##..##'],
+  i: ['##', '..', '##', '##', '##', '##', '##', '##', '##'],
+  a: ['......', '......', '.####.', '##..##', '....##', '.#####', '##..##', '##..##', '.#####'],
+};
+
+const layout = [
+  { char: 't', x: 0 },
+  { char: 'n', x: 8 },
+  { char: 'i', x: 16 },
+  { char: 'a', x: 20 },
+];
+
+// The right edge of the "a" breaks away and drifts off as loose pixels.
+const detached = new Set(['a:5:3', 'a:5:4', 'a:5:6', 'a:5:8']);
+
+// Barely-there tonal steps down the letterforms (1 = top, 3 = bottom).
+const rowTones = [1, 1, 1, 2, 2, 2, 3, 3, 3] as const;
+
+type Cell = { x: number; y: number; tone: 1 | 2 | 3 };
+type Tone = 'ink' | 'blue' | 'pale' | 'mute';
+
+const cells: Cell[] = [];
+for (const { char, x: offsetX } of layout) {
+  glyphs[char].forEach((row, y) => {
+    [...row].forEach((pixel, x) => {
+      if (pixel !== '#') return;
+      if (isHero && char === 'a' && detached.has(`${char}:${x}:${y}`)) return;
+      cells.push({ x: offsetX + x, y, tone: rowTones[y] });
+    });
+  });
+}
+
+const scatter: { x: number; y: number; s: number; tone: Tone; o: number; dx: number; dy: number; delay: number }[] = [
+  // Broken off the right edge of the "a"
+  { x: 26.45, y: 3.16, s: 0.68, tone: 'ink', o: 0.94, dx: 2.5, dy: -1.6, delay: 0 },
+  { x: 27.62, y: 4.38, s: 0.52, tone: 'blue', o: 0.95, dx: 3.2, dy: -2.2, delay: -1.4 },
+  { x: 28.76, y: 5.58, s: 0.4, tone: 'ink', o: 0.62, dx: 2.8, dy: 1.6, delay: -2.6 },
+  { x: 29.78, y: 7.18, s: 0.3, tone: 'blue', o: 0.88, dx: 3.4, dy: 1.4, delay: -3.7 },
+  // Lighter dust drifting further out
+  { x: 26.3, y: 6.6, s: 0.44, tone: 'pale', o: 0.95, dx: 2.2, dy: 2.2, delay: -4.1 },
+  { x: 29.42, y: 3.02, s: 0.3, tone: 'blue', o: 0.62, dx: 2.6, dy: -2.4, delay: -5.2 },
+  { x: 30.62, y: 4.92, s: 0.22, tone: 'ink', o: 0.52, dx: 2.2, dy: -1.8, delay: -2.1 },
+  { x: 31.36, y: 6.32, s: 0.2, tone: 'blue', o: 0.68, dx: 1.8, dy: 1.6, delay: -6 },
+  { x: 30.1, y: 8.18, s: 0.26, tone: 'mute', o: 0.95, dx: 2.6, dy: 1.2, delay: -0.8 },
+  { x: 28.36, y: 2.22, s: 0.2, tone: 'pale', o: 0.95, dx: 2, dy: -2, delay: -3 },
+  { x: 31.86, y: 2.86, s: 0.16, tone: 'ink', o: 0.42, dx: 1.4, dy: -1.6, delay: -4.6 },
+  { x: 32.12, y: 8.16, s: 0.18, tone: 'blue', o: 0.52, dx: 1.2, dy: 1.2, delay: -5.6 },
+];
+
+const miniScatter: { x: number; y: number; s: number; tone: Tone; o?: number }[] = [
+  { x: 26.35, y: 1.25, s: 0.8, tone: 'blue' },
+  { x: 27.35, y: 3.5, s: 0.5, tone: 'ink', o: 0.55 },
+  { x: 27.55, y: 6.2, s: 0.38, tone: 'blue', o: 0.55 },
+];
+---
+
+<svg
+  class:list={['pixel-wordmark', `pixel-wordmark--${variant}`, className]}
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox={isHero ? '-0.1 -0.1 33.5 9.6' : '0 0 28 9'}
+  role={isHero ? 'img' : undefined}
+  aria-label={isHero ? 'Tnia' : undefined}
+  aria-hidden={isHero ? undefined : 'true'}
+  focusable="false"
+  shape-rendering="crispEdges"
+>
+  {
+    isHero && (
+      <defs>
+        <g id="tnia-hero-shape">
+          {cells.map((cell) => (
+            <rect x={cell.x} y={cell.y} width="1" height="1" />
+          ))}
+        </g>
+      </defs>
+    )
+  }
+
+  {
+    isHero && (
+      <g aria-hidden="true">
+        <use class="px-extrude-far" href="#tnia-hero-shape" transform="translate(0.34 0.34)" />
+        <use class="px-extrude-near" href="#tnia-hero-shape" transform="translate(0.19 0.19)" />
+      </g>
+    )
+  }
+
+  <g>
+    {
+      isHero
+        ? cells.map((cell) => (
+            <rect class={`px-tone-${cell.tone}`} x={cell.x} y={cell.y} width="1" height="1" />
+          ))
+        : cells.map((cell) => (
+            <rect x={cell.x} y={cell.y} width="1" height="1" fill="currentColor" />
+          ))
+    }
+  </g>
+
+  {
+    isHero
+      ? scatter.map((pixel) => (
+          <rect
+            class={`px-scatter px-scatter--${pixel.tone}`}
+            x={pixel.x}
+            y={pixel.y}
+            width={pixel.s}
+            height={pixel.s}
+            opacity={pixel.o}
+            style={`--dx:${pixel.dx}px; --dy:${pixel.dy}px; --d:${pixel.delay}s`}
+          />
+        ))
+      : miniScatter.map((pixel) => (
+          <rect
+            class={`px-scatter--${pixel.tone}`}
+            x={pixel.x}
+            y={pixel.y}
+            width={pixel.s}
+            height={pixel.s}
+            opacity={pixel.o ?? 1}
+          />
+        ))
+  }
+</svg>
+
+<style>
+  .pixel-wordmark {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .pixel-wordmark--hero {
+    width: 100%;
+    height: auto;
+  }
+
+  .pixel-wordmark--mini {
+    width: auto;
+    height: 20px;
+  }
+
+  .px-tone-1 {
+    fill: var(--px-cell-1);
+  }
+
+  .px-tone-2 {
+    fill: var(--px-cell-2);
+  }
+
+  .px-tone-3 {
+    fill: var(--px-cell-3);
+  }
+
+  .px-extrude-far {
+    fill: var(--px-extrude-far);
+  }
+
+  .px-extrude-near {
+    fill: var(--px-extrude-near);
+  }
+
+  .px-scatter--ink {
+    fill: var(--px-scatter-ink);
+  }
+
+  .px-scatter--blue {
+    fill: var(--px-scatter-blue);
+  }
+
+  .px-scatter--pale {
+    fill: var(--px-scatter-pale);
+  }
+
+  .px-scatter--mute {
+    fill: var(--px-scatter-mute);
+  }
+
+  .px-scatter {
+    shape-rendering: geometricPrecision;
+    animation: px-drift 6.5s ease-in-out infinite alternate;
+    animation-delay: var(--d, 0s);
+  }
+
+  @keyframes px-drift {
+    from {
+      transform: translate(0, 0);
+    }
+    to {
+      transform: translate(var(--dx, 2px), var(--dy, -2px));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .px-scatter {
+      animation: none;
+    }
+  }
+</style>
