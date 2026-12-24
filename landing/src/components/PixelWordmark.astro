@@ -29,7 +29,7 @@ const layout = [
 const detached = new Set(['a:5:3', 'a:5:4', 'a:5:6', 'a:5:8']);
 
 type Cell = { x: number; y: number };
-type PixelStyle = 'solid' | 'hatch' | 'hollow';
+type Tone = 'ink' | 'blue' | 'muted' | 'hollow' | 'hatch';
 
 const cells: Cell[] = [];
 for (const { char, x: offsetX } of layout) {
@@ -46,31 +46,31 @@ const scatter: {
   x: number;
   y: number;
   s: number;
-  style: PixelStyle;
+  tone: Tone;
   dx: number;
   dy: number;
   delay: number;
 }[] = [
   // Broken off the right edge of the "a"
-  { x: 26.45, y: 3.16, s: 0.68, style: 'solid', dx: 2.5, dy: -1.6, delay: 0 },
-  { x: 27.62, y: 4.38, s: 0.52, style: 'hatch', dx: 3.2, dy: -2.2, delay: -1.4 },
-  { x: 28.76, y: 5.58, s: 0.4, style: 'solid', dx: 2.8, dy: 1.6, delay: -2.6 },
-  { x: 29.78, y: 7.18, s: 0.3, style: 'hatch', dx: 3.4, dy: 1.4, delay: -3.7 },
+  { x: 26.45, y: 3.16, s: 0.68, tone: 'blue', dx: 2.5, dy: -1.6, delay: 0 },
+  { x: 27.62, y: 4.38, s: 0.52, tone: 'hatch', dx: 3.2, dy: -2.2, delay: -1.4 },
+  { x: 28.76, y: 5.58, s: 0.4, tone: 'ink', dx: 2.8, dy: 1.6, delay: -2.6 },
+  { x: 29.78, y: 7.18, s: 0.3, tone: 'blue', dx: 3.4, dy: 1.4, delay: -3.7 },
   // Lighter dust drifting further out
-  { x: 26.3, y: 6.6, s: 0.44, style: 'hollow', dx: 2.2, dy: 2.2, delay: -4.1 },
-  { x: 29.42, y: 3.02, s: 0.3, style: 'hollow', dx: 2.6, dy: -2.4, delay: -5.2 },
-  { x: 30.62, y: 4.92, s: 0.22, style: 'solid', dx: 2.2, dy: -1.8, delay: -2.1 },
-  { x: 31.36, y: 6.32, s: 0.2, style: 'hatch', dx: 1.8, dy: 1.6, delay: -6 },
-  { x: 30.1, y: 8.18, s: 0.26, style: 'hollow', dx: 2.6, dy: 1.2, delay: -0.8 },
-  { x: 28.36, y: 2.22, s: 0.2, style: 'hollow', dx: 2, dy: -2, delay: -3 },
-  { x: 31.86, y: 2.86, s: 0.16, style: 'solid', dx: 1.4, dy: -1.6, delay: -4.6 },
-  { x: 32.12, y: 8.16, s: 0.18, style: 'hatch', dx: 1.2, dy: 1.2, delay: -5.6 },
+  { x: 26.3, y: 6.6, s: 0.44, tone: 'hollow', dx: 2.2, dy: 2.2, delay: -4.1 },
+  { x: 29.42, y: 3.02, s: 0.3, tone: 'blue', dx: 2.6, dy: -2.4, delay: -5.2 },
+  { x: 30.62, y: 4.92, s: 0.22, tone: 'muted', dx: 2.2, dy: -1.8, delay: -2.1 },
+  { x: 31.36, y: 6.32, s: 0.2, tone: 'hatch', dx: 1.8, dy: 1.6, delay: -6 },
+  { x: 30.1, y: 8.18, s: 0.26, tone: 'muted', dx: 2.6, dy: 1.2, delay: -0.8 },
+  { x: 28.36, y: 2.22, s: 0.2, tone: 'hollow', dx: 2, dy: -2, delay: -3 },
+  { x: 31.86, y: 2.86, s: 0.16, tone: 'ink', dx: 1.4, dy: -1.6, delay: -4.6 },
+  { x: 32.12, y: 8.16, s: 0.18, tone: 'blue', dx: 1.2, dy: 1.2, delay: -5.6 },
 ];
 
-const miniScatter: { x: number; y: number; s: number; style: 'solid' | 'hollow' }[] = [
-  { x: 26.35, y: 1.25, s: 0.8, style: 'solid' },
-  { x: 27.35, y: 3.5, s: 0.5, style: 'hollow' },
-  { x: 27.55, y: 6.2, s: 0.38, style: 'solid' },
+const miniScatter: { x: number; y: number; s: number; tone: 'blue' | 'hollow' | 'ink' }[] = [
+  { x: 26.35, y: 1.25, s: 0.8, tone: 'blue' },
+  { x: 27.35, y: 3.5, s: 0.5, tone: 'hollow' },
+  { x: 27.55, y: 6.2, s: 0.38, tone: 'ink' },
 ];
 ---
 
@@ -121,18 +121,18 @@ const miniScatter: { x: number; y: number; s: number; style: 'solid' | 'hollow' 
     isHero
       ? scatter.map((pixel) => (
           <rect
-            class:list={['px-scatter', `px-${pixel.style}`]}
+            class:list={['px-scatter', `px-tone-${pixel.tone}`]}
             x={pixel.x}
             y={pixel.y}
             width={pixel.s}
             height={pixel.s}
-            fill={pixel.style === 'hatch' ? `url(#${hatchId})` : undefined}
+            fill={pixel.tone === 'hatch' ? `url(#${hatchId})` : undefined}
             style={`--dx:${pixel.dx}px; --dy:${pixel.dy}px; --d:${pixel.delay}s`}
           />
         ))
       : miniScatter.map((pixel) => (
           <rect
-            class:list={[`px-${pixel.style}`]}
+            class:list={[`px-tone-${pixel.tone}`]}
             x={pixel.x}
             y={pixel.y}
             width={pixel.s}
@@ -163,28 +163,51 @@ const miniScatter: { x: number; y: number; s: number; style: 'solid' | 'hollow' 
   }
 
   .px-extrude-near {
-    fill: var(--ink);
+    fill: var(--blue);
   }
 
   .px-hatch-line {
     fill: none;
-    stroke: var(--ink);
+    stroke: var(--blue);
     stroke-width: 0.11;
+    stroke-opacity: 0.62;
   }
 
-  .px-solid {
+  .px-extrude-far {
+    opacity: 0.9;
+  }
+
+  .px-tone-blue {
+    fill: var(--blue);
+  }
+
+  .px-tone-ink {
     fill: var(--ink);
   }
 
-  .px-hollow {
+  .px-tone-muted {
+    fill: var(--muted);
+  }
+
+  .px-tone-hollow {
     fill: var(--paper);
     stroke: var(--ink);
     stroke-width: 0.09;
     shape-rendering: geometricPrecision;
   }
 
-  .px-hatch {
+  .px-tone-hatch {
     shape-rendering: geometricPrecision;
+  }
+
+  .pixel-wordmark--mini .px-tone-hollow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 0.12;
+  }
+
+  .pixel-wordmark--mini .px-tone-ink {
+    fill: currentColor;
   }
 
   .px-scatter {

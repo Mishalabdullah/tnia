@@ -6,6 +6,7 @@ import WingMark from '../components/WingMark.astro';
 import WingPreview from '../components/WingPreview.astro';
 import ProviderIcon from '../components/ProviderIcon.astro';
 import ChartDemo from '../components/ChartDemo.astro';
+import ProjectDemo from '../components/ProjectDemo.astro';
 ---
 
 <Layout
@@ -19,22 +20,23 @@ import ChartDemo from '../components/ChartDemo.astro';
     <section class="w-hero" aria-labelledby="wing-title">
       <div class="wrap w-hero-grid">
         <div class="w-hero-copy">
-          <h1 id="wing-title">Wing</h1>
+          <div class="w-title-row">
+            <WingMark size={108} idPrefix="wing-page-hero" decorative class="w-hero-mark" />
+            <h1 id="wing-title">Wing</h1>
+          </div>
           <p class="w-lead">One chat window for the AI CLIs you already sign in to on your Mac.</p>
+        </div>
+
+        <div class="w-hero-side">
           <p class="w-intro">
             A macOS desktop chat that launches the CLI harnesses installed on your Mac, reuses their existing
             sign-ins, and keeps conversations chat only. No models to download or manage.
           </p>
           <div class="w-actions">
-            <a class="btn" href="#wing-preview">Try the live preview</a>
+            <a class="btn" href="#wing-preview">Try the live preview <span class="btn-arrow" aria-hidden="true">↓</span></a>
             <a class="link" href="#setup">Set up Wing</a>
           </div>
-          <p class="w-avail">In studio for macOS. Source build only.</p>
-        </div>
-
-        <div class="w-hero-art" aria-hidden="true">
-          <WingMark size={176} idPrefix="wing-page-hero" decorative inverse />
-          <p>Wing for macOS</p>
+          <p class="w-avail">In development for macOS. Source build only.</p>
         </div>
       </div>
     </section>
@@ -56,7 +58,7 @@ import ChartDemo from '../components/ChartDemo.astro';
     <section id="compatibility" class="w-clis" aria-labelledby="clis-title">
       <div class="wrap w-clis-grid">
         <div class="w-clis-head">
-          <h2 id="clis-title">Bring the harnesses you already sign in to.</h2>
+          <h2 id="clis-title">Supported CLIs</h2>
           <p>
             Wing finds each CLI on your Mac and connects in Settings. If a binary is not found, enter its
             absolute executable path and try again.
@@ -146,9 +148,12 @@ import ChartDemo from '../components/ChartDemo.astro';
 
     <section class="w-bounds" aria-labelledby="bounds-title">
       <div class="wrap w-bounds-grid">
-        <h2 id="bounds-title">A place to think. Not a place to edit.</h2>
+        <h2 id="bounds-title">Plan without changing files.</h2>
         <div class="w-bounds-body">
-          <p>Wing is built for the conversation before the change: outline an approach, weigh options, and check your reasoning.</p>
+          <p>
+            Ask what a major dependency upgrade would touch, or how to sequence a migration. Wing is built for
+            the conversation before the change: outline an approach, weigh options, and check your reasoning.
+          </p>
           <dl class="w-bounds-list">
             <div>
               <dt>Chat-only start</dt>
@@ -171,30 +176,13 @@ import ChartDemo from '../components/ChartDemo.astro';
       <div class="wrap w-organize-grid">
         <div class="w-organize-head">
           <h2 id="organize-title">Projects hold the threads. Search finds them.</h2>
-          <p>Keep related chats together in projects and subprojects, and find any thread again from the sidebar or search.</p>
+          <p>
+            Keep related chats together in projects and subprojects, then find a thread by title, project, or
+            provider. Try the sample workspace: search with ⌘K or Ctrl K, switch chats, or collapse a
+            project.
+          </p>
         </div>
-
-        <dl class="w-ops">
-          <div>
-            <dt>New project</dt>
-            <dd>Create a project from the plus beside Projects; rename it, choose an icon, or nest a subproject inside it.</dd>
-          </div>
-          <div>
-            <dt>Move a chat</dt>
-            <dd>Drag a chat onto a project or back to Chats, or use its Move chat button. Deleting a project moves its chats and subprojects up one level.</dd>
-          </div>
-          <div>
-            <dt>Start in context</dt>
-            <dd>Use the plus beside a project to begin a chat inside it. The main New chat button uses the project you are in; the plus beside Chats starts outside any project.</dd>
-          </div>
-          <div>
-            <dt>Find and recall</dt>
-            <dd>
-              Press <kbd class="kbd">⌘</kbd><kbd class="kbd">K</kbd> to search chats by title, project, or
-              provider, or <kbd class="kbd">?</kbd> outside a text box for the shortcut guide.
-            </dd>
-          </div>
-        </dl>
+        <ProjectDemo />
       </div>
     </section>
 
@@ -204,8 +192,9 @@ import ChartDemo from '../components/ChartDemo.astro';
           <h2 id="data-title">Local by default.</h2>
           <p>
             Wing saves projects, transcripts, drafts, connections, and model choices in <code>tnia.sqlite</code>
-            in the desktop app’s data folder. The database stays on your Mac, and there is no Wing account to
-            sign in to.
+            in the desktop app’s data folder. That database stays on your Mac, and there is no Wing account to
+            sign in to. When you send a message, the connected CLI talks to its provider under its own sign-in;
+            Wing does not proxy or host the conversation.
           </p>
         </div>
 
@@ -215,12 +204,25 @@ import ChartDemo from '../components/ChartDemo.astro';
             <dd>Each CLI continues to manage its own credentials and session history.</dd>
           </div>
           <div>
+            <dt>Messages go through your CLIs</dt>
+            <dd>
+              Connected CLIs communicate directly with their providers using those sign-ins. Wing stores the
+              workspace locally and runs no server of its own.
+            </dd>
+          </div>
+          <div>
             <dt>Chats from earlier sessions</dt>
-            <dd>Continuing a chat that predates a Wing update starts a new CLI session with recent messages as context. The full transcript stays in Wing.</dd>
+            <dd>
+              Continuing a chat that predates a Wing update starts a new CLI session with recent messages as
+              context. The full transcript stays in Wing.
+            </dd>
           </div>
           <div>
             <dt>Saved with the workspace</dt>
-            <dd>Unsent drafts, connections, and selected models are saved on this device, so they are waiting when you return.</dd>
+            <dd>
+              Unsent drafts, connections, and selected models are saved on this device, so they are waiting when
+              you return.
+            </dd>
           </div>
         </dl>
       </div>
@@ -231,9 +233,9 @@ import ChartDemo from '../components/ChartDemo.astro';
         <div class="w-setup-head">
           <h2 id="setup-title">Run Wing from an existing copy.</h2>
           <p>
-            Wing is in studio. There is no public app download or public repository link on this site: running
-            the macOS app from source requires access to an existing copy of this repository, plus Node.js and
-            Tauri’s macOS build prerequisites.
+            Wing is in development. There is no public app download or public repository link on this site:
+            running the macOS app from source requires access to an existing copy of this repository, plus
+            Node.js and Tauri’s macOS build prerequisites.
           </p>
         </div>
 
@@ -278,43 +280,62 @@ npm run tauri dev</code></pre>
   /* ---------- Opening ---------- */
 
   .w-hero {
-    padding: 32px 0 56px;
+    padding: 26px 0 30px;
   }
 
   .w-hero-grid {
     display: grid;
-    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
-    column-gap: clamp(20px, 2.3vw, 28px);
-    align-items: stretch;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: clamp(28px, 5vw, 72px);
+    align-items: end;
   }
 
   .w-hero-copy {
-    padding-top: clamp(6px, 1.8vw, 22px);
+    min-width: 0;
+  }
+
+  .w-title-row {
+    display: flex;
+    align-items: center;
+    gap: clamp(14px, 1.8vw, 22px);
+  }
+
+  .w-hero-mark {
+    flex: 0 0 auto;
+    width: clamp(80px, 8vw, 108px);
+    height: auto;
+    aspect-ratio: 1;
   }
 
   .w-hero-copy h1 {
     color: var(--ink);
-    font-size: clamp(5rem, 11vw, 9.5rem);
+    font-size: clamp(4.5rem, 10vw, 8.5rem);
     font-weight: 700;
     letter-spacing: -0.06em;
-    line-height: 0.86;
+    line-height: 0.84;
   }
 
   .w-lead {
     max-width: 20ch;
-    margin-top: clamp(24px, 3vw, 36px);
+    margin-top: clamp(18px, 2vw, 24px);
     color: var(--ink);
-    font-size: clamp(1.5rem, 2.5vw, 2.3rem);
+    font-size: clamp(1.4rem, 2.4vw, 2.15rem);
     font-weight: 500;
     letter-spacing: -0.03em;
     line-height: 1.12;
     text-wrap: balance;
   }
 
+  .w-hero-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-bottom: 2px;
+  }
+
   .w-intro {
     max-width: 46ch;
-    margin-top: 20px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
@@ -324,46 +345,20 @@ npm run tauri dev</code></pre>
     align-items: center;
     flex-wrap: wrap;
     gap: 14px 24px;
-    margin-top: 26px;
+    margin-top: 22px;
   }
 
   .w-avail {
-    margin-top: 18px;
-    color: var(--ink);
+    margin-top: 14px;
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.5;
-  }
-
-  .w-hero-art {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 48px;
-    min-height: 420px;
-    padding: clamp(20px, 2.6vw, 32px);
-    background: var(--ink);
-    color: var(--paper);
-  }
-
-  .w-hero-art :global(svg) {
-    width: clamp(120px, 13vw, 176px);
-    height: auto;
-    aspect-ratio: 1;
-    border-radius: clamp(24px, 2.8vw, 38px);
-  }
-
-  .w-hero-art p {
-    color: var(--paper);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.4;
   }
 
   /* ---------- Full interactive demo ---------- */
 
   .w-demo {
-    padding: 12px 0 clamp(56px, 7vw, 96px);
+    padding: 0 0 clamp(56px, 7vw, 96px);
   }
 
   .w-demo-head {
@@ -371,7 +366,7 @@ npm run tauri dev</code></pre>
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     column-gap: clamp(28px, 5vw, 80px);
     align-items: start;
-    padding-bottom: 28px;
+    padding-bottom: 20px;
   }
 
   .w-demo-head h2 {
@@ -387,7 +382,7 @@ npm run tauri dev</code></pre>
   .w-demo-head p {
     max-width: 50ch;
     padding-top: 5px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
@@ -396,8 +391,8 @@ npm run tauri dev</code></pre>
 
   .w-clis {
     padding: clamp(56px, 7vw, 96px) 0;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
   }
 
   .w-clis-grid {
@@ -420,7 +415,7 @@ npm run tauri dev</code></pre>
   .w-clis-head p {
     max-width: 32ch;
     margin-top: 18px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 15.5px;
     line-height: 1.6;
   }
@@ -437,8 +432,8 @@ npm run tauri dev</code></pre>
 
   .w-table thead th {
     padding: 0 16px 12px 0;
-    border-bottom: 1px solid var(--ink);
-    color: var(--ink);
+    border-bottom: 1px solid var(--hairline-strong);
+    color: var(--muted);
     font-size: 13px;
     font-weight: 500;
     line-height: 1.4;
@@ -456,8 +451,8 @@ npm run tauri dev</code></pre>
   .w-table tbody th,
   .w-table tbody td {
     padding: 18px 16px 18px 0;
-    border-bottom: 1px solid var(--ink);
-    color: var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
+    color: var(--ink-soft);
     font-size: 14.5px;
     font-weight: 400;
     line-height: 1.55;
@@ -528,7 +523,7 @@ npm run tauri dev</code></pre>
   .w-charts-copy p {
     max-width: 36ch;
     margin-top: 20px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
@@ -537,8 +532,8 @@ npm run tauri dev</code></pre>
 
   .w-bounds {
     padding: clamp(56px, 7vw, 96px) 0;
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--inverse-bg);
+    color: var(--inverse-fg);
   }
 
   .w-bounds-grid {
@@ -549,8 +544,8 @@ npm run tauri dev</code></pre>
   }
 
   .w-bounds-grid h2 {
-    max-width: 9ch;
-    color: var(--paper);
+    max-width: 13ch;
+    color: var(--inverse-fg);
     font-size: clamp(2.4rem, 5vw, 4.75rem);
     font-weight: 700;
     letter-spacing: -0.045em;
@@ -560,14 +555,14 @@ npm run tauri dev</code></pre>
 
   .w-bounds-body > p {
     max-width: 40ch;
-    color: var(--paper);
+    color: var(--inverse-muted);
     font-size: 16px;
     line-height: 1.6;
   }
 
   .w-bounds-list {
     margin-top: 28px;
-    border-top: 1px solid var(--paper);
+    border-top: 1px solid var(--inverse-hairline);
   }
 
   .w-bounds-list > div {
@@ -575,18 +570,18 @@ npm run tauri dev</code></pre>
     grid-template-columns: 160px minmax(0, 1fr);
     column-gap: 20px;
     padding: 15px 0;
-    border-bottom: 1px solid var(--paper);
+    border-bottom: 1px solid var(--inverse-hairline);
   }
 
   .w-bounds-list dt {
-    color: var(--paper);
+    color: var(--inverse-fg);
     font-size: 15px;
     font-weight: 600;
     line-height: 1.5;
   }
 
   .w-bounds-list dd {
-    color: var(--paper);
+    color: var(--inverse-muted);
     font-size: 15px;
     line-height: 1.55;
   }
@@ -600,7 +595,7 @@ npm run tauri dev</code></pre>
   .w-organize-grid {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    column-gap: clamp(28px, 6vw, 96px);
+    column-gap: clamp(28px, 5vw, 80px);
     align-items: start;
   }
 
@@ -617,66 +612,17 @@ npm run tauri dev</code></pre>
   .w-organize-head p {
     max-width: 34ch;
     margin-top: 18px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
-  }
-
-  .w-ops {
-    border-top: 1px solid var(--ink);
-  }
-
-  .w-ops > div {
-    display: grid;
-    grid-template-columns: 160px minmax(0, 1fr);
-    column-gap: 20px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--ink);
-  }
-
-  .w-ops dt {
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.5;
-  }
-
-  .w-ops dd {
-    color: var(--ink);
-    font-size: 15px;
-    line-height: 1.6;
-  }
-
-  .kbd {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 23px;
-    height: 23px;
-    padding: 0 6px;
-    border: 1px solid var(--ink);
-    border-bottom-width: 2px;
-    border-radius: 4px;
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
-    vertical-align: -2px;
-    white-space: nowrap;
-  }
-
-  .kbd + .kbd {
-    margin-left: 2px;
   }
 
   /* ---------- Storage / privacy ---------- */
 
   .w-data {
     padding: clamp(56px, 7vw, 96px) 0;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
   }
 
   .w-data-grid {
@@ -697,15 +643,15 @@ npm run tauri dev</code></pre>
   }
 
   .w-data-head p {
-    max-width: 38ch;
+    max-width: 44ch;
     margin-top: 20px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
 
   .w-data-list {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
   }
 
   .w-data-list > div {
@@ -713,7 +659,7 @@ npm run tauri dev</code></pre>
     grid-template-columns: 190px minmax(0, 1fr);
     column-gap: 20px;
     padding: 16px 0;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
   }
 
   .w-data-list dt {
@@ -724,7 +670,7 @@ npm run tauri dev</code></pre>
   }
 
   .w-data-list dd {
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 15px;
     line-height: 1.6;
   }
@@ -755,13 +701,13 @@ npm run tauri dev</code></pre>
   .w-setup-head p {
     max-width: 38ch;
     margin-top: 20px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
 
   .w-steps {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
     counter-reset: step;
   }
 
@@ -771,13 +717,13 @@ npm run tauri dev</code></pre>
     column-gap: 12px;
     row-gap: 8px;
     padding: 22px 0 24px;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
     counter-increment: step;
   }
 
   .w-steps > li::before {
     content: counter(step);
-    color: var(--ink);
+    color: var(--blue);
     font-size: 14px;
     font-weight: 600;
     line-height: 1.7;
@@ -798,14 +744,14 @@ npm run tauri dev</code></pre>
 
   .w-steps p {
     max-width: 54ch;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 15px;
     line-height: 1.6;
   }
 
   .w-steps .w-fine {
     max-width: 56ch;
-    color: var(--ink);
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.55;
   }
@@ -818,8 +764,9 @@ npm run tauri dev</code></pre>
     margin: 2px 0;
     padding: 14px 16px;
     overflow-x: auto;
-    border: 1px solid var(--ink);
-    background: var(--paper);
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    background: var(--surface);
     color: var(--ink);
     font-family: var(--font-mono);
     font-size: 12px;
@@ -835,35 +782,24 @@ npm run tauri dev</code></pre>
 
   @media (max-width: 960px) {
     .w-hero {
-      padding: 24px 0 44px;
+      padding: 22px 0 28px;
     }
 
     .w-hero-grid {
       grid-template-columns: minmax(0, 1fr);
-      row-gap: 24px;
-    }
-
-    .w-hero-copy {
-      padding-top: 0;
+      row-gap: 22px;
     }
 
     .w-hero-copy h1 {
-      font-size: clamp(4.75rem, 20vw, 8rem);
+      font-size: clamp(4.5rem, 19vw, 7.5rem);
     }
 
-    .w-hero-art {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: 20px;
-      min-height: 0;
-      height: 200px;
-      padding: 22px;
+    .w-hero-mark {
+      width: 88px;
     }
 
-    .w-hero-art :global(svg) {
-      width: 104px;
-      border-radius: 22px;
+    .w-intro {
+      max-width: 54ch;
     }
 
     .w-demo-head,
@@ -878,11 +814,15 @@ npm run tauri dev</code></pre>
     }
 
     .w-demo-head {
-      padding-bottom: 22px;
+      padding-bottom: 18px;
     }
 
     .w-demo-head p {
       padding-top: 0;
+    }
+
+    .w-data-head p {
+      max-width: 54ch;
     }
   }
 
@@ -914,7 +854,7 @@ npm run tauri dev</code></pre>
       align-items: center;
       gap: 8px 14px;
       padding: 16px 0;
-      border-bottom: 1px solid var(--ink);
+      border-bottom: 1px solid var(--hairline-soft);
     }
 
     .w-table tbody th,
@@ -939,27 +879,24 @@ npm run tauri dev</code></pre>
   }
 
   @media (max-width: 560px) {
+    .w-title-row {
+      gap: 12px;
+    }
+
+    .w-hero-mark {
+      width: 68px;
+    }
+
     .w-hero-copy h1 {
-      font-size: clamp(4.5rem, 22vw, 6rem);
+      font-size: clamp(4rem, 19vw, 5.5rem);
     }
 
     .w-lead {
-      margin-top: 20px;
-      font-size: clamp(1.4rem, 6.2vw, 1.9rem);
-    }
-
-    .w-hero-art {
-      height: 168px;
-      padding: 18px;
-    }
-
-    .w-hero-art :global(svg) {
-      width: 88px;
-      border-radius: 19px;
+      margin-top: 18px;
+      font-size: clamp(1.35rem, 6vw, 1.8rem);
     }
 
     .w-bounds-list > div,
-    .w-ops > div,
     .w-data-list > div {
       grid-template-columns: minmax(0, 1fr);
       row-gap: 4px;

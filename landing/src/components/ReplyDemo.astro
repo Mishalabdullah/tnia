@@ -45,8 +45,10 @@
 
 <style>
   .reply {
-    border: 1px solid var(--ink);
-    background: var(--paper);
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: var(--surface);
   }
 
   .reply-top {
@@ -54,11 +56,15 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px 20px;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
     background: var(--paper);
-    color: var(--ink);
+    color: var(--muted);
     font-size: 12.5px;
     line-height: 1.4;
+  }
+
+  .reply-top > span:last-child {
+    color: var(--muted-soft);
   }
 
   .turn {
@@ -69,11 +75,11 @@
   }
 
   .turn + .turn {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline-soft);
   }
 
   .who {
-    color: var(--ink);
+    color: var(--muted);
     font-size: 13px;
     font-weight: 500;
     line-height: 1.7;
@@ -93,7 +99,7 @@
 
   .lead {
     max-width: 48ch;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 15px;
     line-height: 1.6;
   }
@@ -101,12 +107,12 @@
   .control {
     margin-top: 20px;
     padding-top: 16px;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
   }
 
   .control-top {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
   }
@@ -118,10 +124,15 @@
   }
 
   .control-top output {
-    color: var(--ink);
-    font-size: 14px;
+    padding: 1px 9px;
+    border: 1px solid var(--blue-line);
+    border-radius: 999px;
+    background: var(--blue-wash);
+    color: var(--blue);
+    font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    line-height: 1.5;
   }
 
   .control input[type="range"] {
@@ -136,17 +147,23 @@
     border-radius: 0;
     background: transparent;
     cursor: pointer;
+    --fill: 39.13%;
   }
 
   .control input[type="range"]:focus-visible {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--blue);
     outline-offset: 4px;
   }
 
   .control input[type="range"]::-webkit-slider-runnable-track {
     width: 100%;
-    height: 2px;
-    background: var(--ink);
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--blue) 0 var(--fill),
+      var(--hairline-strong) var(--fill) 100%
+    );
   }
 
   .control input[type="range"]::-webkit-slider-thumb {
@@ -154,34 +171,42 @@
     appearance: none;
     width: 18px;
     height: 18px;
-    margin-top: -8px;
-    border: 2px solid var(--paper);
+    margin-top: -7px;
+    border: 0;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--blue);
+    transition: transform 120ms ease;
+  }
+
+  .control input[type="range"]:hover::-webkit-slider-thumb,
+  .control input[type="range"]:active::-webkit-slider-thumb {
+    transform: scale(1.1);
   }
 
   .control input[type="range"]::-moz-range-track {
-    height: 2px;
-    background: var(--ink);
+    height: 4px;
+    border-radius: 999px;
+    background: var(--hairline-strong);
   }
 
   .control input[type="range"]::-moz-range-progress {
-    height: 2px;
-    background: var(--ink);
+    height: 4px;
+    border-radius: 999px;
+    background: var(--blue);
   }
 
   .control input[type="range"]::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--paper);
+    width: 18px;
+    height: 18px;
+    border: 0;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--blue);
   }
 
   .control-ends {
     display: flex;
     justify-content: space-between;
-    color: var(--ink);
+    color: var(--muted-soft);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -195,18 +220,20 @@
     gap: 4px 16px;
     margin-top: 16px;
     padding: 12px 14px;
-    background: var(--ink);
-    color: var(--paper);
+    border: 1px solid var(--hairline);
+    border-left: 3px solid var(--blue);
+    border-radius: 6px;
+    background: var(--paper);
   }
 
   .result-label {
-    color: var(--paper);
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.4;
   }
 
   .result strong {
-    color: var(--paper);
+    color: var(--blue);
     font-size: clamp(1.25rem, 2.2vw, 1.6rem);
     font-weight: 700;
     letter-spacing: -0.02em;
@@ -216,7 +243,7 @@
 
   .assumption {
     margin-top: 10px;
-    color: var(--ink);
+    color: var(--muted-soft);
     font-size: 12.5px;
     line-height: 1.45;
   }
@@ -270,7 +297,12 @@
     const update = () => {
       if (!range || !countOutput || !resultOutput) return;
       const repositories = Number(range.value);
+      const min = Number(range.min);
+      const max = Number(range.max);
       const totalMinutes = repositories * minutesPerRepository;
+      const fill = ((repositories - min) / (max - min)) * 100;
+
+      range.style.setProperty('--fill', `${fill}%`);
       countOutput.textContent = String(repositories);
       resultOutput.textContent = formatWeek(totalMinutes);
       range.setAttribute(

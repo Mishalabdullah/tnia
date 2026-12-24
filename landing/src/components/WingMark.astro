@@ -1,18 +1,19 @@
 ---
 interface Props {
   size?: number;
+  idPrefix?: string;
   class?: string;
   decorative?: boolean;
-  inverse?: boolean;
 }
 
-const { size = 32, class: className, decorative = false, inverse = false } = Astro.props;
-const uid = Math.random().toString(36).slice(2, 8);
-const hatchId = `wing-mark-hatch-${uid}`;
+const { size = 32, idPrefix = 'wing', class: className, decorative = false } = Astro.props;
+const ink = `${idPrefix}-ink`;
+const paper = `${idPrefix}-paper`;
+const wing = `${idPrefix}-wing`;
 ---
 
 <svg
-  class:list={['wing-mark', { 'wing-mark--inverse': inverse }, className]}
+  class={className}
   xmlns="http://www.w3.org/2000/svg"
   width={size}
   height={size}
@@ -21,53 +22,26 @@ const hatchId = `wing-mark-hatch-${uid}`;
   aria-label={decorative ? undefined : 'Wing'}
   aria-hidden={decorative ? 'true' : undefined}
   focusable="false"
-  fill="none"
 >
   <defs>
-    <pattern id={hatchId} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <path class="wm-hatch-line" d="M0 0V14" />
-    </pattern>
+    <linearGradient id={ink} x2=".35" y2="1">
+      <stop stop-color="#222c49" />
+      <stop offset="1" stop-color="#0b1021" />
+    </linearGradient>
+    <linearGradient id={paper} x2=".75" y2="1">
+      <stop stop-color="#fff" />
+      <stop offset="1" stop-color="#c9deff" />
+    </linearGradient>
+    <linearGradient id={wing} x1="1" y1="0" x2=".2" y2="1">
+      <stop stop-color="#87d5ff" />
+      <stop offset=".55" stop-color="#578aff" />
+      <stop offset="1" stop-color="#6356fa" />
+    </linearGradient>
   </defs>
-  <rect class="wm-tile" x="8" y="8" width="240" height="240" rx="54" />
-  <path class="wm-line" d="M50 89l62 7 26 36-36 20z" />
-  <path class="wm-solid" d="M102 152 44 89Q37 81 49 82l50 4q10 1 14 12l13 36z" />
-  <path class="wm-hatch" fill={`url(#${hatchId})`} d="m94 190 44-61 41-8-38 59q-5 8-15 9z" />
-  <path class="wm-solid" d="M58 194 151 84q6-7 16-10l46-13q8-2 3 5l-76 113q-5 8-15 9l-64 10q-7 1-3-4Z" />
+  <rect x="10" y="10" width="236" height="236" rx="54" fill={`url(#${ink})`} stroke="#49526c" />
+  <path fill="#829fed" d="M50 89l62 7 26 36-36 20z" />
+  <path fill={`url(#${paper})`} d="M102 152 44 89Q37 81 49 82l50 4q10 1 14 12l13 36z" />
+  <path fill="#3944c4" d="m94 190 44-61 41-8-38 59q-5 8-15 9z" />
+  <path fill={`url(#${wing})`} d="M58 194 151 84q6-7 16-10l46-13q8-2 3 5l-76 113q-5 8-15 9l-64 10q-7 1-3-4Z" />
+  <path fill="#b1eaff" opacity=".52" d="m58 194 93-110q6-7 16-10l46-13q8-2 3 5z" />
 </svg>
-
-<style>
-  .wing-mark {
-    --wm-tile: var(--ink);
-    --wm-fg: var(--paper);
-    flex: 0 0 auto;
-    overflow: visible;
-  }
-
-  .wing-mark--inverse {
-    --wm-tile: var(--paper);
-    --wm-fg: var(--ink);
-  }
-
-  .wm-tile {
-    fill: var(--wm-tile);
-    stroke: var(--wm-fg);
-    stroke-width: 6;
-  }
-
-  .wm-solid {
-    fill: var(--wm-fg);
-  }
-
-  .wm-line {
-    fill: none;
-    stroke: var(--wm-fg);
-    stroke-width: 7;
-    stroke-linejoin: round;
-  }
-
-  .wm-hatch-line {
-    fill: none;
-    stroke: var(--wm-fg);
-    stroke-width: 6;
-  }
-</style>

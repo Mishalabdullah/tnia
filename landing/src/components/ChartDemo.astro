@@ -112,9 +112,9 @@
 <style>
   .chart {
     padding: clamp(16px, 2.2vw, 22px);
-    border: 1px solid var(--ink);
+    border: 1px solid var(--hairline);
     border-radius: 12px;
-    background: var(--paper);
+    background: var(--surface);
     color: var(--ink);
     font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
     text-align: left;
@@ -129,7 +129,7 @@
   }
 
   .chart-label {
-    color: var(--ink);
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.4;
   }
@@ -148,7 +148,7 @@
     flex: 0 0 auto;
     gap: 2px;
     padding: 2px;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--hairline-strong);
     border-radius: 999px;
     background: var(--paper);
   }
@@ -159,7 +159,7 @@
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: var(--ink);
+    color: var(--ink-soft);
     font: inherit;
     font-size: 12.5px;
     font-weight: 500;
@@ -171,17 +171,17 @@
   }
 
   .chart-switch button:hover {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--blue-wash);
+    color: var(--blue);
   }
 
   .chart-switch button[aria-pressed="true"] {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--blue);
+    color: var(--on-accent);
   }
 
   .chart-switch button:focus-visible {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--blue);
     outline-offset: 2px;
   }
 
@@ -190,7 +190,7 @@
     flex-direction: column;
     gap: 14px;
     padding: 16px;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--hairline-soft);
     border-radius: 8px;
     background: var(--paper);
     color: var(--ink);
@@ -209,7 +209,7 @@
 
   .chart-head span:last-child {
     flex: 0 0 auto;
-    color: var(--ink);
+    color: var(--muted);
     font-size: 11.5px;
     font-weight: 400;
   }
@@ -224,21 +224,21 @@
     align-items: center;
     gap: 12px;
     padding: 6px 0;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 12.5px;
     line-height: 1.4;
   }
 
   .bar-name {
-    color: var(--ink);
+    color: var(--ink-soft);
   }
 
   .bar-track {
     height: 10px;
     overflow: hidden;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--hairline);
     border-radius: 999px;
-    background: var(--paper);
+    background: var(--surface);
   }
 
   .bar-fill {
@@ -247,6 +247,14 @@
     border-radius: 999px;
     background: var(--ink);
     transition: width 140ms ease;
+  }
+
+  .bar-fill[data-bar="eu"] {
+    background: var(--muted);
+  }
+
+  .bar-fill[data-bar="apac"] {
+    background: var(--blue);
   }
 
   .bar-value {
@@ -278,16 +286,16 @@
   }
 
   .pie-dot {
-    fill: var(--ink);
+    fill: var(--muted);
   }
 
   .pie-line {
     fill: none;
-    stroke: var(--ink);
+    stroke: var(--blue);
   }
 
   .sw-dot {
-    fill: var(--ink);
+    fill: var(--muted);
   }
 
   .pie-legend {
@@ -303,7 +311,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 12.5px;
     line-height: 1.4;
   }
@@ -319,7 +327,7 @@
     width: 11px;
     height: 11px;
     fill: none;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--hairline);
   }
 
   .sw-fill {
@@ -332,7 +340,7 @@
 
   .sw-line {
     fill: none;
-    stroke: var(--ink);
+    stroke: var(--blue);
     stroke-width: 1.5;
   }
 
@@ -344,7 +352,7 @@
 
   .chart-slider {
     padding-top: 12px;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
   }
 
   .slider-head {
@@ -364,10 +372,10 @@
   .slider-head output {
     flex: 0 0 auto;
     padding: 2px 9px;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--blue-line);
     border-radius: 999px;
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--blue-wash);
+    color: var(--blue);
     font-size: 12px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -386,17 +394,23 @@
     border-radius: 0;
     background: transparent;
     cursor: pointer;
+    --fill: 33.33%;
   }
 
   .chart-slider input[type="range"]:focus-visible {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--blue);
     outline-offset: 3px;
   }
 
   .chart-slider input[type="range"]::-webkit-slider-runnable-track {
     width: 100%;
-    height: 2px;
-    background: var(--ink);
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--blue) 0 var(--fill),
+      var(--hairline-strong) var(--fill) 100%
+    );
   }
 
   .chart-slider input[type="range"]::-webkit-slider-thumb {
@@ -404,41 +418,43 @@
     appearance: none;
     width: 16px;
     height: 16px;
-    margin-top: -7px;
-    border: 2px solid var(--paper);
+    margin-top: -6px;
+    border: 0;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--blue);
   }
 
   .chart-slider input[type="range"]::-moz-range-track {
-    height: 2px;
-    background: var(--ink);
+    height: 4px;
+    border-radius: 999px;
+    background: var(--hairline-strong);
   }
 
   .chart-slider input[type="range"]::-moz-range-progress {
-    height: 2px;
-    background: var(--ink);
+    height: 4px;
+    border-radius: 999px;
+    background: var(--blue);
   }
 
   .chart-slider input[type="range"]::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
-    border: 2px solid var(--paper);
+    width: 16px;
+    height: 16px;
+    border: 0;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--blue);
   }
 
   .slider-ends {
     display: flex;
     justify-content: space-between;
-    color: var(--ink);
+    color: var(--muted-soft);
     font-size: 10.5px;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
   }
 
   .chart-foot {
-    color: var(--ink);
+    color: var(--muted-soft);
     font-size: 11.5px;
     line-height: 1.45;
   }
@@ -490,11 +506,15 @@
     const update = () => {
       if (!range) return;
       const apac = Number(range.value);
+      const min = Number(range.min);
+      const max = Number(range.max);
       const remainder = 100 - apac;
       const us = Math.round(remainder * 0.6);
       const eu = remainder - us;
       const values: Record<(typeof keys)[number], number> = { us, eu, apac };
+      const fill = ((apac - min) / (max - min)) * 100;
 
+      range.style.setProperty('--fill', `${fill}%`);
       if (shareOutput) shareOutput.textContent = `${apac}%`;
       range.setAttribute('aria-valuetext', `APAC share ${apac} percent`);
 

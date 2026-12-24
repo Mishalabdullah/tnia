@@ -30,12 +30,12 @@ const shortcuts = [
           <PixelWordmark variant="hero" />
         </div>
         <div class="open-grid">
-          <h1 id="open-title">Opinionated tools for developers.</h1>
+          <h1 id="open-title">Opinionated tools for developers<span class="title-period">.</span></h1>
           <div class="open-side">
             <p>
               An independent studio making sharp, single-purpose software for people who live in the terminal.
             </p>
-            <a class="btn" href="/wing">See Wing</a>
+            <a class="btn" href="/wing">See Wing <span class="btn-arrow" aria-hidden="true">→</span></a>
           </div>
         </div>
       </div>
@@ -44,8 +44,8 @@ const shortcuts = [
     <section class="s-wing" aria-labelledby="wing-intro-title">
       <div class="wrap s-wing-grid">
         <div class="wing-mark-col">
-          <WingMark size={132} idPrefix="home-wing" decorative inverse class="wing-mark" />
-          <p class="on-blue-note">Wing for macOS</p>
+          <WingMark size={148} idPrefix="home-wing" decorative class="wing-mark" />
+          <p class="on-inverse-note">Wing for macOS</p>
         </div>
         <div class="wing-copy-col">
           <h2 id="wing-intro-title">One chat window for the AI tools you already sign in to.</h2>
@@ -57,7 +57,7 @@ const shortcuts = [
             <a class="btn-white" href="/wing">Explore Wing</a>
             <a class="link-white" href="/wing#setup">Set up from source</a>
           </div>
-          <p class="on-blue-availability">In studio for macOS. Source build only.</p>
+          <p class="on-inverse-availability">In development for macOS. Source build only.</p>
         </div>
       </div>
     </section>
@@ -70,6 +70,16 @@ const shortcuts = [
             Your terminal stays the place where CLIs are installed, signed in, and updated. Wing adds the
             conversation layer beside it, so threads, projects, and drafts are waiting when you come back.
           </p>
+          <div class="workflow-example">
+            <p class="workflow-quote">
+              “We want to plan a major dependency upgrade. What would it touch, what could break, and how should
+              we stage it?”
+            </p>
+            <p class="workflow-outcome">
+              Wing talks through affected call sites, risky changes, and a rollout order — without changing a
+              single file.
+            </p>
+          </div>
           <dl class="workflow-ledger">
             <div>
               <dt>In your terminal</dt>
@@ -77,7 +87,7 @@ const shortcuts = [
             </div>
             <div>
               <dt>In Wing</dt>
-              <dd>Start chats on any connected harness and keep threads in projects.</dd>
+              <dd>Plan the change, start chats on any connected harness, and keep threads in projects.</dd>
             </div>
           </dl>
         </div>
@@ -135,7 +145,7 @@ const shortcuts = [
     <section class="s-keys" aria-labelledby="keys-title">
       <div class="wrap keys-grid">
         <div class="keys-art" aria-hidden="true">
-          <kbd class="keycap keycap-lg">⌘K</kbd>
+          <kbd class="keycap keycap-lg">⌘<span class="keycap-key">K</span></kbd>
           <kbd class="keycap keycap-md">?</kbd>
           <kbd class="keycap keycap-md">⌘B</kbd>
         </div>
@@ -163,20 +173,23 @@ const shortcuts = [
     <section class="s-local" aria-labelledby="local-title">
       <div class="wrap local-grid">
         <div class="local-head">
-          <h2 id="local-title">Your chats stay on your Mac.</h2>
+          <h2 id="local-title">Chat history, stored locally.</h2>
           <p>
             Wing saves its workspace in <code>tnia.sqlite</code>, inside the desktop app’s data folder. The
-            database stays on your device.
+            database stays on your Mac; connected CLIs talk to their providers directly when you send a message.
           </p>
         </div>
         <dl class="local-ledger">
           <div>
             <dt>What Wing saves</dt>
-            <dd>Projects, transcripts, drafts, connections, and model choices.</dd>
+            <dd>Projects, transcripts, drafts, connections, and model choices, in <code>tnia.sqlite</code> on this Mac.</dd>
           </div>
           <div>
             <dt>What stays with each CLI</dt>
-            <dd>Credentials and session history.</dd>
+            <dd>
+              Credentials and session history. Connected CLIs send prompts to their providers under their own
+              sign-ins.
+            </dd>
           </div>
           <div>
             <dt>What moving a chat changes</dt>
@@ -188,12 +201,12 @@ const shortcuts = [
 
     <section class="s-access" aria-labelledby="access-title">
       <div class="wrap access-grid">
-        <h2 id="access-title">Wing is in studio.</h2>
+        <h2 id="access-title">Wing is in development.</h2>
         <div class="access-side">
           <p>
-            Wing is a macOS desktop app for the AI CLIs you already sign in to. There is no public download
-            yet: it runs from a source checkout, and setup requires access to an existing copy of this
-            repository.
+            Wing is a macOS desktop app for the AI CLIs you already sign in to. There is no public download:
+            running Wing from source requires access to an existing copy of this repository, Node.js, and
+            Tauri’s macOS build prerequisites.
           </p>
           <div class="access-actions">
             <a class="btn-white" href="/wing">Explore Wing</a>
@@ -238,6 +251,10 @@ const shortcuts = [
     line-height: 0.96;
   }
 
+  .title-period {
+    color: var(--blue);
+  }
+
   .open-side {
     display: flex;
     flex-direction: column;
@@ -248,7 +265,7 @@ const shortcuts = [
 
   .open-side p {
     max-width: 34ch;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.55;
   }
@@ -256,8 +273,8 @@ const shortcuts = [
   /* ---------- Wing introduction / availability ---------- */
 
   .s-wing {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--inverse-bg);
+    color: var(--inverse-fg);
   }
 
   .s-wing-grid {
@@ -273,25 +290,24 @@ const shortcuts = [
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 18px;
+    gap: 16px;
   }
 
   .wing-mark-col :global(.wing-mark) {
-    width: clamp(88px, 9vw, 132px);
+    width: clamp(104px, 10.5vw, 148px);
     height: auto;
     aspect-ratio: 1;
-    border-radius: clamp(18px, 2vw, 28px);
   }
 
-  .on-blue-note {
-    color: var(--paper);
+  .on-inverse-note {
+    color: var(--inverse-muted);
     font-size: 14px;
     line-height: 1.4;
   }
 
   .wing-copy-col h2 {
     max-width: 16ch;
-    color: var(--paper);
+    color: var(--inverse-fg);
     font-size: clamp(2.1rem, 3.9vw, 3.65rem);
     font-weight: 700;
     letter-spacing: -0.04em;
@@ -302,7 +318,7 @@ const shortcuts = [
   .wing-copy-col > p {
     max-width: 44ch;
     margin-top: 20px;
-    color: var(--paper);
+    color: var(--inverse-muted);
     font-size: 17px;
     line-height: 1.55;
   }
@@ -321,47 +337,50 @@ const shortcuts = [
     justify-content: center;
     min-height: 46px;
     padding: 0 18px;
-    border: 1px solid var(--paper);
-    background: var(--paper);
-    color: var(--ink);
+    border: 1px solid var(--inverse-fg);
+    border-radius: 2px;
+    background: var(--inverse-fg);
+    color: var(--inverse-bg);
     font-size: 14px;
     font-weight: 600;
     line-height: 1;
     transition:
       background-color 140ms ease,
+      border-color 140ms ease,
       color 140ms ease;
   }
 
   .btn-white:hover {
-    background: var(--ink);
-    color: var(--paper);
+    border-color: var(--inverse-blue);
+    background: var(--inverse-blue);
+    color: var(--on-inverse-accent);
   }
 
   .link-white {
     padding-bottom: 3px;
-    border-bottom: 1px solid var(--paper);
-    color: var(--paper);
+    border-bottom: 1px solid var(--inverse-hairline);
+    color: var(--inverse-fg);
     font-size: 14px;
     font-weight: 500;
     line-height: 1.3;
     transition:
-      background-color 140ms ease,
+      border-color 140ms ease,
       color 140ms ease;
   }
 
   .link-white:hover {
-    background: var(--paper);
-    color: var(--ink);
+    border-color: var(--inverse-blue);
+    color: var(--inverse-blue);
   }
 
   .btn-white:focus-visible,
   .link-white:focus-visible {
-    outline-color: var(--paper);
+    outline-color: var(--inverse-blue);
   }
 
-  .wing-copy-col > .on-blue-availability {
+  .wing-copy-col > .on-inverse-availability {
     margin-top: 18px;
-    color: var(--paper);
+    color: var(--inverse-muted);
     font-size: 13px;
     line-height: 1.5;
   }
@@ -391,14 +410,37 @@ const shortcuts = [
 
   .workflow-body > p {
     max-width: 46ch;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 17px;
     line-height: 1.6;
   }
 
+  .workflow-example {
+    margin-top: 26px;
+    padding: 2px 0 2px 18px;
+    border-left: 2px solid var(--blue);
+  }
+
+  .workflow-quote {
+    max-width: 44ch;
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.5;
+  }
+
+  .workflow-outcome {
+    max-width: 46ch;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+
   .workflow-ledger {
     margin-top: 30px;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
   }
 
   .workflow-ledger > div {
@@ -406,7 +448,7 @@ const shortcuts = [
     grid-template-columns: 150px minmax(0, 1fr);
     column-gap: 20px;
     padding: 16px 0;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
   }
 
   .workflow-ledger dt {
@@ -417,7 +459,7 @@ const shortcuts = [
   }
 
   .workflow-ledger dd {
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 15px;
     line-height: 1.55;
   }
@@ -426,8 +468,8 @@ const shortcuts = [
 
   .s-tools {
     padding: clamp(56px, 7vw, 96px) 0;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
   }
 
   .tools-grid {
@@ -450,13 +492,13 @@ const shortcuts = [
   .tools-head p {
     max-width: 36ch;
     margin-top: 20px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
 
   .tool-list {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
   }
 
   .tool-list li {
@@ -465,7 +507,7 @@ const shortcuts = [
     column-gap: 16px;
     align-items: center;
     padding: 17px 0;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
   }
 
   .tool-icon {
@@ -489,7 +531,7 @@ const shortcuts = [
   }
 
   .tool-note {
-    color: var(--ink);
+    color: var(--muted);
     font-size: 14.5px;
     line-height: 1.5;
   }
@@ -520,7 +562,7 @@ const shortcuts = [
   .reply-copy p {
     max-width: 38ch;
     margin-top: 20px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
@@ -529,8 +571,8 @@ const shortcuts = [
 
   .s-keys {
     padding: clamp(56px, 7vw, 96px) 0;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
   }
 
   .keys-grid {
@@ -552,10 +594,10 @@ const shortcuts = [
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--hairline-strong);
     border-bottom-width: 4px;
     border-radius: 8px;
-    background: var(--paper);
+    background: var(--surface);
     color: var(--ink);
     font-family: var(--font-sans);
     font-weight: 500;
@@ -566,12 +608,16 @@ const shortcuts = [
   .keycap-lg {
     grid-column: 1 / -1;
     height: clamp(124px, 15vw, 178px);
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--paper);
+    border-color: var(--inverse-bg);
+    background: var(--inverse-bg);
+    color: var(--inverse-fg);
     font-size: clamp(3.5rem, 7vw, 6rem);
     font-weight: 600;
     letter-spacing: -0.04em;
+  }
+
+  .keycap-key {
+    color: var(--inverse-blue);
   }
 
   .keycap-md {
@@ -592,14 +638,14 @@ const shortcuts = [
   .keys-copy > p {
     max-width: 34ch;
     margin-top: 18px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
 
   .shortcut-list {
     margin-top: 26px;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
   }
 
   .shortcut-list li {
@@ -608,7 +654,7 @@ const shortcuts = [
     column-gap: 16px;
     align-items: baseline;
     padding: 12px 0;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
   }
 
   .shortcut-keys {
@@ -624,10 +670,10 @@ const shortcuts = [
     min-width: 25px;
     height: 25px;
     padding: 0 7px;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--hairline-strong);
     border-bottom-width: 2px;
     border-radius: 4px;
-    background: var(--paper);
+    background: var(--surface);
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: 12px;
@@ -637,7 +683,7 @@ const shortcuts = [
   }
 
   .shortcut-action {
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 14.5px;
     line-height: 1.5;
   }
@@ -646,7 +692,6 @@ const shortcuts = [
 
   .s-local {
     padding: clamp(56px, 7vw, 96px) 0;
-    border-top: 1px solid var(--ink);
   }
 
   .local-grid {
@@ -667,20 +712,15 @@ const shortcuts = [
   }
 
   .local-head p {
-    max-width: 36ch;
+    max-width: 38ch;
     margin-top: 20px;
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 16px;
     line-height: 1.6;
   }
 
-  .local-head code {
-    background: var(--ink);
-    color: var(--paper);
-  }
-
   .local-ledger {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
   }
 
   .local-ledger > div {
@@ -688,7 +728,7 @@ const shortcuts = [
     grid-template-columns: 180px minmax(0, 1fr);
     column-gap: 20px;
     padding: 16px 0;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--hairline-soft);
   }
 
   .local-ledger dt {
@@ -699,7 +739,7 @@ const shortcuts = [
   }
 
   .local-ledger dd {
-    color: var(--ink);
+    color: var(--ink-soft);
     font-size: 15px;
     line-height: 1.55;
   }
@@ -708,8 +748,8 @@ const shortcuts = [
 
   .s-access {
     padding: clamp(56px, 7vw, 96px) 0;
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--inverse-bg);
+    color: var(--inverse-fg);
   }
 
   .access-grid {
@@ -720,7 +760,7 @@ const shortcuts = [
   }
 
   .access-grid h2 {
-    color: var(--paper);
+    color: var(--inverse-fg);
     font-size: clamp(3rem, 7vw, 6.5rem);
     font-weight: 700;
     letter-spacing: -0.05em;
@@ -729,7 +769,7 @@ const shortcuts = [
 
   .access-side > p {
     max-width: 38ch;
-    color: var(--paper);
+    color: var(--inverse-muted);
     font-size: 16px;
     line-height: 1.6;
   }
@@ -772,8 +812,7 @@ const shortcuts = [
     }
 
     .wing-mark-col :global(.wing-mark) {
-      width: 76px;
-      border-radius: 16px;
+      width: 96px;
     }
 
     .wing-copy-col h2 {

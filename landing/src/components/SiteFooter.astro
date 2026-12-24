@@ -32,7 +32,8 @@ const brandHref = current === 'home' ? '#top' : '/';
 
 <style>
   .site-footer {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--hairline);
+    background: var(--surface);
     padding: 24px 0 28px;
   }
 
@@ -58,14 +59,15 @@ const brandHref = current === 'home' ? '#top' : '/';
     padding: 3px 5px;
     margin: -3px -5px;
     color: var(--ink);
-    transition:
-      background-color 140ms ease,
-      color 140ms ease;
+    transition: color 140ms ease;
   }
 
   .footer-brand-link:hover {
-    background: var(--ink);
-    color: var(--paper);
+    color: var(--blue);
+  }
+
+  .footer-brand-link:hover :global(.px-tone-ink) {
+    fill: var(--blue);
   }
 
   .footer-brand :global(.footer-mark) {
@@ -74,6 +76,7 @@ const brandHref = current === 'home' ? '#top' : '/';
   }
 
   .footer-brand p {
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.4;
   }
@@ -83,19 +86,18 @@ const brandHref = current === 'home' ? '#top' : '/';
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 22px;
-    color: var(--ink);
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.5;
   }
 
   .footer-meta a {
-    color: var(--ink);
+    color: var(--ink-soft);
     font-weight: 500;
     transition: color 140ms ease;
   }
 
   .footer-meta a:hover {
-    background: var(--ink);
-    color: var(--paper);
+    color: var(--blue);
   }
 </style>
