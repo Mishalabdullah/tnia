@@ -158,14 +158,6 @@ code {
   text-transform: uppercase;
 }
 
-.section-count {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.4;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

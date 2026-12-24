@@ -21,7 +21,6 @@ import Footer from '../components/Footer.astro';
       <section class="products" aria-labelledby="products-title">
         <div class="section-head">
           <h2 class="eyebrow" id="products-title">Products</h2>
-          <span class="section-count">1</span>
         </div>
 
         <ul class="product-list">
@@ -31,11 +30,7 @@ import Footer from '../components/Footer.astro';
               <span class="product-copy">
                 <span class="product-name">Wing</span>
                 <span class="product-desc">A macOS chat app for the AI CLIs you already sign&nbsp;in to.</span>
-                <span class="product-meta">
-                  <span>macOS</span>
-                  <span aria-hidden="true">·</span>
-                  <span>In development</span>
-                </span>
+                <span class="product-meta">In development</span>
               </span>
               <svg
                 class="product-arrow"
@@ -152,9 +147,6 @@ import Footer from '../components/Footer.astro';
   }
 
   .product-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     margin-top: 8px;
     color: var(--muted);
     font-size: 12px;
