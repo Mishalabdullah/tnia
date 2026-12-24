@@ -20,11 +20,11 @@ const canonical = new URL(path, 'https://tnia.xyz').href;
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f4f1ea" />
+    <meta name="theme-color" content="#fafafa" />
     <style is:inline>
       html {
         color-scheme: light dark;
-        background-color: light-dark(#f4f1ea, #161512);
+        background-color: light-dark(#fafafa, #111111);
       }
       html[data-theme="light"] {
         color-scheme: light;
@@ -57,7 +57,7 @@ const canonical = new URL(path, 'https://tnia.xyz').href;
         root.dataset.theme = theme;
         root.dataset.themePref = pref;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#161512' : '#f4f1ea');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#111111' : '#fafafa');
       })();
     </script>
     <meta property="og:type" content="website" />

@@ -1,0 +1,530 @@
+<div class="chart" data-chart-demo>
+  <div class="chart-top">
+    <div class="chart-ask">
+      <p class="chart-label">Sample reply</p>
+      <p class="chart-question">Show where monthly requests go, and let me shift more traffic to APAC.</p>
+    </div>
+    <div class="chart-switch" role="group" aria-label="Chart type">
+      <button type="button" data-chart-mode="bar" aria-pressed="true">Bar</button>
+      <button type="button" data-chart-mode="pie" aria-pressed="false">Pie</button>
+    </div>
+  </div>
+
+  <div class="chart-surface">
+    <div class="chart-head">
+      <span>Traffic mix by region</span>
+      <span>Sample data</span>
+    </div>
+
+    <div class="chart-view" data-chart-view="bar">
+      <div class="bar-row">
+        <span class="bar-name">US East</span>
+        <span class="bar-track"><span class="bar-fill" data-bar="us"></span></span>
+        <span class="bar-value" data-val="us">42%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">EU West</span>
+        <span class="bar-track"><span class="bar-fill" data-bar="eu"></span></span>
+        <span class="bar-value" data-val="eu">28%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">APAC</span>
+        <span class="bar-track"><span class="bar-fill" data-bar="apac"></span></span>
+        <span class="bar-value" data-val="apac">30%</span>
+      </div>
+    </div>
+
+    <div class="chart-view chart-pie" data-chart-view="pie" hidden>
+      <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="chart-dots-a" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect class="pie-bg" width="5" height="5" />
+            <circle class="pie-dot" cx="2.5" cy="2.5" r="1.25" />
+          </pattern>
+          <pattern id="chart-hatch-b" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect class="pie-bg" width="7" height="7" />
+            <path class="pie-line" d="M0 0V7" stroke-width="2" />
+          </pattern>
+        </defs>
+        <g transform="rotate(-90 60 60)">
+          <circle data-pie="us" class="pie-solid" cx="60" cy="60" r="40" fill="none" stroke-width="18" />
+          <circle data-pie="eu" cx="60" cy="60" r="40" fill="none" stroke="url(#chart-dots-a)" stroke-width="18" />
+          <circle data-pie="apac" cx="60" cy="60" r="40" fill="none" stroke="url(#chart-hatch-b)" stroke-width="18" />
+        </g>
+      </svg>
+      <ul class="pie-legend">
+        <li>
+          <span class="legend-name">
+            <svg class="swatch" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+              <rect class="sw-fill" width="10" height="10" />
+            </svg>
+            US East
+          </span>
+          <span class="legend-value" data-val="us">42%</span>
+        </li>
+        <li>
+          <span class="legend-name">
+            <svg class="swatch" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+              <rect class="sw-bg" width="10" height="10" />
+              <circle class="sw-dot" cx="3" cy="3" r="1.3" />
+              <circle class="sw-dot" cx="8" cy="3" r="1.3" />
+              <circle class="sw-dot" cx="3" cy="8" r="1.3" />
+              <circle class="sw-dot" cx="8" cy="8" r="1.3" />
+            </svg>
+            EU West
+          </span>
+          <span class="legend-value" data-val="eu">28%</span>
+        </li>
+        <li>
+          <span class="legend-name">
+            <svg class="swatch" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+              <rect class="sw-bg" width="10" height="10" />
+              <path class="sw-line" d="M-2 -2L12 12M-2 3L7 12M-2 8L2 12M3 -2L12 7M8 -2L12 2" />
+            </svg>
+            APAC
+          </span>
+          <span class="legend-value" data-val="apac">30%</span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="chart-slider">
+      <div class="slider-head">
+        <label for="chart-apac">APAC share</label>
+        <output id="chart-apac-out" for="chart-apac">30%</output>
+      </div>
+      <input
+        id="chart-apac"
+        type="range"
+        min="10"
+        max="70"
+        step="5"
+        value="30"
+        aria-valuetext="APAC share 30 percent"
+      />
+      <div class="slider-ends" aria-hidden="true"><span>10%</span><span>70%</span></div>
+    </div>
+
+    <p class="chart-foot">Sample values update in place; changing a preview does not send a message.</p>
+  </div>
+</div>
+
+<style>
+  .chart {
+    padding: clamp(16px, 2.2vw, 22px);
+    border: 1px solid var(--ink);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
+    text-align: left;
+  }
+
+  .chart-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px 20px;
+    padding-bottom: 16px;
+  }
+
+  .chart-label {
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .chart-question {
+    max-width: 44ch;
+    margin-top: 5px;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  .chart-switch {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--paper);
+  }
+
+  .chart-switch button {
+    height: 30px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .chart-switch button:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .chart-switch button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .chart-switch button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .chart-surface {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--ink);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .chart-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .chart-head span:last-child {
+    flex: 0 0 auto;
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 400;
+  }
+
+  .chart-view[hidden] {
+    display: none;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 42px;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    color: var(--ink);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .bar-name {
+    color: var(--ink);
+  }
+
+  .bar-track {
+    height: 10px;
+    overflow: hidden;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--paper);
+  }
+
+  .bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ink);
+    transition: width 140ms ease;
+  }
+
+  .bar-value {
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .chart-pie {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 4px 0 2px;
+  }
+
+  .chart-pie > svg {
+    flex: 0 0 auto;
+    width: 124px;
+    height: 124px;
+  }
+
+  .pie-solid {
+    stroke: var(--ink);
+  }
+
+  .pie-bg {
+    fill: var(--paper);
+  }
+
+  .pie-dot {
+    fill: var(--ink);
+  }
+
+  .pie-line {
+    fill: none;
+    stroke: var(--ink);
+  }
+
+  .sw-dot {
+    fill: var(--ink);
+  }
+
+  .pie-legend {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .pie-legend li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--ink);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .legend-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .swatch {
+    flex: 0 0 auto;
+    width: 11px;
+    height: 11px;
+    fill: none;
+    border: 1px solid var(--ink);
+  }
+
+  .sw-fill {
+    fill: var(--ink);
+  }
+
+  .sw-bg {
+    fill: var(--paper);
+  }
+
+  .sw-line {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+
+  .legend-value {
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart-slider {
+    padding-top: 12px;
+    border-top: 1px solid var(--ink);
+  }
+
+  .slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .slider-head label {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .slider-head output {
+    flex: 0 0 auto;
+    padding: 2px 9px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+
+  .chart-slider input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 22px;
+    margin: 6px 0 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .chart-slider input[type="range"]:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .chart-slider input[type="range"]::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 2px;
+    background: var(--ink);
+  }
+
+  .chart-slider input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -7px;
+    border: 2px solid var(--paper);
+    border-radius: 50%;
+    background: var(--ink);
+  }
+
+  .chart-slider input[type="range"]::-moz-range-track {
+    height: 2px;
+    background: var(--ink);
+  }
+
+  .chart-slider input[type="range"]::-moz-range-progress {
+    height: 2px;
+    background: var(--ink);
+  }
+
+  .chart-slider input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--paper);
+    border-radius: 50%;
+    background: var(--ink);
+  }
+
+  .slider-ends {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .chart-foot {
+    color: var(--ink);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+
+  @media (max-width: 560px) {
+    .chart-top {
+      flex-wrap: wrap;
+    }
+
+    .chart-pie {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .pie-legend {
+      width: 100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar-fill,
+    .chart-switch button {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-chart-demo]');
+
+  if (root) {
+    const range = root.querySelector<HTMLInputElement>('#chart-apac');
+    const shareOutput = root.querySelector<HTMLOutputElement>('#chart-apac-out');
+    const modeButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-chart-mode]'));
+    const views = Array.from(root.querySelectorAll<HTMLElement>('[data-chart-view]'));
+    const keys = ['us', 'eu', 'apac'] as const;
+    const circumference = 2 * Math.PI * 40;
+
+    const setMode = (mode: string) => {
+      modeButtons.forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.chartMode === mode));
+      });
+      views.forEach((view) => {
+        view.hidden = view.dataset.chartView !== mode;
+      });
+    };
+
+    const update = () => {
+      if (!range) return;
+      const apac = Number(range.value);
+      const remainder = 100 - apac;
+      const us = Math.round(remainder * 0.6);
+      const eu = remainder - us;
+      const values: Record<(typeof keys)[number], number> = { us, eu, apac };
+
+      if (shareOutput) shareOutput.textContent = `${apac}%`;
+      range.setAttribute('aria-valuetext', `APAC share ${apac} percent`);
+
+      keys.forEach((key) => {
+        root.querySelectorAll<HTMLElement>(`[data-bar="${key}"]`).forEach((bar) => {
+          bar.style.width = `${values[key]}%`;
+        });
+        root.querySelectorAll<HTMLElement>(`[data-val="${key}"]`).forEach((label) => {
+          label.textContent = `${values[key]}%`;
+        });
+      });
+
+      let offset = 0;
+      keys.forEach((key) => {
+        const segment = root.querySelector<SVGCircleElement>(`[data-pie="${key}"]`);
+        if (segment) {
+          const length = (values[key] / 100) * circumference;
+          segment.setAttribute('stroke-dasharray', `${length} ${circumference - length}`);
+          segment.setAttribute('stroke-dashoffset', `${-offset}`);
+        }
+        offset += (values[key] / 100) * circumference;
+      });
+    };
+
+    modeButtons.forEach((button) => {
+      button.addEventListener('click', () => setMode(button.dataset.chartMode ?? 'bar'));
+    });
+
+    range?.addEventListener('input', update);
+    if (range) update();
+    setMode('bar');
+  }
+</script>

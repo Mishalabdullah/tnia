@@ -1,6 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#2145ff"/>
-  <g fill="#f4f1ea">
+  <style>
+    .bg { fill: #111111; }
+    .fg { fill: #fafafa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #fafafa; }
+      .fg { fill: #111111; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32"/>
+  <g class="fg">
     <rect x="12" y="5" width="4" height="4"/>
     <rect x="16" y="5" width="4" height="4"/>
     <rect x="12" y="9" width="4" height="4"/>
@@ -17,5 +25,5 @@
     <rect x="12" y="23" width="4" height="4"/>
     <rect x="16" y="23" width="4" height="4"/>
   </g>
-  <rect x="24" y="6" width="3" height="3" fill="#171614"/>
+  <rect class="fg" x="24" y="6" width="3" height="3"/>
 </svg>

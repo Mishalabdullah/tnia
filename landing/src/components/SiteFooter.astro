@@ -21,20 +21,19 @@ const brandHref = current === 'home' ? '#top' : '/';
       </a>
       <p>Opinionated tools for developers.</p>
     </div>
-    <div class="footer-meta">
+    <nav class="footer-meta" aria-label="Footer">
       <span>© 2026 Tnia</span>
-      <span class="footer-sep" aria-hidden="true"></span>
       <span>tnia.xyz</span>
-      {current === 'home' ? <a class="footer-link" href="/wing">Wing</a> : <a class="footer-link" href="/">Home</a>}
-      <a class="footer-top" href="#top">Back to top <span aria-hidden="true">↑</span></a>
-    </div>
+      {current === 'home' ? <a href="/wing">Wing</a> : <a href="/">Home</a>}
+      <a href="#top">Back to top</a>
+    </nav>
   </div>
 </footer>
 
 <style>
   .site-footer {
-    border-top: 1px solid var(--hairline);
-    padding: 26px 0 30px;
+    border-top: 1px solid var(--ink);
+    padding: 24px 0 28px;
   }
 
   .site-footer-inner {
@@ -42,7 +41,7 @@ const brandHref = current === 'home' ? '#top' : '/';
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 16px 32px;
+    gap: 14px 32px;
   }
 
   .footer-brand {
@@ -50,29 +49,32 @@ const brandHref = current === 'home' ? '#top' : '/';
     align-items: center;
     flex-wrap: wrap;
     gap: 10px 16px;
-    color: var(--muted);
+    color: var(--ink);
   }
 
   .footer-brand-link {
     display: inline-flex;
     align-items: center;
+    padding: 3px 5px;
+    margin: -3px -5px;
     color: var(--ink);
-    transition: color 160ms ease;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
   }
 
   .footer-brand-link:hover {
-    color: var(--blue);
+    background: var(--ink);
+    color: var(--paper);
   }
 
   .footer-brand :global(.footer-mark) {
-    height: 15px;
+    height: 16px;
     color: inherit;
   }
 
   .footer-brand p {
-    font-size: 12.5px;
-    font-weight: 450;
-    letter-spacing: -0.005em;
+    font-size: 13px;
     line-height: 1.4;
   }
 
@@ -80,48 +82,20 @@ const brandHref = current === 'home' ? '#top' : '/';
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 12px;
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 450;
-    letter-spacing: 0.07em;
-    line-height: 1.5;
-    text-transform: uppercase;
-  }
-
-  .footer-sep {
-    width: 4px;
-    height: 4px;
-    background: var(--blue);
-  }
-
-  .footer-link,
-  .footer-top {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    gap: 8px 22px;
     color: var(--ink);
-    transition: color 160ms ease;
+    font-size: 13px;
+    line-height: 1.5;
   }
 
-  .footer-link {
-    margin-left: 2px;
+  .footer-meta a {
+    color: var(--ink);
+    font-weight: 500;
+    transition: color 140ms ease;
   }
 
-  .footer-top {
-    margin-left: 6px;
-  }
-
-  .footer-top span {
-    color: var(--blue);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    line-height: 1;
-  }
-
-  .footer-link:hover,
-  .footer-top:hover {
-    color: var(--blue);
+  .footer-meta a:hover {
+    background: var(--ink);
+    color: var(--paper);
   }
 </style>
