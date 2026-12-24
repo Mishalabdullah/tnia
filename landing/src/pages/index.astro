@@ -1,232 +1,227 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import SiteHeader from '../components/SiteHeader.astro';
-import SiteFooter from '../components/SiteFooter.astro';
-import PixelWordmark from '../components/PixelWordmark.astro';
-import WingMark from '../components/WingMark.astro';
-import WingMoment from '../components/WingMoment.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
 ---
 
 <Layout
   title="Tnia — Independent software for developers"
-  description="Tnia is an independent studio making software for developers. Wing is a macOS desktop chat for the AI CLIs you already sign in to."
+  description="Tnia makes small tools for developers on the Mac, starting with Wing — a desktop chat app for the AI CLIs you already sign in to."
   path="/"
 >
-  <SiteHeader current="home" />
+  <Header current="home" />
 
   <main>
-    <section class="poster wrap" aria-labelledby="poster-sentence">
-      <h1 class="sr-only">Tnia</h1>
-      <div class="poster-art">
-        <PixelWordmark variant="hero" />
-      </div>
-      <p class="poster-sentence" id="poster-sentence">
-        Independent software for developers<span class="poster-dot">.</span>
-      </p>
-    </section>
+    <div class="page home">
+      <section class="intro" aria-label="About Tnia">
+        <p class="intro-lead">Independent software for developers.</p>
+        <p class="intro-copy">Tnia makes small tools for the Mac, starting with Wing.</p>
+      </section>
 
-    <section class="featured wrap" aria-labelledby="featured-title">
-      <div class="featured-copy">
-        <div class="featured-id">
-          <WingMark size={84} idPrefix="home-wing" decorative class="featured-mark" />
-          <div class="featured-title">
-            <h2 id="featured-title">
-              <a class="wing-link" href="/wing">
-                Wing
-                <svg
-                  class="wing-arrow"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M5 12h14M13 6l6 6-6 6" />
-                </svg>
-              </a>
-            </h2>
-            <p class="featured-status">macOS · In development</p>
-          </div>
+      <section class="products" aria-labelledby="products-title">
+        <div class="section-head">
+          <h2 class="eyebrow" id="products-title">Products</h2>
+          <span class="section-count">1</span>
         </div>
-        <p class="featured-desc">One chat window for the AI CLIs on your Mac.</p>
-      </div>
 
-      <WingMoment />
-    </section>
+        <ul class="product-list">
+          <li>
+            <a class="product-row" href="/wing">
+              <img class="product-icon" src="/wing-icon.png" alt="" width="48" height="48" />
+              <span class="product-copy">
+                <span class="product-name">Wing</span>
+                <span class="product-desc">A macOS chat app for the AI CLIs you already sign&nbsp;in to.</span>
+                <span class="product-meta">
+                  <span>macOS</span>
+                  <span aria-hidden="true">·</span>
+                  <span>In development</span>
+                </span>
+              </span>
+              <svg
+                class="product-arrow"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M3.5 10h12M11 5.5l4.5 4.5-4.5 4.5" />
+              </svg>
+            </a>
+          </li>
+        </ul>
+      </section>
+    </div>
   </main>
 
-  <SiteFooter current="home" />
+  <Footer />
 </Layout>
 
 <style>
-  .poster {
-    padding: 14px 0 0;
+  .home {
+    padding-top: clamp(48px, 10vw, 88px);
   }
 
-  .poster-art {
-    margin-bottom: clamp(12px, 1.5vw, 18px);
-  }
-
-  .poster-art :global(svg) {
-    width: 100%;
-    height: auto;
-  }
-
-  .poster-sentence {
-    max-width: 17ch;
+  .intro-lead {
+    max-width: 22ch;
     color: var(--ink);
-    font-size: clamp(2.1rem, 4.4vw, 3.9rem);
-    font-weight: 700;
-    letter-spacing: -0.05em;
-    line-height: 0.95;
+    font-size: clamp(1.6rem, 4vw, 2.05rem);
+    font-weight: 500;
+    letter-spacing: -0.032em;
+    line-height: 1.15;
     text-wrap: balance;
   }
 
-  .poster-dot {
-    color: var(--blue);
+  .intro-copy {
+    max-width: 54ch;
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.55;
+    text-wrap: pretty;
   }
 
-  .featured {
-    --home-bleed: calc((100vw - min(100vw - var(--gutter) * 2, var(--wrap))) / 2);
+  .products {
+    margin-top: clamp(50px, 9vw, 78px);
+  }
+
+  .product-list {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .product-row {
     display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-    column-gap: clamp(24px, 3.6vw, 48px);
+    grid-template-columns: 48px minmax(0, 1fr) 20px;
     align-items: center;
-    padding: clamp(22px, 2.8vw, 36px) 0 clamp(34px, 4vw, 52px);
+    column-gap: 16px;
+    margin: 0 -10px;
+    padding: 16px 10px;
+    border-radius: 10px;
+    transition: background-color 150ms ease;
   }
 
-  .featured-copy {
+  .product-row:hover {
+    background: var(--surface);
+  }
+
+  .product-row:active {
+    background: var(--rule-soft);
+  }
+
+  .product-row:focus-visible {
+    border-radius: 10px;
+  }
+
+  .product-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 11px;
+    box-shadow: 0 0 0 1px var(--rule);
+  }
+
+  .product-copy {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
     min-width: 0;
   }
 
-  .featured-id {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .featured-mark {
-    flex: 0 0 auto;
-    width: 84px;
-    height: 84px;
-  }
-
-  .featured-title h2 {
-    font-size: clamp(2.8rem, 4.2vw, 4rem);
-    font-weight: 700;
-    letter-spacing: -0.05em;
-    line-height: 0.9;
-  }
-
-  .wing-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
+  .product-name {
     color: var(--ink);
-    transition: color 140ms ease;
-  }
-
-  .wing-link:hover {
-    color: var(--blue);
-  }
-
-  .wing-arrow {
-    flex: 0 0 auto;
-    width: clamp(24px, 2.2vw, 30px);
-    height: auto;
-    color: var(--blue);
-    transition: transform 150ms ease;
-  }
-
-  .wing-link:hover .wing-arrow {
-    transform: translateX(5px);
-  }
-
-  .wing-link:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 4px;
-    border-radius: 2px;
-  }
-
-  .featured-status {
-    margin-top: 8px;
-    color: var(--muted);
-    font-size: 12.5px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
     line-height: 1.35;
   }
 
-  .featured-desc {
-    max-width: 28ch;
-    color: var(--ink-soft);
-    font-size: 16px;
-    line-height: 1.5;
+  .product-row:hover .product-name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
 
-  @media (max-width: 900px) {
-    .poster-sentence {
-      max-width: 19ch;
-    }
-
-    .featured {
-      grid-template-columns: minmax(0, 1fr);
-      row-gap: 20px;
-      padding-top: 18px;
-      padding-bottom: 34px;
-    }
-
-    .featured-copy {
-      gap: 14px;
-    }
+  .product-desc {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: pretty;
   }
 
-  @media (max-width: 720px) {
-    .featured {
-      --home-bleed: 0px;
-    }
+  .product-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
   }
 
-  @media (max-width: 560px) {
-    .poster {
-      padding-top: 12px;
+  .product-arrow {
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+    transition:
+      color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .product-row:hover .product-arrow {
+    color: var(--accent);
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 480px) {
+    .home {
+      padding-top: 44px;
     }
 
-    .poster-art {
-      margin-bottom: 12px;
+    .intro-lead {
+      font-size: clamp(1.5rem, 6.4vw, 1.8rem);
     }
 
-    .poster-sentence {
-      max-width: 16ch;
-      font-size: clamp(2rem, 9vw, 2.45rem);
-      line-height: 0.98;
+    .intro-copy {
+      margin-top: 12px;
+      font-size: 15px;
     }
 
-    .featured {
-      row-gap: 16px;
-      padding-top: 16px;
-      padding-bottom: 28px;
+    .products {
+      margin-top: 46px;
     }
 
-    .featured-mark {
-      width: 72px;
-      height: 72px;
+    .product-row {
+      grid-template-columns: 44px minmax(0, 1fr) 18px;
+      column-gap: 13px;
+      margin: 0 -8px;
+      padding: 14px 8px;
     }
 
-    .featured-desc {
+    .product-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+    }
+
+    .product-name {
       font-size: 15.5px;
     }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    .wing-link,
-    .wing-arrow {
-      transition: none;
+    .product-desc {
+      font-size: 13.5px;
+    }
+
+    .product-meta {
+      margin-top: 7px;
+      font-size: 11.5px;
+    }
+
+    .product-arrow {
+      width: 18px;
+      height: 18px;
     }
   }
 </style>

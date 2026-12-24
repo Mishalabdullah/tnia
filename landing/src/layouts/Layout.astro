@@ -20,17 +20,24 @@ const canonical = new URL(path, 'https://tnia.xyz').href;
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f7f7f8" />
+    <meta name="theme-color" content="#f5f4ef" />
     <style is:inline>
-      html {
+      :root {
         color-scheme: light dark;
-        background-color: light-dark(#f7f7f8, #0f1012);
+        background-color: #f5f4ef;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          background-color: #141412;
+        }
       }
       html[data-theme="light"] {
         color-scheme: light;
+        background-color: #f5f4ef;
       }
       html[data-theme="dark"] {
         color-scheme: dark;
+        background-color: #141412;
       }
     </style>
     <script is:inline>
@@ -49,15 +56,15 @@ const canonical = new URL(path, 'https://tnia.xyz').href;
           } catch (error) {}
         }
         if (!pref) pref = 'system';
-        var systemDark = false;
+        var dark = false;
         try {
-          systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         } catch (error) {}
-        var theme = pref === 'system' ? (systemDark ? 'dark' : 'light') : pref;
+        var theme = pref === 'system' ? (dark ? 'dark' : 'light') : pref;
         root.dataset.theme = theme;
         root.dataset.themePref = pref;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0f1012' : '#f7f7f8');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#141412' : '#f5f4ef');
       })();
     </script>
     <meta property="og:type" content="website" />
