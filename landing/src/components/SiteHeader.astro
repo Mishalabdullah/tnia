@@ -1,36 +1,45 @@
 ---
 import PixelWordmark from './PixelWordmark.astro';
+import Icon from './Icon.astro';
 
 interface Props {
   current?: 'home' | 'wing';
 }
 
 const { current = 'home' } = Astro.props;
-const brandHref = current === 'home' ? '#top' : '/';
 ---
 
-<header class="site-header">
+<header class:list={['site-header', current === 'home' && 'site-header--home']}>
   <div class="wrap site-header-inner">
-    <a
-      class="site-brand"
-      href={brandHref}
-      aria-label={current === 'home' ? 'Tnia — back to top' : 'Tnia — home'}
-    >
-      <PixelWordmark variant="mini" class="site-brand-mark" />
-    </a>
+    {
+      current === 'wing' && (
+        <a class="site-brand" href="/" aria-label="Tnia — home">
+          <PixelWordmark variant="mini" class="site-brand-mark" />
+        </a>
+      )
+    }
 
     <div class="theme-switch" role="radiogroup" aria-label="Color theme">
-      <label class="theme-option" data-value="system" title="Match device setting">
-        <input type="radio" name="tnia-theme" value="system" checked />
-        <span class="theme-option-face">System</span>
+      <label class="theme-option" data-value="system">
+        <input type="radio" name="tnia-theme" value="system" checked aria-label="System theme" />
+        <span class="theme-option-face" aria-hidden="true">
+          <Icon name="monitor" size={15} />
+          <span class="theme-tip">System</span>
+        </span>
       </label>
-      <label class="theme-option" data-value="light" title="Light theme">
-        <input type="radio" name="tnia-theme" value="light" />
-        <span class="theme-option-face">Light</span>
+      <label class="theme-option" data-value="light">
+        <input type="radio" name="tnia-theme" value="light" aria-label="Light theme" />
+        <span class="theme-option-face" aria-hidden="true">
+          <Icon name="sun" size={15} />
+          <span class="theme-tip">Light</span>
+        </span>
       </label>
-      <label class="theme-option" data-value="dark" title="Dark theme">
-        <input type="radio" name="tnia-theme" value="dark" />
-        <span class="theme-option-face">Dark</span>
+      <label class="theme-option" data-value="dark">
+        <input type="radio" name="tnia-theme" value="dark" aria-label="Dark theme" />
+        <span class="theme-option-face" aria-hidden="true">
+          <Icon name="moon" size={15} />
+          <span class="theme-tip">Dark</span>
+        </span>
       </label>
     </div>
   </div>
@@ -40,6 +49,14 @@ const brandHref = current === 'home' ? '#top' : '/';
   .site-header {
     border-bottom: 1px solid var(--hairline);
     background: var(--surface);
+  }
+
+  .site-header--home {
+    border-bottom-color: var(--hairline-soft);
+  }
+
+  .site-header--home .site-header-inner {
+    justify-content: flex-end;
   }
 
   .site-header-inner {
@@ -74,9 +91,10 @@ const brandHref = current === 'home' ? '#top' : '/';
   .theme-switch {
     display: inline-flex;
     align-items: center;
+    gap: 1px;
     padding: 2px;
-    border: 1px solid var(--hairline-strong);
-    border-radius: 2px;
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
     background: var(--paper);
   }
 
@@ -100,62 +118,106 @@ const brandHref = current === 'home' ? '#top' : '/';
     cursor: pointer;
   }
 
-  .theme-option input:focus-visible + .theme-option-face {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
-
   .theme-option-face {
     display: inline-flex;
     align-items: center;
-    height: 26px;
-    padding: 0 9px;
-    border-radius: 1px;
-    color: var(--ink-soft);
-    font-size: 11.5px;
-    font-weight: 500;
+    justify-content: center;
+    width: 27px;
+    height: 24px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: var(--muted);
     line-height: 1;
-    white-space: nowrap;
     transition:
       background-color 140ms ease,
+      border-color 140ms ease,
       color 140ms ease;
   }
 
+  .theme-option-face :global(svg) {
+    width: 14px;
+    height: 14px;
+  }
+
   .theme-option:hover .theme-option-face {
-    background: var(--blue-wash);
-    color: var(--blue);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+
+  .theme-option input:focus-visible + .theme-option-face {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
   }
 
   :global(:root[data-theme-pref="system"]) .theme-option[data-value="system"] .theme-option-face,
   :global(:root[data-theme-pref="light"]) .theme-option[data-value="light"] .theme-option-face,
   :global(:root[data-theme-pref="dark"]) .theme-option[data-value="dark"] .theme-option-face,
   :global(:root:not([data-theme-pref])) .theme-option[data-value="system"] .theme-option-face {
-    background: var(--blue);
-    color: var(--on-accent);
+    border-color: var(--hairline);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+
+  .theme-tip {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    z-index: 20;
+    padding: 4px 7px;
+    border-radius: 3px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate(-50%, -3px);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease,
+      visibility 0s linear 120ms;
+  }
+
+  .theme-option:hover .theme-tip,
+  .theme-option:focus-within .theme-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease,
+      visibility 0s linear 0s;
+  }
+
+  .theme-option:last-child .theme-tip {
+    left: auto;
+    right: 0;
+    transform: translateY(-3px);
+  }
+
+  .theme-option:last-child:hover .theme-tip,
+  .theme-option:last-child:focus-within .theme-tip {
+    transform: translateY(0);
   }
 
   @media (max-width: 720px) {
     .theme-option-face {
-      height: 30px;
-      padding: 0 9px;
+      width: 30px;
+      height: 28px;
+    }
+
+    .theme-option-face :global(svg) {
+      width: 15px;
+      height: 15px;
     }
   }
 
   @media (max-width: 460px) {
-    .theme-option-face {
-      padding: 0 8px;
-      font-size: 11px;
-    }
-
     .site-brand :global(.site-brand-mark) {
       height: 18px;
-    }
-  }
-
-  @media (max-width: 350px) {
-    .theme-option-face {
-      padding: 0 6px;
-      font-size: 10.5px;
     }
   }
 </style>

@@ -5,10 +5,10 @@
 }
 
 .preview-stage {
-  padding: clamp(8px, 1vw, 11px);
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  background: var(--preview-stage);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 /* ---------- Wing window ---------- */
@@ -17,7 +17,7 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--preview-window-border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: #121212;
   color-scheme: dark;
   font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
@@ -188,6 +188,10 @@ button.wing-icon-btn:hover {
 button.wing-icon-btn:focus-visible {
   outline: 2px solid var(--w-accent);
   outline-offset: 1px;
+}
+
+.wing-toggle-label {
+  display: none;
 }
 
 .wing-sidebar-top > .wing-icon-btn {
@@ -707,6 +711,35 @@ button.wing-icon-btn:focus-visible {
   .wing-app {
     height: auto;
     min-height: 440px;
+  }
+
+  .wing-header > .wing-sidebar-toggle {
+    width: auto;
+    height: 30px;
+    gap: 6px;
+    padding: 0 10px 0 8px;
+    border: 1px solid var(--w-border);
+    border-radius: 999px;
+    background: var(--w-panel);
+    color: var(--w-text-soft);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .wing-header > .wing-sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--w-text-strong);
+  }
+
+  .wing-header > .wing-sidebar-toggle svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .wing-toggle-label {
+    display: inline;
+    line-height: 1;
   }
 
   .wing-sidebar {

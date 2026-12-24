@@ -34,8 +34,8 @@ const providers = [
               type="button"
               aria-controls="wing-sidebar"
               aria-expanded="true"
-              aria-label="Hide sidebar"
-              title="Hide sidebar"
+              aria-label="Close sample chats"
+              title="Close sample chats"
             >
               <Icon name="sidebar" />
             </button>
@@ -53,13 +53,13 @@ const providers = [
                   <button
                     class="wing-nav-item"
                     type="button"
-                    data-wing-chat="hosting"
+                    data-wing-chat="ci"
                     data-provider="codex"
                     data-provider-name="Codex"
                     aria-current="page"
-                    title="Hosting cost estimate"
+                    title="CI cache savings"
                   >
-                    <Icon name="chat" /><span>Hosting cost estimate</span>
+                    <Icon name="chat" /><span>CI cache savings</span>
                   </button>
                 </li>
                 <li>
@@ -118,10 +118,11 @@ const providers = [
               type="button"
               aria-controls="wing-sidebar"
               aria-expanded="true"
-              aria-label="Show sidebar"
-              title="Show sidebar"
+              aria-label="Open sample chats"
+              title="Open sample chats"
             >
               <Icon name="sidebar" />
+              <span class="wing-toggle-label">Sample chats</span>
             </button>
 
             <span class="wing-provider-pill is-fixed" title="The provider is fixed for this chat">
@@ -138,48 +139,45 @@ const providers = [
 
           <div class="wing-scroll">
             <div class="wing-transcript" role="log" aria-label="Sample Wing conversation">
-              <div class="wing-conversation" data-conversation="hosting">
+              <div class="wing-conversation" data-conversation="ci">
                 <article class="wing-message wing-message-user">
                   <div class="wing-message-label">You</div>
-                  <div class="wing-message-text">Estimate our hosting bill at 50,000 requests a day. Monthly, please.</div>
+                  <div class="wing-message-text">How much CI time would caching save us each month?</div>
                 </article>
 
                 <article class="wing-message wing-message-assistant">
                   <div class="wing-message-label">Codex</div>
                   <div class="wing-message-text wing-markdown">
-                    <p>
-                      Here’s a rough monthly estimate. Drag the slider to test another daily volume — the preview
-                      recalculates in place.
-                    </p>
+                    <p>Assume caching cuts 6 minutes from each run.</p>
                   </div>
 
                   <div class="wing-a2ui">
                     <div class="wing-a2ui-head">
-                      <span class="wing-a2ui-title">Hosting estimate</span>
-                      <span class="wing-a2ui-note">30-day month</span>
+                      <span class="wing-a2ui-title">CI time saved</span>
+                      <span class="wing-a2ui-note">6 min saved / run</span>
                     </div>
 
                     <div class="wing-slider">
                       <div class="wing-slider-head">
-                        <label class="wing-slider-label" for="wing-requests">Requests per day</label>
-                        <output class="wing-slider-value" id="wing-requests-value" for="wing-requests">50,000</output>
+                        <label class="wing-slider-label" for="ci-runs">CI runs per day</label>
+                        <output class="wing-slider-value" id="ci-runs-value" for="ci-runs">40</output>
                       </div>
                       <input
                         class="wing-range"
-                        id="wing-requests"
+                        id="ci-runs"
                         type="range"
-                        min="1000"
-                        max="200000"
-                        step="1000"
-                        value="50000"
-                        aria-valuetext="50,000 requests per day, estimated $675 per month"
+                        min="10"
+                        max="120"
+                        step="5"
+                        value="40"
+                        aria-valuetext="40 CI runs per day, estimated 120 hours saved per month"
                       />
-                      <div class="wing-slider-range" aria-hidden="true"><span>1,000</span><span>200,000</span></div>
+                      <div class="wing-slider-range" aria-hidden="true"><span>10</span><span>120</span></div>
                     </div>
 
                     <div class="wing-result">
-                      <span class="wing-result-main" id="wing-result" aria-live="polite">Estimated hosting: $675 / month</span>
-                      <span class="wing-result-sub" id="wing-breakdown">1,500,000 requests / month × $0.45 per 1,000</span>
+                      <span class="wing-result-main" id="ci-result" aria-live="polite">Estimated CI time saved: 120 h / month</span>
+                      <span class="wing-result-sub" id="ci-breakdown">40 runs/day × 6 min saved × 30 days = 7,200 min</span>
                     </div>
                   </div>
                 </article>
@@ -246,48 +244,38 @@ const providers = [
   const app = document.querySelector<HTMLElement>('[data-wing-app]');
 
   if (app) {
-    const range = app.querySelector<HTMLInputElement>('#wing-requests');
-    const valueOutput = app.querySelector<HTMLOutputElement>('#wing-requests-value');
-    const result = app.querySelector<HTMLElement>('#wing-result');
-    const breakdown = app.querySelector<HTMLElement>('#wing-breakdown');
+    const range = app.querySelector<HTMLInputElement>('#ci-runs');
+    const valueOutput = app.querySelector<HTMLOutputElement>('#ci-runs-value');
+    const result = app.querySelector<HTMLElement>('#ci-result');
+    const breakdown = app.querySelector<HTMLElement>('#ci-breakdown');
     const providerLabel = app.querySelector<HTMLElement>('[data-wing-provider-label]');
     const chatButtons = Array.from(app.querySelectorAll<HTMLButtonElement>('[data-wing-chat]'));
     const conversations = Array.from(app.querySelectorAll<HTMLElement>('[data-conversation]'));
 
     const number = new Intl.NumberFormat('en-US');
-    const wholeDollars = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    });
-    const exactDollars = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    const ratePerThousand = 0.45;
+    const minutesSavedPerRun = 6;
     const daysPerMonth = 30;
 
     const updateEstimate = () => {
       if (!range || !valueOutput || !result || !breakdown) return;
 
-      const requestsPerDay = Number(range.value);
-      const monthlyRequests = requestsPerDay * daysPerMonth;
-      const cost = (monthlyRequests / 1000) * ratePerThousand;
-      const costText = Number.isInteger(cost) ? wholeDollars.format(cost) : exactDollars.format(cost);
+      const runsPerDay = Number(range.value);
+      const monthlyMinutes = runsPerDay * minutesSavedPerRun * daysPerMonth;
+      const monthlyHours = monthlyMinutes / 60;
       const min = Number(range.min);
       const max = Number(range.max);
-      const fill = ((requestsPerDay - min) / (max - min)) * 100;
+      const fill = ((runsPerDay - min) / (max - min)) * 100;
+      const hoursText = Number.isInteger(monthlyHours)
+        ? number.format(monthlyHours)
+        : monthlyHours.toFixed(1);
 
       range.style.setProperty('--wing-fill', `${fill}%`);
-      valueOutput.textContent = number.format(requestsPerDay);
-      result.textContent = `Estimated hosting: ${costText} / month`;
-      breakdown.textContent = `${number.format(monthlyRequests)} requests / month × ${exactDollars.format(ratePerThousand)} per 1,000`;
+      valueOutput.textContent = number.format(runsPerDay);
+      result.textContent = `Estimated CI time saved: ${hoursText} h / month`;
+      breakdown.textContent = `${number.format(runsPerDay)} runs/day × ${minutesSavedPerRun} min saved × ${daysPerMonth} days = ${number.format(monthlyMinutes)} min`;
       range.setAttribute(
         'aria-valuetext',
-        `${number.format(requestsPerDay)} requests per day, estimated ${costText} per month`,
+        `${number.format(runsPerDay)} CI runs per day, estimated ${hoursText} hours saved per month`,
       );
     };
 

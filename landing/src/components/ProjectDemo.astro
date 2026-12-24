@@ -24,8 +24,8 @@ const projects: Project[] = [
     name: 'Launch planning',
     chats: [
       {
-        id: 'hosting',
-        title: 'Hosting cost estimate',
+        id: 'ci',
+        title: 'CI cache savings',
         provider: 'codex',
         providerName: 'Codex',
         path: 'Launch planning',
@@ -80,11 +80,11 @@ const countChats = (project: Project) =>
 
 const totalChats = projects.reduce((total, project) => total + countChats(project), 0);
 const initial = {
-  id: 'hosting',
+  id: 'ci',
   provider: 'codex' as const,
   providerName: 'Codex',
   path: 'Launch planning',
-  title: 'Hosting cost estimate',
+  title: 'CI cache savings',
 };
 ---
 

@@ -24,45 +24,47 @@ npm run preview
 
 The static site is written to `dist/`.
 
-## Design — short visual iteration
+## Design — short visual iteration 2
 
-Both pages are now short, visual and product-led rather than long marketing pages.
+Both pages remain short, visual and product-led. Iteration 2 refines composition, interaction and mobile controls without adding sections.
 
-- **Home** is a Swiss brand poster: the full-width pixel **tnia** wordmark, one sentence, and Wing as the only featured work. A cropped dark Wing app slice bleeds off the right edge of the page and contains a live hosting calculator; “Open Wing” is the single primary destination.
-- **Wing** has a compact identity row, a compact four-provider row, one primary destination (“Set up Wing”), and the authentic interactive app preview starting near the top of the page. The app dominates the first screen: its sidebar switches four sample chats, one each for Codex (hosting calculator), Claude Code (project search), Google Antigravity (interactive chart), and OpenCode (markdown reply).
-- **Disclosures** hold supported CLI details, privacy facts, and accurate source setup in three native `<details>` rows. Linking to `/wing#setup` or pressing “Set up Wing” opens the setup disclosure.
-- **Navigation** is intentionally minimal: the pixel wordmark (home/top) and the System / Light / Dark switch. No duplicate page nav or footer link farm.
-- **Palette and type**: white surfaces on `#f7f7f8` paper, `#111214` ink, readable secondary neutrals, soft hairlines, and restrained Klein blue (`#002fa7`, dark `#7c9cff`) for the primary action, active controls, focus rings, and pixel art. The dark Wing app preview stays dark in both themes using flat surfaces, no shadows or decorative gradients. Helvetica Neue carries the Swiss page typography; Roboto is kept for the native Wing app preview. Authentic Wing mark and Google Antigravity icon gradients are preserved.
+- **Home** is a Swiss brand poster with no mini logo in the header: the full-width pixel **tnia** wordmark leads directly into the oversized line “Independent software for developers.” Wing is the only featured work, with its title as the single editorial link and a real inline SVG directional arrow. A cropped dark Wing app slice contains the interactive traffic chart (Bar/Pie and APAC share slider), bleeds off the right edge on desktop, and keeps equal 20px gutters with all corners rounded on phones.
+- **Wing** gives the identity row more breathing room: Wing mark and title, tagline, status, and the one primary action “Build from source” (opens Setup, also via `/wing#setup`). Below is the compact four-provider row and the app preview with no outer double frame. The default Codex chat opens with a developer-specific CI cache calculator: 40 runs/day × 6 min saved × 30 days = 7,200 min → 120 h/month, recalculated live from 10–120 runs/day. Other samples remain Project search (Claude Code), Traffic mix chart (Google Antigravity), and Postgres notes (OpenCode).
+- **Mobile Wing** shows a visible labeled “Sample chats” switcher in the app header; it opens the sidebar overlay, closes on chat selection, scrim click, or Escape, and makes the workspace inert while open.
+- **Disclosures** are three native `<details>` rows: Connection requirements, Privacy, and Setup. “Build from source” and `/wing#setup` open Setup.
+- **Theme switch**: compact accessible SVG icon choices (System monitor, Light sun, Dark moon) with human labels shown on hover/focus, screen-reader labels, and a subtle neutral active state rather than a bright blue pill. Persistence, cookie fallback, System live-follow, storage sync, and `pageshow` re-sync remain.
+- **Palette and type**: white surfaces on `#f7f7f8` paper, `#111214` ink, readable secondary neutrals, soft hairlines, and restrained Klein blue (`#002fa7`, dark `#7c9cff`) for the primary action, focus rings, arrow, and pixel art. The dark Wing app preview stays dark in both themes using flat surfaces, no shadows or decorative gradients. Helvetica Neue carries the Swiss page typography; Roboto is kept for the Wing app UI. Authentic Wing mark and Google Antigravity icon gradients are preserved.
 
 ### Measured result
 
-Visible editorial words are counted in rendered `<main>` text excluding the interactive app/demo containers (`#wing-preview`, `.preview`, `[data-wing-moment]`, `[data-chart-demo]`, `[data-project-demo]`, `.reply`), theme controls, header, footer, and collapsed disclosure bodies.
+Visible editorial words are counted in rendered `<main>` text excluding the interactive app/demo containers (`#wing-preview`, `[data-wing-moment]`, `[data-chart-demo]`, `[data-project-demo]`), theme controls, header, footer, and collapsed disclosure bodies.
 
-| Metric | Before (`638ec89`) | After | Change |
-| --- | ---: | ---: | ---: |
-| Home editorial words | 453 | 29 | −93.6% |
-| Home height, 1440px / 390px | 4570 / 5328px | 1043 / 936px | −77% / −82% |
-| Wing editorial words outside demo | 702 | 29 | −95.9% |
-| Wing height collapsed, 1440px / 390px | 5362 / 7272px | 1040 / 1039px | −81% / −86% |
-| Wing app top, 1440px / 390px | 553 / 811px | 198 / 300px | starts in first viewport |
+| Metric | Before (`638ec89`) | Iteration 1 (`052b89b`) | Iteration 2 | Change vs. before |
+| --- | ---: | ---: | ---: | ---: |
+| Home editorial words | 453 | 29 | 19 | −95.8% |
+| Home height, 1440px / 390px | 4570 / 5328px | 1043 / 936px | 1105 / 952px | −76% / −82% |
+| Wing editorial words outside demo | 702 | 29 | 29 | −95.9% |
+| Wing height collapsed, 1440px / 390px | 5362 / 7272px | 1040 / 1039px | 1049 / 1020px | −80% / −86% |
+| Wing app top, 1440px / 390px | 553 / 811px | 198 / 300px | 229 / 321px | starts in first viewport |
+| Theme selector | text segmented | text segmented | icon switch + hover/focus labels | no bright blue chip |
 
 ## Structure
 
-- `src/pages/index.astro` — homepage (`/`): pixel poster, one sentence, featured Wing work, cropped live product moment
-- `src/pages/wing.astro` — Wing product page (`/wing`): compact hero, provider row, interactive app, native Supported CLIs / Privacy / Setup disclosures, hash-to-open setup script
-- `src/components/WingMoment.astro` — cropped dark Wing conversation slice with the working hosting calculator slider (same 30-day, `$0.45` per 1,000 math)
-- `src/components/WingPreview.astro` — authentic interactive Wing app sample: working sidebar toggle, four provider-fixed sample chats, hosting calculator, embedded chart, embedded project search, markdown reply; no fake controls or composer
-- `src/components/ChartDemo.astro` — compact dark chart reply embedded in the Traffic mix chat: APAC share slider (10–70%) reallocating 60/40 to US East/EU West, Bar/Pie toggle
-- `src/components/ProjectDemo.astro` — compact dark project tree/search reply embedded in the Project search chat: five sample chats across projects and a Docs subproject, search filter (⌘K/Ctrl K when visible, Escape clears), collapsible projects, selected-thread detail
+- `src/pages/index.astro` — homepage (`/`): logo-less header poster, oversized pixel wordmark + integrated sentence, single linked Wing title with SVG arrow, cropped live traffic-chart moment
+- `src/pages/wing.astro` — Wing product page (`/wing`): breathing-room hero, “Build from source”, provider row, single-frame interactive app, native Connection requirements / Privacy / Setup disclosures, hash-to-open setup script
+- `src/components/WingMoment.astro` — cropped dark Wing conversation slice embedding the live `ChartDemo` traffic chart with Google Antigravity provider pill; desktop right bleed, phone equal gutters
+- `src/components/WingPreview.astro` — authentic interactive Wing app sample: working sidebar toggle and mobile “Sample chats” switcher, CI cache calculator by default, four provider-fixed sample chats, embedded chart, embedded project search, markdown reply; no fake controls or composer
+- `src/components/ChartDemo.astro` — compact dark chart reply embedded in the home crop and Wing Traffic mix chat: APAC share slider (10–70%) reallocating 60/40 to US East/EU West, Bar/Pie toggle
+- `src/components/ProjectDemo.astro` — compact dark project tree/search reply embedded in the Project search chat: five sample chats (CI cache savings default) across projects and a Docs subproject, search filter (⌘K/Ctrl K when visible, Escape clears), collapsible projects, selected-thread detail
 - `src/components/PixelWordmark.astro` — SVG pixel “tnia” lettering with blue near extrusion, blue hatch far extrusion, and drifting pixels
 - `src/components/WingMark.astro` — authentic Wing mark gradients
 - `src/components/ProviderIcon.astro` — Codex, Claude Code, Google Antigravity (authentic gradient), OpenCode icons
-- `src/components/Icon.astro` — shared line icons for the app preview
-- `src/components/SiteHeader.astro` — pixel wordmark + accessible System / Light / Dark radiogroup and persistence/pageshow script
+- `src/components/Icon.astro` — shared line icons for the app preview and theme switch
+- `src/components/SiteHeader.astro` — Wing-only home wordmark + compact SVG theme icon radiogroup with hover/focus labels and persistence/pageshow script
 - `src/components/SiteFooter.astro` — minimal wordmark + copyright
 - `src/layouts/Layout.astro` — shared head, metadata, first-paint theme script and critical background
 - `src/styles/global.css` — light/dark tokens, Roboto face, reset, shared button/code/focus styles
-- `src/styles/wing-preview.css` — flat dark Wing window, sidebar, workspace, chat, calculator preview styles
+- `src/styles/wing-preview.css` — flat dark single-frame Wing window, sidebar, mobile switcher, workspace, chat, calculator and responsive styles
 - `public/fonts/roboto-var.woff2` — Roboto for Wing UI previews (OFL, copied from `wing/public/fonts`)
 
 ## Product facts kept
@@ -77,6 +79,6 @@ Visible editorial words are counted in rendered `<main>` text excluding the inte
 Both pages share light and dark themes and follow the device setting by default.
 
 - **Default / System**: tokens use CSS `light-dark()` with `color-scheme: light dark`, so the device preference applies even without JavaScript. Light is `#f7f7f8` paper with white surfaces and `#111214` ink; dark is `#0f1012` paper with `#15161a` surfaces and `#f5f5f6` ink. Blue is `#002fa7` in light and `#7c9cff` in dark. A small inline script in `Layout.astro` reads the saved preference before first paint, sets `data-theme` and `data-theme-pref`, and updates `theme-color` (`#f7f7f8` / `#0f1012`); critical inline CSS paints the matching background immediately.
-- **Header switch**: `SiteHeader.astro` renders an accessible `radiogroup` with **System**, **Light**, and **Dark** (native radios, arrow-key navigation, visible blue focus ring, blue active state). Choosing **System** returns to live device settings, including changes while the page is open.
+- **Header switch**: `SiteHeader.astro` renders an accessible `radiogroup` with compact SVG icons (monitor, sun, moon) for **System**, **Light**, and **Dark**. Each radio has a human accessible label; tooltips appear on hover and keyboard focus. Active state is a subtle neutral chip with a blue focus ring, not a bright blue fill. Choosing **System** returns to live device settings, including changes while the page is open.
 - **Persistence and fallback**: stored in `localStorage` under `tnia-theme`, with a `tnia-theme` cookie fallback when storage is blocked or throws. Cross-tab `storage` events are applied when storage is available. On `pageshow` (including back-forward cache restores), the header script re-reads the stored preference and re-applies theme, `theme-color`, and the selected control.
 - **Favicon**: `public/favicon.svg` is a Klein blue pixel tile in light mode and a brighter blue tile in dark mode, switching under `prefers-color-scheme: dark`.
