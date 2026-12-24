@@ -4,216 +4,45 @@ import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import PixelWordmark from '../components/PixelWordmark.astro';
 import WingMark from '../components/WingMark.astro';
-import ProviderIcon from '../components/ProviderIcon.astro';
-import ReplyDemo from '../components/ReplyDemo.astro';
-
-const shortcuts = [
-  { keys: ['⌘', 'K'], action: 'Search chats (Ctrl K off macOS)' },
-  { keys: ['?'], action: 'Open the shortcut guide outside a text box' },
-  { keys: ['⌘', 'N'], action: 'Start a new chat' },
-  { keys: ['⌘', 'B'], action: 'Show or hide the sidebar' },
-  { keys: ['⌘', ','], action: 'Open settings' },
-];
+import WingMoment from '../components/WingMoment.astro';
 ---
 
 <Layout
-  title="Tnia — Opinionated tools for developers"
-  description="Tnia is an independent tools studio. Wing is a calm macOS desktop chat for Codex, Claude Code, Google Antigravity, and OpenCode — one chat window for the CLIs and sign-ins you already have, with no models to download."
+  title="Tnia — Independent tools studio"
+  description="Tnia is an independent studio making sharp software for people who live in the terminal. Wing is a macOS desktop chat for the AI CLIs you already sign in to."
   path="/"
 >
   <SiteHeader current="home" />
 
   <main>
-    <section class="s-open" aria-labelledby="open-title">
-      <div class="wrap">
-        <div class="open-art">
-          <PixelWordmark variant="hero" />
-        </div>
-        <div class="open-grid">
-          <h1 id="open-title">Opinionated tools for developers<span class="title-period">.</span></h1>
-          <div class="open-side">
-            <p>
-              An independent studio making sharp, single-purpose software for people who live in the terminal.
-            </p>
-            <a class="btn" href="/wing">See Wing <span class="btn-arrow" aria-hidden="true">→</span></a>
-          </div>
-        </div>
+    <section class="poster wrap" aria-labelledby="poster-sentence">
+      <h1 class="sr-only">Tnia</h1>
+      <div class="poster-art">
+        <PixelWordmark variant="hero" />
+      </div>
+      <div class="poster-line">
+        <p id="poster-sentence">
+          Independent studio making sharp software for people who live in the terminal.
+        </p>
       </div>
     </section>
 
-    <section class="s-wing" aria-labelledby="wing-intro-title">
-      <div class="wrap s-wing-grid">
-        <div class="wing-mark-col">
-          <WingMark size={148} idPrefix="home-wing" decorative class="wing-mark" />
-          <p class="on-inverse-note">Wing for macOS</p>
-        </div>
-        <div class="wing-copy-col">
-          <h2 id="wing-intro-title">One chat window for the AI tools you already sign in to.</h2>
-          <p>
-            Wing is a macOS desktop chat for the CLI harnesses you already use. It launches your installed tools
-            with their existing sign-ins. No models to download or manage.
-          </p>
-          <div class="wing-actions">
-            <a class="btn-white" href="/wing">Explore Wing</a>
-            <a class="link-white" href="/wing#setup">Set up from source</a>
-          </div>
-          <p class="on-inverse-availability">In development for macOS. Source build only.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="s-workflow" aria-labelledby="workflow-title">
-      <div class="wrap workflow-grid">
-        <h2 id="workflow-title">Keep your terminal. Change where you talk.</h2>
-        <div class="workflow-body">
-          <p>
-            Your terminal stays the place where CLIs are installed, signed in, and updated. Wing adds the
-            conversation layer beside it, so threads, projects, and drafts are waiting when you come back.
-          </p>
-          <div class="workflow-example">
-            <p class="workflow-quote">
-              “We want to plan a major dependency upgrade. What would it touch, what could break, and how should
-              we stage it?”
-            </p>
-            <p class="workflow-outcome">
-              Wing talks through affected call sites, risky changes, and a rollout order — without changing a
-              single file.
-            </p>
-          </div>
-          <dl class="workflow-ledger">
-            <div>
-              <dt>In your terminal</dt>
-              <dd>Install, sign in to, and update each CLI harness you use.</dd>
-            </div>
-            <div>
-              <dt>In Wing</dt>
-              <dd>Plan the change, start chats on any connected harness, and keep threads in projects.</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-    </section>
-
-    <section class="s-tools" aria-labelledby="tools-title">
-      <div class="wrap tools-grid">
-        <div class="tools-head">
-          <h2 id="tools-title">Your CLIs. Your sign-ins.</h2>
-          <p>
-            Wing launches the tools installed on your Mac and reuses each CLI’s existing credentials. No new
-            account to create, and no model downloads inside Wing.
-          </p>
-        </div>
-
-        <ul class="tool-list">
-          <li>
-            <span class="tool-icon"><ProviderIcon provider="codex" idPrefix="home-codex" /></span>
-            <span class="tool-name">Codex</span>
-            <span class="tool-note">Existing OpenAI Codex CLI sign-in</span>
-          </li>
-          <li>
-            <span class="tool-icon"><ProviderIcon provider="claude" idPrefix="home-claude" /></span>
-            <span class="tool-name">Claude Code</span>
-            <span class="tool-note">Existing Anthropic Claude Code CLI sign-in</span>
-          </li>
-          <li>
-            <span class="tool-icon"><ProviderIcon provider="antigravity" idPrefix="home-antigravity" /></span>
-            <span class="tool-name">Google Antigravity</span>
-            <span class="tool-note">Existing CLI sign-in; requires <code>agy</code> 1.5.24 or later</span>
-          </li>
-          <li>
-            <span class="tool-icon"><ProviderIcon provider="opencode" idPrefix="home-opencode" /></span>
-            <span class="tool-name">OpenCode</span>
-            <span class="tool-note">Existing sign-in in a separate configuration directory</span>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="s-reply" aria-labelledby="reply-title">
-      <div class="wrap reply-grid">
-        <div class="reply-copy">
-          <h2 id="reply-title">Replies that respond.</h2>
-          <p>
-            Ask for a calculator, slider, or chart and the reply includes a live preview. Drag the control and
-            the result updates in place — no follow-up message, no round trip.
-          </p>
-        </div>
-        <ReplyDemo />
-      </div>
-    </section>
-
-    <section class="s-keys" aria-labelledby="keys-title">
-      <div class="wrap keys-grid">
-        <div class="keys-art" aria-hidden="true">
-          <kbd class="keycap keycap-lg">⌘<span class="keycap-key">K</span></kbd>
-          <kbd class="keycap keycap-md">?</kbd>
-          <kbd class="keycap keycap-md">⌘B</kbd>
-        </div>
-        <div class="keys-copy">
-          <h2 id="keys-title">Hands stay on the keys.</h2>
-          <p>Search, start chats, and move through the window without reaching for the mouse.</p>
-          <ul class="shortcut-list">
-            {
-              shortcuts.map((shortcut) => (
-                <li>
-                  <span class="shortcut-keys">
-                    {shortcut.keys.map((key) => (
-                      <kbd class="kbd">{key}</kbd>
-                    ))}
-                  </span>
-                  <span class="shortcut-action">{shortcut.action}</span>
-                </li>
-              ))
-            }
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="s-local" aria-labelledby="local-title">
-      <div class="wrap local-grid">
-        <div class="local-head">
-          <h2 id="local-title">Chat history, stored locally.</h2>
-          <p>
-            Wing saves its workspace in <code>tnia.sqlite</code>, inside the desktop app’s data folder. The
-            database stays on your Mac; connected CLIs talk to their providers directly when you send a message.
-          </p>
-        </div>
-        <dl class="local-ledger">
-          <div>
-            <dt>What Wing saves</dt>
-            <dd>Projects, transcripts, drafts, connections, and model choices, in <code>tnia.sqlite</code> on this Mac.</dd>
-          </div>
-          <div>
-            <dt>What stays with each CLI</dt>
-            <dd>
-              Credentials and session history. Connected CLIs send prompts to their providers under their own
-              sign-ins.
-            </dd>
-          </div>
-          <div>
-            <dt>What moving a chat changes</dt>
-            <dd>Nothing in the CLI session or working directory.</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="s-access" aria-labelledby="access-title">
-      <div class="wrap access-grid">
-        <h2 id="access-title">Wing is in development.</h2>
-        <div class="access-side">
-          <p>
-            Wing is a macOS desktop app for the AI CLIs you already sign in to. There is no public download:
-            running Wing from source requires access to an existing copy of this repository, Node.js, and
-            Tauri’s macOS build prerequisites.
-          </p>
-          <div class="access-actions">
-            <a class="btn-white" href="/wing">Explore Wing</a>
-            <a class="link-white" href="/wing#setup">Setup and prerequisites</a>
+    <section class="featured wrap" aria-labelledby="featured-title">
+      <div class="featured-copy">
+        <div class="featured-id">
+          <WingMark size={84} idPrefix="home-wing" decorative class="featured-mark" />
+          <div class="featured-title">
+            <h2 id="featured-title">Wing</h2>
+            <p class="featured-status">macOS · In development</p>
           </div>
         </div>
+        <p class="featured-desc">One chat window for the AI CLIs on your Mac.</p>
+        <a class="btn featured-link" href="/wing">
+          Open Wing <span class="btn-arrow" aria-hidden="true">→</span>
+        </a>
       </div>
+
+      <WingMoment />
     </section>
   </main>
 
@@ -221,694 +50,143 @@ const shortcuts = [
 </Layout>
 
 <style>
-  /* ---------- Opening ---------- */
-
-  .s-open {
-    padding: 26px 0 64px;
+  .poster {
+    padding: 14px 0 0;
   }
 
-  .open-art {
-    margin-bottom: 30px;
+  .poster-art {
+    margin-bottom: clamp(16px, 1.8vw, 24px);
   }
 
-  .open-art :global(svg) {
+  .poster-art :global(svg) {
     width: 100%;
     height: auto;
   }
 
-  .open-grid {
+  .poster-line {
     display: grid;
-    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
-    column-gap: clamp(20px, 2.3vw, 28px);
-    align-items: end;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: clamp(16px, 2vw, 28px);
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
   }
 
-  .open-grid h1 {
-    color: var(--ink);
-    font-size: clamp(2.75rem, 5.4vw, 5rem);
-    font-weight: 700;
-    letter-spacing: -0.05em;
-    line-height: 0.96;
-  }
-
-  .title-period {
-    color: var(--blue);
-  }
-
-  .open-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 22px;
-    padding-bottom: 6px;
-  }
-
-  .open-side p {
-    max-width: 34ch;
+  .poster-line p {
+    grid-column: 8 / span 5;
+    max-width: 33ch;
     color: var(--ink-soft);
-    font-size: 16px;
-    line-height: 1.55;
+    font-size: clamp(1.05rem, 1.45vw, 1.28rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+    text-wrap: balance;
   }
 
-  /* ---------- Wing introduction / availability ---------- */
-
-  .s-wing {
-    background: var(--inverse-bg);
-    color: var(--inverse-fg);
-  }
-
-  .s-wing-grid {
+  .featured {
+    --home-bleed: calc((100vw - min(100vw - var(--gutter) * 2, var(--wrap))) / 2);
     display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-    column-gap: clamp(24px, 4vw, 64px);
-    row-gap: 28px;
-    align-items: start;
-    padding: clamp(48px, 6vw, 84px) 0;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    column-gap: clamp(24px, 3.6vw, 48px);
+    align-items: center;
+    padding: clamp(24px, 3vw, 38px) 0 clamp(34px, 4vw, 52px);
   }
 
-  .wing-mark-col {
+  .featured-copy {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 18px;
+    min-width: 0;
+  }
+
+  .featured-id {
+    display: flex;
+    align-items: center;
     gap: 16px;
   }
 
-  .wing-mark-col :global(.wing-mark) {
-    width: clamp(104px, 10.5vw, 148px);
-    height: auto;
-    aspect-ratio: 1;
+  .featured-mark {
+    flex: 0 0 auto;
+    width: 84px;
+    height: 84px;
   }
 
-  .on-inverse-note {
-    color: var(--inverse-muted);
-    font-size: 14px;
-    line-height: 1.4;
-  }
-
-  .wing-copy-col h2 {
-    max-width: 16ch;
-    color: var(--inverse-fg);
-    font-size: clamp(2.1rem, 3.9vw, 3.65rem);
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-
-  .wing-copy-col > p {
-    max-width: 44ch;
-    margin-top: 20px;
-    color: var(--inverse-muted);
-    font-size: 17px;
-    line-height: 1.55;
-  }
-
-  .wing-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 14px 24px;
-    margin-top: 26px;
-  }
-
-  .btn-white {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 46px;
-    padding: 0 18px;
-    border: 1px solid var(--inverse-fg);
-    border-radius: 2px;
-    background: var(--inverse-fg);
-    color: var(--inverse-bg);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1;
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      color 140ms ease;
-  }
-
-  .btn-white:hover {
-    border-color: var(--inverse-blue);
-    background: var(--inverse-blue);
-    color: var(--on-inverse-accent);
-  }
-
-  .link-white {
-    padding-bottom: 3px;
-    border-bottom: 1px solid var(--inverse-hairline);
-    color: var(--inverse-fg);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.3;
-    transition:
-      border-color 140ms ease,
-      color 140ms ease;
-  }
-
-  .link-white:hover {
-    border-color: var(--inverse-blue);
-    color: var(--inverse-blue);
-  }
-
-  .btn-white:focus-visible,
-  .link-white:focus-visible {
-    outline-color: var(--inverse-blue);
-  }
-
-  .wing-copy-col > .on-inverse-availability {
-    margin-top: 18px;
-    color: var(--inverse-muted);
-    font-size: 13px;
-    line-height: 1.5;
-  }
-
-  /* ---------- Developer workflow ---------- */
-
-  .s-workflow {
-    padding: clamp(56px, 7vw, 96px) 0;
-  }
-
-  .workflow-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    column-gap: clamp(28px, 6vw, 96px);
-    align-items: start;
-  }
-
-  .workflow-grid h2 {
-    max-width: 12ch;
+  .featured-title h2 {
     color: var(--ink);
-    font-size: clamp(2rem, 3.6vw, 3.3rem);
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-
-  .workflow-body > p {
-    max-width: 46ch;
-    color: var(--ink-soft);
-    font-size: 17px;
-    line-height: 1.6;
-  }
-
-  .workflow-example {
-    margin-top: 26px;
-    padding: 2px 0 2px 18px;
-    border-left: 2px solid var(--blue);
-  }
-
-  .workflow-quote {
-    max-width: 44ch;
-    color: var(--ink);
-    font-size: 17px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    line-height: 1.5;
-  }
-
-  .workflow-outcome {
-    max-width: 46ch;
-    margin-top: 8px;
-    color: var(--muted);
-    font-size: 14.5px;
-    line-height: 1.55;
-  }
-
-  .workflow-ledger {
-    margin-top: 30px;
-    border-top: 1px solid var(--hairline);
-  }
-
-  .workflow-ledger > div {
-    display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
-    column-gap: 20px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--hairline-soft);
-  }
-
-  .workflow-ledger dt {
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.5;
-  }
-
-  .workflow-ledger dd {
-    color: var(--ink-soft);
-    font-size: 15px;
-    line-height: 1.55;
-  }
-
-  /* ---------- Existing tools / credentials ---------- */
-
-  .s-tools {
-    padding: clamp(56px, 7vw, 96px) 0;
-    border-top: 1px solid var(--hairline);
-    border-bottom: 1px solid var(--hairline);
-  }
-
-  .tools-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    column-gap: clamp(28px, 5vw, 80px);
-    align-items: start;
-  }
-
-  .tools-head h2 {
-    max-width: 11ch;
-    color: var(--ink);
-    font-size: clamp(2rem, 3.6vw, 3.3rem);
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-
-  .tools-head p {
-    max-width: 36ch;
-    margin-top: 20px;
-    color: var(--ink-soft);
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  .tool-list {
-    border-top: 1px solid var(--hairline);
-  }
-
-  .tool-list li {
-    display: grid;
-    grid-template-columns: 26px 190px minmax(0, 1fr);
-    column-gap: 16px;
-    align-items: center;
-    padding: 17px 0;
-    border-bottom: 1px solid var(--hairline-soft);
-  }
-
-  .tool-icon {
-    display: inline-flex;
-    width: 20px;
-    height: 20px;
-    color: var(--ink);
-  }
-
-  .tool-icon :global(svg) {
-    width: 100%;
-    height: 100%;
-  }
-
-  .tool-name {
-    color: var(--ink);
-    font-size: 18px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    line-height: 1.3;
-  }
-
-  .tool-note {
-    color: var(--muted);
-    font-size: 14.5px;
-    line-height: 1.5;
-  }
-
-  /* ---------- Interactive reply example ---------- */
-
-  .s-reply {
-    padding: clamp(56px, 7vw, 96px) 0;
-  }
-
-  .reply-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    column-gap: clamp(28px, 5vw, 80px);
-    align-items: start;
-  }
-
-  .reply-copy h2 {
-    max-width: 9ch;
-    color: var(--ink);
-    font-size: clamp(2rem, 3.6vw, 3.3rem);
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-
-  .reply-copy p {
-    max-width: 38ch;
-    margin-top: 20px;
-    color: var(--ink-soft);
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  /* ---------- Keyboard-first interaction ---------- */
-
-  .s-keys {
-    padding: clamp(56px, 7vw, 96px) 0;
-    border-top: 1px solid var(--hairline);
-    border-bottom: 1px solid var(--hairline);
-  }
-
-  .keys-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-    column-gap: clamp(28px, 6vw, 88px);
-    align-items: center;
-  }
-
-  .keys-art {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 14px;
-    width: 100%;
-    max-width: 560px;
-  }
-
-  .keycap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--hairline-strong);
-    border-bottom-width: 4px;
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    font-weight: 500;
-    line-height: 1;
-    user-select: none;
-  }
-
-  .keycap-lg {
-    grid-column: 1 / -1;
-    height: clamp(124px, 15vw, 178px);
-    border-color: var(--inverse-bg);
-    background: var(--inverse-bg);
-    color: var(--inverse-fg);
-    font-size: clamp(3.5rem, 7vw, 6rem);
-    font-weight: 600;
-    letter-spacing: -0.04em;
-  }
-
-  .keycap-key {
-    color: var(--inverse-blue);
-  }
-
-  .keycap-md {
-    height: clamp(84px, 10vw, 114px);
-    font-size: clamp(2.5rem, 4.6vw, 3.8rem);
-  }
-
-  .keys-copy h2 {
-    max-width: 9ch;
-    color: var(--ink);
-    font-size: clamp(2rem, 3.6vw, 3.3rem);
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-
-  .keys-copy > p {
-    max-width: 34ch;
-    margin-top: 18px;
-    color: var(--ink-soft);
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  .shortcut-list {
-    margin-top: 26px;
-    border-top: 1px solid var(--hairline);
-  }
-
-  .shortcut-list li {
-    display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
-    column-gap: 16px;
-    align-items: baseline;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--hairline-soft);
-  }
-
-  .shortcut-keys {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .kbd {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 25px;
-    height: 25px;
-    padding: 0 7px;
-    border: 1px solid var(--hairline-strong);
-    border-bottom-width: 2px;
-    border-radius: 4px;
-    background: var(--surface);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
-    white-space: nowrap;
-  }
-
-  .shortcut-action {
-    color: var(--ink-soft);
-    font-size: 14.5px;
-    line-height: 1.5;
-  }
-
-  /* ---------- Local data ---------- */
-
-  .s-local {
-    padding: clamp(56px, 7vw, 96px) 0;
-  }
-
-  .local-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    column-gap: clamp(28px, 6vw, 96px);
-    align-items: start;
-  }
-
-  .local-head h2 {
-    max-width: 11ch;
-    color: var(--ink);
-    font-size: clamp(2rem, 3.6vw, 3.3rem);
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-
-  .local-head p {
-    max-width: 38ch;
-    margin-top: 20px;
-    color: var(--ink-soft);
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  .local-ledger {
-    border-top: 1px solid var(--hairline);
-  }
-
-  .local-ledger > div {
-    display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
-    column-gap: 20px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--hairline-soft);
-  }
-
-  .local-ledger dt {
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.5;
-  }
-
-  .local-ledger dd {
-    color: var(--ink-soft);
-    font-size: 15px;
-    line-height: 1.55;
-  }
-
-  /* ---------- Product access ---------- */
-
-  .s-access {
-    padding: clamp(56px, 7vw, 96px) 0;
-    background: var(--inverse-bg);
-    color: var(--inverse-fg);
-  }
-
-  .access-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    column-gap: clamp(28px, 5vw, 80px);
-    align-items: end;
-  }
-
-  .access-grid h2 {
-    color: var(--inverse-fg);
-    font-size: clamp(3rem, 7vw, 6.5rem);
+    font-size: clamp(2.4rem, 3.6vw, 3.4rem);
     font-weight: 700;
     letter-spacing: -0.05em;
-    line-height: 0.92;
+    line-height: 0.9;
   }
 
-  .access-side > p {
-    max-width: 38ch;
-    color: var(--inverse-muted);
+  .featured-status {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .featured-desc {
+    max-width: 28ch;
+    color: var(--ink-soft);
     font-size: 16px;
-    line-height: 1.6;
+    line-height: 1.5;
   }
 
-  .access-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 14px 24px;
-    margin-top: 24px;
+  .featured-link {
+    min-height: 42px;
+    padding: 0 16px;
   }
 
-  /* ---------- Responsive ---------- */
+  @media (max-width: 900px) {
+    .poster-line p {
+      grid-column: 4 / span 9;
+    }
 
-  @media (max-width: 960px) {
-    .open-grid {
+    .featured {
       grid-template-columns: minmax(0, 1fr);
       row-gap: 22px;
+      padding-top: 20px;
+      padding-bottom: 34px;
     }
 
-    .open-side {
-      gap: 18px;
-      padding-bottom: 0;
-    }
-
-    .open-side p {
-      max-width: 48ch;
-    }
-
-    .s-wing-grid {
-      grid-template-columns: minmax(0, 1fr);
-      row-gap: 24px;
-      padding: 48px 0 52px;
-    }
-
-    .wing-mark-col {
-      flex-direction: row;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .wing-mark-col :global(.wing-mark) {
-      width: 96px;
-    }
-
-    .wing-copy-col h2 {
-      max-width: 18ch;
-      font-size: clamp(2rem, 8vw, 3rem);
-    }
-
-    .wing-copy-col > p {
-      margin-top: 16px;
-      font-size: 16px;
-    }
-
-    .workflow-grid,
-    .tools-grid,
-    .reply-grid,
-    .keys-grid,
-    .local-grid,
-    .access-grid {
-      grid-template-columns: minmax(0, 1fr);
-      row-gap: 28px;
-    }
-
-    .workflow-grid h2,
-    .tools-head h2,
-    .reply-copy h2,
-    .keys-copy h2,
-    .local-head h2 {
-      max-width: 16ch;
-    }
-
-    .keys-art {
-      max-width: 480px;
-    }
-
-    .access-grid {
-      row-gap: 22px;
-      align-items: start;
-    }
-
-    .access-grid h2 {
-      font-size: clamp(2.75rem, 11vw, 4.75rem);
+    .featured-copy {
+      gap: 14px;
     }
   }
 
   @media (max-width: 560px) {
-    .s-open {
-      padding: 18px 0 44px;
+    .poster {
+      padding-top: 12px;
     }
 
-    .open-art {
-      margin-bottom: 20px;
+    .poster-art {
+      margin-bottom: 14px;
     }
 
-    .open-grid h1 {
-      font-size: clamp(2.35rem, 10.5vw, 3.25rem);
-      line-height: 0.98;
+    .poster-line {
+      padding-top: 12px;
     }
 
-    .workflow-ledger > div,
-    .local-ledger > div {
-      grid-template-columns: minmax(0, 1fr);
-      row-gap: 4px;
-    }
-
-    .tool-list li {
-      grid-template-columns: 22px minmax(0, 1fr);
-      column-gap: 12px;
-      row-gap: 3px;
-      padding: 14px 0;
-    }
-
-    .tool-name {
+    .poster-line p {
+      grid-column: 1 / -1;
+      max-width: 30ch;
       font-size: 17px;
     }
 
-    .tool-note {
-      grid-column: 2;
+    .featured {
+      row-gap: 18px;
+      padding-top: 18px;
+      padding-bottom: 28px;
     }
 
-    .keys-art {
-      gap: 10px;
-      max-width: 380px;
+    .featured-mark {
+      width: 72px;
+      height: 72px;
     }
 
-    .keycap-md {
-      height: 78px;
-    }
-
-    .shortcut-list li {
-      grid-template-columns: 92px minmax(0, 1fr);
-      column-gap: 12px;
-    }
-
-    .s-access .btn-white,
-    .s-wing .btn-white {
-      min-height: 44px;
+    .featured-desc {
+      font-size: 15.5px;
     }
   }
 </style>

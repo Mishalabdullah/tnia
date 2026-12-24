@@ -5,10 +5,9 @@ import ProviderIcon from './ProviderIcon.astro';
 type Chat = {
   id: string;
   title: string;
-  provider: 'codex' | 'claude' | 'antigravity' | 'opencode';
+  provider: 'codex' | 'claude' | 'opencode';
   providerName: string;
   path: string;
-  excerpt: string;
 };
 
 type ProjectChat = Chat | { id: string; name: string; subproject: true; chats: Chat[] };
@@ -30,7 +29,6 @@ const projects: Project[] = [
         provider: 'codex',
         providerName: 'Codex',
         path: 'Launch planning',
-        excerpt: 'Rough monthly hosting estimate for 50,000 requests a day, with an inline slider that recalculates in place.',
       },
       {
         id: 'checklist',
@@ -38,7 +36,6 @@ const projects: Project[] = [
         provider: 'claude',
         providerName: 'Claude Code',
         path: 'Launch planning',
-        excerpt: 'A launch-day checklist: freeze schema changes, tag v0.1.0, smoke-test a clean install, and verify rollback.',
       },
       {
         id: 'docs',
@@ -51,7 +48,6 @@ const projects: Project[] = [
             provider: 'claude',
             providerName: 'Claude Code',
             path: 'Launch planning / Docs',
-            excerpt: 'An outline for release notes that leads with the user-visible change and leaves setup details for the end.',
           },
         ],
       },
@@ -67,7 +63,6 @@ const projects: Project[] = [
         provider: 'codex',
         providerName: 'Codex',
         path: 'Dependency audit',
-        excerpt: 'What a major ORM upgrade would touch, which call sites carry risk, and how to stage it without editing files.',
       },
       {
         id: 'rollout',
@@ -75,21 +70,6 @@ const projects: Project[] = [
         provider: 'opencode',
         providerName: 'OpenCode',
         path: 'Dependency audit',
-        excerpt: 'A zero-downtime sequence for schema changes: expand, migrate, dual-write, then contract.',
-      },
-    ],
-  },
-  {
-    id: 'site',
-    name: 'Site refresh',
-    chats: [
-      {
-        id: 'pricing',
-        title: 'Pricing page notes',
-        provider: 'antigravity',
-        providerName: 'Google Antigravity',
-        path: 'Site refresh',
-        excerpt: 'Notes comparing flat-rate, per-seat, and usage-based pricing for a small API.',
       },
     ],
   },
@@ -101,11 +81,10 @@ const countChats = (project: Project) =>
 const totalChats = projects.reduce((total, project) => total + countChats(project), 0);
 const initial = {
   id: 'hosting',
-  provider: 'codex',
+  provider: 'codex' as const,
   providerName: 'Codex',
   path: 'Launch planning',
   title: 'Hosting cost estimate',
-  excerpt: 'Rough monthly hosting estimate for 50,000 requests a day, with an inline slider that recalculates in place.',
 };
 ---
 
@@ -116,8 +95,8 @@ const initial = {
       <input
         id="project-search"
         type="search"
-        placeholder="Search sample chats"
-        aria-label="Search sample chats"
+        placeholder="Search chats"
+        aria-label="Search sample project chats"
         autocomplete="off"
         spellcheck="false"
       />
@@ -157,7 +136,6 @@ const initial = {
                               data-provider-name={subchat.providerName}
                               data-path={subchat.path}
                               data-title={subchat.title}
-                              data-excerpt={subchat.excerpt}
                               data-search={`${subchat.title} ${subchat.providerName} ${subchat.path}`.toLowerCase()}
                             >
                               <span class="pm-chat-icon">
@@ -179,7 +157,6 @@ const initial = {
                         data-provider-name={chat.providerName}
                         data-path={chat.path}
                         data-title={chat.title}
-                        data-excerpt={chat.excerpt}
                         data-search={`${chat.title} ${chat.providerName} ${chat.path}`.toLowerCase()}
                         aria-current={chat.id === initial.id ? 'true' : undefined}
                       >
@@ -196,7 +173,7 @@ const initial = {
           ))
         }
       </ul>
-      <p class="pm-empty" data-pm-empty hidden>No chats match that search.</p>
+      <p class="pm-empty" data-pm-empty hidden>No matching chats.</p>
     </div>
   </div>
 
@@ -209,9 +186,6 @@ const initial = {
         <span class="pm-provider-icon" data-pm-icon="claude">
           <ProviderIcon provider="claude" idPrefix="pm-detail-claude" />
         </span>
-        <span class="pm-provider-icon" data-pm-icon="antigravity">
-          <ProviderIcon provider="antigravity" idPrefix="pm-detail-antigravity" />
-        </span>
         <span class="pm-provider-icon" data-pm-icon="opencode">
           <ProviderIcon provider="opencode" idPrefix="pm-detail-opencode" />
         </span>
@@ -220,56 +194,53 @@ const initial = {
       <span class="pm-path" data-pm-path>{initial.path}</span>
     </div>
     <h3 class="pm-title" data-pm-title>{initial.title}</h3>
-    <p class="pm-excerpt" data-pm-excerpt>{initial.excerpt}</p>
-    <p class="pm-note">
-      Sample workspace. In Wing, opening a chat continues its CLI session and keeps the thread inside its project.
-    </p>
+    <p class="pm-note">Sample workspace. Opening a thread continues its CLI session.</p>
   </div>
 </div>
 
 <style>
   .projects {
     display: grid;
-    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+    grid-template-columns: 218px minmax(0, 1fr);
     overflow: hidden;
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--w-accent-line);
     border-radius: 12px;
-    background: var(--surface);
-    color: var(--ink);
+    background: var(--w-surface);
+    color: var(--w-text);
     font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
     text-align: left;
   }
 
   .pm-tree-pane {
     min-width: 0;
-    padding: 12px 10px 10px;
-    border-right: 1px solid var(--hairline-soft);
-    background: var(--paper);
+    padding: 10px 8px 8px;
+    border-right: 1px solid var(--w-border);
+    background: #171717;
   }
 
   .pm-search {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 38px;
-    padding: 0 10px;
-    border: 1px solid var(--hairline-strong);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--muted);
+    gap: 7px;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--w-border-strong);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--w-muted);
     transition: border-color 140ms ease;
   }
 
   .pm-search:focus-within {
-    border-color: var(--blue);
-    outline: 2px solid var(--blue);
+    border-color: var(--w-accent);
+    outline: 2px solid var(--w-accent);
     outline-offset: 1px;
   }
 
   .pm-search > svg {
     flex: 0 0 auto;
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
   }
 
   .pm-search input {
@@ -280,41 +251,39 @@ const initial = {
     border: 0;
     outline: none;
     background: transparent;
-    color: var(--ink);
-    font-size: 13px;
+    color: var(--w-text-strong);
+    font-size: 12px;
     line-height: 1.4;
   }
 
   .pm-search input::placeholder {
-    color: var(--muted-soft);
+    color: var(--w-muted);
   }
 
   .pm-search kbd {
     flex: 0 0 auto;
-    padding: 1px 4px;
-    border: 1px solid var(--hairline);
+    padding: 1px 3px;
+    border: 1px solid var(--w-border);
     border-radius: 3px;
-    background: var(--paper);
-    color: var(--muted-soft);
+    color: var(--w-muted);
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 9.5px;
     line-height: 1.4;
   }
 
   .pm-status {
-    padding: 8px 4px 6px;
-    color: var(--muted);
-    font-size: 11.5px;
+    padding: 6px 4px 4px;
+    color: var(--w-muted);
+    font-size: 10.5px;
     line-height: 1.4;
   }
 
   .pm-tree-scroll {
-    max-height: 360px;
-    padding: 0 2px 4px;
+    max-height: 236px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    scrollbar-color: var(--hairline-strong) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   }
 
   .pm-project[hidden],
@@ -325,39 +294,37 @@ const initial = {
   }
 
   .pm-children {
-    margin: 0 0 2px 12px;
-    padding-left: 8px;
-    border-left: 1px solid var(--hairline);
+    margin: 0 0 1px 10px;
+    padding-left: 7px;
+    border-left: 1px solid var(--w-border);
   }
 
   .pm-project-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     width: 100%;
-    min-height: 34px;
-    padding: 4px 6px;
+    min-height: 28px;
+    padding: 3px 5px;
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--ink);
+    color: var(--w-text-strong);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.35;
     text-align: left;
     cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      color 140ms ease;
+    transition: background-color 140ms ease;
   }
 
   .pm-project-row:hover {
-    background: var(--blue-wash);
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .pm-project-row:focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--w-accent);
     outline-offset: -2px;
   }
 
@@ -366,9 +333,9 @@ const initial = {
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    width: 14px;
-    height: 14px;
-    color: var(--muted);
+    width: 12px;
+    height: 12px;
+    color: var(--w-muted);
     transition: transform 140ms ease;
   }
 
@@ -377,19 +344,19 @@ const initial = {
   }
 
   .pm-chevron :global(svg) {
-    width: 13px;
-    height: 13px;
+    width: 11px;
+    height: 11px;
   }
 
   .pm-folder {
     display: inline-flex;
     flex: 0 0 auto;
-    color: var(--muted);
+    color: var(--w-muted);
   }
 
   .pm-folder :global(svg) {
-    width: 14px;
-    height: 14px;
+    width: 12px;
+    height: 12px;
   }
 
   .pm-project-name {
@@ -401,16 +368,16 @@ const initial = {
   }
 
   .pm-project-row-sub {
-    min-height: 31px;
-    color: var(--ink-soft);
-    font-size: 12.5px;
-    font-weight: 550;
+    min-height: 26px;
+    color: var(--w-text-soft);
+    font-size: 11.5px;
+    font-weight: 500;
   }
 
   .pm-count {
     flex: 0 0 auto;
-    color: var(--muted-soft);
-    font-size: 11px;
+    color: var(--w-muted-dim);
+    font-size: 10px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
@@ -418,16 +385,16 @@ const initial = {
   .pm-chat {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     width: 100%;
-    min-height: 34px;
-    padding: 5px 8px;
+    min-height: 28px;
+    padding: 4px 7px;
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--ink-soft);
+    color: var(--w-text-soft);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.35;
     text-align: left;
     cursor: pointer;
@@ -437,18 +404,18 @@ const initial = {
   }
 
   .pm-chat:hover {
-    background: var(--blue-wash);
-    color: var(--ink);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--w-text-strong);
   }
 
   .pm-chat[aria-current="true"] {
-    background: var(--blue-wash);
-    color: var(--ink);
+    background: var(--w-accent-wash);
+    color: var(--w-text-strong);
     font-weight: 600;
   }
 
   .pm-chat:focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--w-accent);
     outline-offset: -2px;
   }
 
@@ -457,19 +424,19 @@ const initial = {
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
-    color: var(--muted);
+    width: 14px;
+    height: 14px;
+    color: var(--w-muted);
   }
 
   .pm-chat[aria-current="true"] .pm-chat-icon,
   .pm-chat:hover .pm-chat-icon {
-    color: var(--blue);
+    color: var(--w-accent-strong);
   }
 
   .pm-chat-icon :global(svg) {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
   }
 
   .pm-chat-title {
@@ -480,19 +447,19 @@ const initial = {
   }
 
   .pm-empty {
-    padding: 14px 6px 8px;
-    color: var(--muted);
-    font-size: 13px;
+    padding: 10px 6px;
+    color: var(--w-muted);
+    font-size: 12px;
     line-height: 1.5;
   }
 
   .pm-detail {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     min-width: 0;
-    padding: clamp(18px, 2.4vw, 26px);
-    background: var(--surface);
+    padding: 12px 14px;
+    background: transparent;
   }
 
   .pm-detail-meta {
@@ -500,16 +467,16 @@ const initial = {
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    font-size: 12px;
-    line-height: 1.4;
+    gap: 6px 12px;
+    font-size: 11px;
+    line-height: 1.35;
   }
 
   .pm-provider {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    color: var(--ink-soft);
+    gap: 5px;
+    color: var(--w-text-soft);
     font-weight: 500;
   }
 
@@ -518,69 +485,71 @@ const initial = {
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    color: var(--blue);
+    color: var(--w-accent-strong);
   }
 
   .pm-detail[data-provider="codex"] .pm-provider-icon[data-pm-icon="codex"],
   .pm-detail[data-provider="claude"] .pm-provider-icon[data-pm-icon="claude"],
-  .pm-detail[data-provider="antigravity"] .pm-provider-icon[data-pm-icon="antigravity"],
   .pm-detail[data-provider="opencode"] .pm-provider-icon[data-pm-icon="opencode"] {
     display: inline-flex;
   }
 
   .pm-provider-icon :global(svg) {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
   }
 
   .pm-path {
-    color: var(--muted);
+    color: var(--w-muted);
     overflow-wrap: anywhere;
   }
 
   .pm-title {
-    color: var(--ink);
-    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+    color: var(--w-text-strong);
+    font-size: 18px;
     font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.18;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
     text-wrap: balance;
-  }
-
-  .pm-excerpt {
-    max-width: 43ch;
-    color: var(--ink-soft);
-    font-size: 14.5px;
-    line-height: 1.65;
   }
 
   .pm-note {
     margin-top: auto;
-    padding-top: 14px;
-    border-top: 1px solid var(--hairline-soft);
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.55;
+    padding-top: 10px;
+    border-top: 1px solid var(--w-border);
+    color: var(--w-muted);
+    font-size: 11px;
+    line-height: 1.45;
   }
 
-  @media (max-width: 760px) {
+  @media (max-width: 560px) {
     .projects {
       grid-template-columns: minmax(0, 1fr);
     }
 
     .pm-tree-pane {
       border-right: 0;
-      border-bottom: 1px solid var(--hairline-soft);
+      border-bottom: 1px solid var(--w-border);
     }
 
     .pm-tree-scroll {
-      max-height: 280px;
+      max-height: 190px;
+    }
+
+    .pm-detail {
+      padding: 10px 12px;
+    }
+
+    .pm-title {
+      font-size: 16px;
     }
   }
 
-  @media (max-width: 560px) {
-    .pm-detail {
-      padding: 16px;
+  @media (prefers-reduced-motion: reduce) {
+    .pm-project-row,
+    .pm-chevron,
+    .pm-chat {
+      transition: none;
     }
   }
 </style>
@@ -599,8 +568,6 @@ const initial = {
     const providerName = root.querySelector<HTMLElement>('[data-pm-provider-name]');
     const pathLabel = root.querySelector<HTMLElement>('[data-pm-path]');
     const title = root.querySelector<HTMLElement>('[data-pm-title]');
-    const excerpt = root.querySelector<HTMLElement>('[data-pm-excerpt]');
-
     const total = chatButtons.length;
 
     const applyFilter = () => {
@@ -645,7 +612,6 @@ const initial = {
         if (providerName) providerName.textContent = button.dataset.providerName ?? '';
         if (pathLabel) pathLabel.textContent = button.dataset.path ?? '';
         if (title) title.textContent = button.dataset.title ?? '';
-        if (excerpt) excerpt.textContent = button.dataset.excerpt ?? '';
       });
     });
 
@@ -668,6 +634,7 @@ const initial = {
 
     document.addEventListener('keydown', (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      if (root.getClientRects().length === 0) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       if (target instanceof HTMLInputElement && !['range', 'radio', 'checkbox'].includes(target.type)) return;

@@ -1,0 +1,380 @@
+---
+import ProviderIcon from './ProviderIcon.astro';
+---
+
+<figure class="moment" data-wing-moment>
+  <div class="moment-window">
+    <div class="moment-chrome" aria-hidden="true">
+      <div class="moment-lights"><span></span><span></span><span></span></div>
+      <div class="moment-chrome-title">Wing</div>
+    </div>
+
+    <div class="moment-body">
+      <span class="moment-provider">
+        <ProviderIcon provider="codex" idPrefix="moment-codex" />
+        Codex
+      </span>
+
+      <p class="moment-user">Estimate our hosting bill at 50,000 requests a day. Monthly, please.</p>
+
+      <div class="moment-a2ui">
+        <div class="moment-a2ui-head">
+          <span class="moment-a2ui-title">Hosting estimate</span>
+          <span class="moment-a2ui-note">30-day month</span>
+        </div>
+
+        <div class="moment-slider-head">
+          <label for="moment-requests">Requests per day</label>
+          <output id="moment-requests-value" for="moment-requests">50,000</output>
+        </div>
+        <input
+          id="moment-requests"
+          class="moment-range"
+          type="range"
+          min="1000"
+          max="200000"
+          step="1000"
+          value="50000"
+          aria-valuetext="50,000 requests per day, estimated $675 per month"
+        />
+
+        <div class="moment-result-row">
+          <span class="moment-result-label">Estimated hosting</span>
+          <strong id="moment-result" aria-live="polite">$675 / month</strong>
+        </div>
+        <p class="moment-breakdown" id="moment-breakdown">1,500,000 requests / month × $0.45 per 1,000</p>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<style>
+  .moment {
+    min-width: 0;
+    margin: 0 calc(var(--home-bleed, 0px) * -1) 0 0;
+    overflow: hidden;
+    border: 1px solid var(--preview-window-border);
+    border-right: 0;
+    border-radius: 14px 0 0 14px;
+    background: #121212;
+    color-scheme: dark;
+    font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
+    text-align: left;
+  }
+
+  .moment-chrome {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: 34px;
+    padding: 0 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background: #181818;
+    user-select: none;
+  }
+
+  .moment-lights {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .moment-lights span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff5f57;
+  }
+
+  .moment-lights span:nth-child(2) {
+    background: #febc2e;
+  }
+
+  .moment-lights span:nth-child(3) {
+    background: #28c840;
+  }
+
+  .moment-chrome-title {
+    color: #a9a9b2;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+  }
+
+  .moment-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 22px 24px;
+    background: #121212;
+  }
+
+  .moment-provider {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    background: #1a1a1a;
+    color: #d2d2d2;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .moment-provider :global(svg) {
+    width: 14px;
+    height: 14px;
+    color: #8ab4f8;
+  }
+
+  .moment-user {
+    align-self: flex-end;
+    max-width: min(86%, 520px);
+    padding: 9px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px 16px 5px 16px;
+    background: #2a2a2a;
+    color: #f6f6f6;
+    font-size: 14.5px;
+    line-height: 1.45;
+  }
+
+  .moment-a2ui {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 14px 15px 15px;
+    border: 1px solid rgba(66, 133, 244, 0.42);
+    border-radius: 12px;
+    background: #1a1c20;
+    color: #ececec;
+  }
+
+  .moment-a2ui-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .moment-a2ui-title {
+    color: #f6f6f6;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .moment-a2ui-note {
+    flex: 0 0 auto;
+    color: #a3a3ab;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .moment-slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 2px;
+  }
+
+  .moment-slider-head label {
+    color: #f6f6f6;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .moment-slider-head output {
+    padding: 2px 9px;
+    border: 1px solid rgba(66, 133, 244, 0.46);
+    border-radius: 999px;
+    background: rgba(66, 133, 244, 0.2);
+    color: #8ab4f8;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+
+  .moment-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    --moment-fill: 24.62%;
+  }
+
+  .moment-range:focus-visible {
+    outline: 2px solid #4285f4;
+    outline-offset: 3px;
+  }
+
+  .moment-range::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      #4285f4 0 var(--moment-fill),
+      rgba(255, 255, 255, 0.14) var(--moment-fill) 100%
+    );
+  }
+
+  .moment-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border: 0;
+    border-radius: 50%;
+    background: #4285f4;
+    transition: transform 120ms ease;
+  }
+
+  .moment-range:hover::-webkit-slider-thumb,
+  .moment-range:active::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+
+  .moment-range::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .moment-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: #4285f4;
+  }
+
+  .moment-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 0;
+    border-radius: 50%;
+    background: #4285f4;
+  }
+
+  .moment-result-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .moment-result-label {
+    color: #a3a3ab;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .moment-result-row strong {
+    color: #8ab4f8;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .moment-breakdown {
+    color: #a3a3ab;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+
+  @media (max-width: 560px) {
+    .moment-body {
+      gap: 12px;
+      padding: 16px 15px 18px;
+    }
+
+    .moment-user {
+      max-width: 94%;
+      padding: 8px 12px;
+      font-size: 13.5px;
+    }
+
+    .moment-a2ui {
+      padding: 12px;
+    }
+
+    .moment-result-row strong {
+      font-size: 18px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .moment-range::-webkit-slider-thumb {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const moment = document.querySelector<HTMLElement>('[data-wing-moment]');
+
+  if (moment) {
+    const range = moment.querySelector<HTMLInputElement>('#moment-requests');
+    const valueOutput = moment.querySelector<HTMLOutputElement>('#moment-requests-value');
+    const result = moment.querySelector<HTMLElement>('#moment-result');
+    const breakdown = moment.querySelector<HTMLElement>('#moment-breakdown');
+    const number = new Intl.NumberFormat('en-US');
+    const wholeDollars = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
+    const exactDollars = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const ratePerThousand = 0.45;
+    const daysPerMonth = 30;
+
+    const update = () => {
+      if (!range || !valueOutput || !result || !breakdown) return;
+      const requestsPerDay = Number(range.value);
+      const monthlyRequests = requestsPerDay * daysPerMonth;
+      const cost = (monthlyRequests / 1000) * ratePerThousand;
+      const costText = Number.isInteger(cost) ? wholeDollars.format(cost) : exactDollars.format(cost);
+      const min = Number(range.min);
+      const max = Number(range.max);
+      const fill = ((requestsPerDay - min) / (max - min)) * 100;
+
+      range.style.setProperty('--moment-fill', `${fill}%`);
+      valueOutput.textContent = number.format(requestsPerDay);
+      result.textContent = `${costText} / month`;
+      breakdown.textContent = `${number.format(monthlyRequests)} requests / month × ${exactDollars.format(ratePerThousand)} per 1,000`;
+      range.setAttribute(
+        'aria-valuetext',
+        `${number.format(requestsPerDay)} requests per day, estimated ${costText} per month`,
+      );
+    };
+
+    range?.addEventListener('input', update);
+    if (range) update();
+  }
+</script>

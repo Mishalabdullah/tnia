@@ -1,56 +1,14 @@
-@font-face {
-  font-family: "Roboto";
-  font-style: normal;
-  font-weight: 100 900;
-  font-stretch: 75% 100%;
-  font-display: swap;
-  src: url("/fonts/roboto-var.woff2") format("woff2");
-}
-
 /* ---------- Demo stage ---------- */
 
+.preview {
+  margin: 0;
+}
+
 .preview-stage {
-  position: relative;
-  padding: clamp(12px, 2.2vw, 24px);
+  padding: clamp(8px, 1vw, 11px);
   border: 1px solid var(--hairline);
   border-radius: 16px;
   background: var(--preview-stage);
-}
-
-.preview-stage::before,
-.preview-stage::after {
-  content: "";
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  background: var(--blue);
-}
-
-.preview-stage::before {
-  top: 7px;
-  left: 7px;
-}
-
-.preview-stage::after {
-  right: 7px;
-  bottom: 7px;
-}
-
-.preview-caption {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 28px;
-  padding: 14px 0 0;
-  color: var(--muted);
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.preview-caption > span:first-child {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 /* ---------- Wing window ---------- */
@@ -59,7 +17,7 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--preview-window-border);
-  border-radius: 15px;
+  border-radius: 12px;
   background: #121212;
   color-scheme: dark;
   font-family: "Roboto", "Helvetica Neue", Arial, sans-serif;
@@ -70,8 +28,8 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  height: 38px;
-  padding: 0 14px;
+  height: 34px;
+  padding: 0 13px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   background: #181818;
   user-select: none;
@@ -80,12 +38,12 @@
 .wing-lights {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .wing-lights span {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #ff5f57;
 }
@@ -100,27 +58,15 @@
 
 .wing-chrome-title {
   color: #a9a9b2;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1;
 }
 
-.wing-chrome-side {
-  justify-self: end;
-  color: #8b8b94;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.13em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
 .wing-app {
   --w-bg: #121212;
   --w-panel: #1a1a1a;
-  --w-panel-hover: #202020;
   --w-border: rgba(255, 255, 255, 0.08);
   --w-border-strong: rgba(255, 255, 255, 0.14);
   --w-text: #ececec;
@@ -133,15 +79,13 @@
   --w-accent-wash: rgba(66, 133, 244, 0.15);
   --w-accent-wash-strong: rgba(66, 133, 244, 0.24);
   --w-accent-line: rgba(66, 133, 244, 0.46);
-  --w-control: rgba(255, 255, 255, 0.06);
-  --w-control-hover: rgba(255, 255, 255, 0.1);
   --w-user-bubble: #2a2a2a;
   --w-surface: #1a1c20;
   --w-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 
   position: relative;
   display: flex;
-  height: 642px;
+  height: 540px;
   overflow: hidden;
   background: var(--w-bg);
   color: var(--w-text);
@@ -160,15 +104,15 @@
   position: relative;
   z-index: 2;
   display: flex;
-  flex: 0 0 232px;
+  flex: 0 0 220px;
   flex-direction: column;
-  width: 232px;
+  width: 220px;
   min-height: 0;
   margin: 8px;
   padding: 10px 8px 8px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 16px;
+  border-radius: 14px;
   background: #171717;
   transition:
     margin-left 300ms var(--w-ease),
@@ -195,8 +139,8 @@
 
 .wing-brand svg {
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 
 .wing-brand strong {
@@ -205,7 +149,7 @@
   color: var(--w-text-strong);
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -215,8 +159,8 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -228,8 +172,8 @@
 }
 
 .wing-icon-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 button.wing-icon-btn {
@@ -247,88 +191,15 @@ button.wing-icon-btn:focus-visible {
 }
 
 .wing-sidebar-top > .wing-icon-btn {
-  width: 28px;
-  height: 28px;
-}
-
-.wing-sidebar-top > .wing-icon-btn svg {
-  width: 15px;
-  height: 15px;
-}
-
-.wing-sidebar-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: 4px;
-}
-
-.wing-sidebar-action {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 34px;
-  padding: 6px 8px;
-  overflow: hidden;
-  border-radius: 9px;
-  color: var(--w-text-soft);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.35;
-  text-align: left;
-}
-
-.wing-sidebar-action svg {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  color: var(--w-muted);
-}
-
-.wing-sidebar-action.primary {
-  color: var(--w-text-strong);
-  font-weight: 600;
-}
-
-.wing-sidebar-action.primary svg {
-  color: var(--w-accent-strong);
-}
-
-.wing-sidebar-action.subtle {
-  min-height: 32px;
-  color: var(--w-muted);
-  font-size: 12.5px;
-  font-weight: 450;
-}
-
-.wing-sidebar-action.subtle svg {
-  width: 15px;
-  height: 15px;
-}
-
-.wing-action-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wing-sidebar-action kbd {
-  flex: 0 0 auto;
-  padding: 2px 3px;
-  color: var(--w-muted);
-  font-family: inherit;
-  font-size: 11px;
-  line-height: 1.2;
+  width: 27px;
+  height: 27px;
 }
 
 .wing-sidebar-scroll {
   flex: 1 1 auto;
   min-height: 0;
   margin-top: 2px;
-  padding: 0 2px 12px;
+  padding: 0 2px 8px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -351,11 +222,6 @@ button.wing-icon-btn:focus-visible {
 }
 
 .wing-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
   padding: 4px 6px 4px 8px;
   color: #a8a8b0;
   font-size: 10.5px;
@@ -365,19 +231,23 @@ button.wing-icon-btn:focus-visible {
   text-transform: uppercase;
 }
 
-.wing-mini-icon {
-  display: inline-flex;
+.wing-folder-label {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  color: #a8a8b0;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 6px;
+  color: var(--w-text-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
 }
 
-.wing-mini-icon svg {
-  width: 13px;
-  height: 13px;
+.wing-folder-label svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--w-muted);
 }
 
 .wing-tree {
@@ -387,63 +257,33 @@ button.wing-icon-btn:focus-visible {
 }
 
 .wing-tree.nested {
-  margin: 0 0 2px 10px;
+  margin: 0 0 2px 12px;
   padding-left: 8px;
   border-left: 1px solid var(--w-border);
 }
 
-.wing-tree-row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  border-radius: 8px;
-}
-
-.wing-tree-row.current-folder {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.wing-tree-row.current-row {
-  background: var(--w-accent-wash);
-}
-
-.wing-folder-toggle {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 29px;
-  color: var(--w-muted);
-}
-
-.wing-folder-toggle svg {
-  width: 13px;
-  height: 13px;
-}
-
-.wing-folder-toggle:not(.expanded) svg {
-  transform: rotate(-90deg);
-}
-
 .wing-nav-item {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 7px;
-  min-width: 0;
+  width: 100%;
   min-height: 31px;
-  padding: 5px 6px;
+  padding: 5px 7px;
   overflow: hidden;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
   color: var(--w-text-soft);
+  font-family: inherit;
   font-size: 12.5px;
   font-weight: 450;
   line-height: 1.35;
+  text-align: left;
   white-space: nowrap;
-}
-
-.wing-folder-toggle + .wing-nav-item {
-  padding-left: 1px;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--w-ease),
+    color 140ms var(--w-ease);
 }
 
 .wing-nav-item svg {
@@ -451,7 +291,6 @@ button.wing-icon-btn:focus-visible {
   width: 15px;
   height: 15px;
   color: var(--w-muted);
-  opacity: 0.9;
 }
 
 .wing-nav-item > span {
@@ -461,72 +300,28 @@ button.wing-icon-btn:focus-visible {
   text-overflow: ellipsis;
 }
 
-button.wing-nav-item {
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 140ms var(--w-ease),
-    color 140ms var(--w-ease);
-}
-
-button.wing-nav-item:hover {
+.wing-nav-item:hover {
   background: rgba(255, 255, 255, 0.06);
   color: var(--w-text-strong);
 }
 
-button.wing-nav-item:hover svg {
+.wing-nav-item:hover svg {
   color: var(--w-text-soft);
-  opacity: 1;
 }
 
-button.wing-nav-item:focus-visible {
+.wing-nav-item:focus-visible {
   outline: 2px solid var(--w-accent);
   outline-offset: -2px;
 }
 
-.wing-tree-row.current-row button.wing-nav-item:hover {
-  background: transparent;
-}
-
-.wing-tree-row.current-folder .wing-nav-item,
-.wing-tree-row.current-row .wing-nav-item {
+.wing-nav-item[aria-current="page"] {
+  background: var(--w-accent-wash);
   color: var(--w-text-strong);
   font-weight: 600;
 }
 
-.wing-tree-row.current-folder .wing-nav-item svg,
-.wing-tree-row.current-row .wing-nav-item svg {
+.wing-nav-item[aria-current="page"] svg {
   color: var(--w-accent-strong);
-  opacity: 1;
-}
-
-.wing-tree-option {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 26px;
-  color: var(--w-muted);
-  opacity: 0.8;
-}
-
-.wing-tree-option svg {
-  width: 13px;
-  height: 13px;
-}
-
-.wing-sidebar-footer {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 1px;
-  margin-top: auto;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--w-border);
 }
 
 .wing-scrim {
@@ -542,7 +337,7 @@ button.wing-nav-item:focus-visible {
   }
 
   .wing-app[data-sidebar="closed"] .wing-sidebar {
-    margin-left: -240px;
+    margin-left: -236px;
     visibility: hidden;
     pointer-events: none;
     transition:
@@ -569,15 +364,8 @@ button.wing-nav-item:focus-visible {
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  min-height: 50px;
-  padding: 12px 16px 2px 14px;
-}
-
-.wing-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
+  min-height: 46px;
+  padding: 10px 16px 2px 14px;
 }
 
 .wing-provider-pill {
@@ -585,14 +373,14 @@ button.wing-nav-item:focus-visible {
   flex: 0 1 auto;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 28px;
   min-width: 0;
-  padding: 0 11px;
+  padding: 0 10px;
   border: 1px solid var(--w-border);
   border-radius: 999px;
   background: var(--w-panel);
   color: var(--w-text-soft);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -610,8 +398,8 @@ button.wing-nav-item:focus-visible {
 }
 
 .wing-provider-icon svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 
 .wing-app[data-provider="codex"] .wing-provider-icon[data-provider-icon="codex"],
@@ -630,7 +418,7 @@ button.wing-nav-item:focus-visible {
 .wing-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding: clamp(14px, 2.8vh, 24px) 24px 0;
+  padding: 12px 22px 22px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -641,16 +429,15 @@ button.wing-nav-item:focus-visible {
 .wing-transcript {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  width: min(760px, 100%);
+  gap: 18px;
+  width: min(720px, 100%);
   margin: 0 auto;
-  padding-bottom: 6px;
 }
 
 .wing-conversation {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 18px;
 }
 
 .wing-conversation[hidden] {
@@ -670,15 +457,15 @@ button.wing-nav-item:focus-visible {
   align-items: center;
   gap: 7px;
   color: var(--w-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.35;
 }
 
 .wing-message-text {
   color: var(--w-text-soft);
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: 14.5px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -686,7 +473,7 @@ button.wing-nav-item:focus-visible {
   align-self: flex-end;
   align-items: flex-end;
   width: fit-content;
-  max-width: min(84%, 600px);
+  max-width: min(84%, 560px);
 }
 
 .wing-message-user .wing-message-label {
@@ -694,7 +481,7 @@ button.wing-nav-item:focus-visible {
 }
 
 .wing-message-user .wing-message-text {
-  padding: 9px 14px;
+  padding: 8px 13px;
   border: 1px solid var(--w-border);
   border-radius: 16px 16px 5px 16px;
   background: var(--w-user-bubble);
@@ -712,8 +499,8 @@ button.wing-nav-item:focus-visible {
 .wing-markdown :is(ul, ol) {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin: 10px 0 0;
+  gap: 4px;
+  margin: 8px 0 0;
   padding-left: 20px;
   list-style: disc;
 }
@@ -730,11 +517,6 @@ button.wing-nav-item:focus-visible {
   color: var(--w-muted);
 }
 
-.wing-markdown strong {
-  color: var(--w-text-strong);
-  font-weight: 600;
-}
-
 .wing-markdown code {
   padding: 2px 5px;
   border-radius: 4px;
@@ -744,13 +526,13 @@ button.wing-nav-item:focus-visible {
   font-size: 0.88em;
 }
 
-/* ---------- Inline A2UI preview ---------- */
+/* ---------- Inline A2UI calculator ---------- */
 
 .wing-a2ui {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  margin: 5px 0 0;
+  gap: 10px;
+  margin-top: 2px;
   padding: 13px 14px 14px;
   overflow-wrap: anywhere;
   border: 1px solid var(--w-accent-line);
@@ -778,7 +560,6 @@ button.wing-nav-item:focus-visible {
   flex: 0 0 auto;
   color: var(--w-muted);
   font-size: 11.5px;
-  font-weight: 450;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
@@ -822,12 +603,9 @@ button.wing-nav-item:focus-visible {
   appearance: none;
   width: 100%;
   height: 22px;
-  min-height: 22px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 0;
-  outline: none;
   background: transparent;
   cursor: pointer;
   --wing-fill: 24.62%;
@@ -919,121 +697,8 @@ button.wing-nav-item:focus-visible {
 .wing-result-sub {
   color: var(--w-muted);
   font-size: 11.5px;
-  font-weight: 450;
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
-}
-
-/* ---------- Composer ---------- */
-
-.wing-composer-area {
-  position: relative;
-  z-index: 3;
-  flex: 0 0 auto;
-  padding: 8px 24px 14px;
-  background: var(--w-bg);
-}
-
-.wing-composer {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: min(840px, 100%);
-  margin-inline: auto;
-  padding: 13px 14px 10px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 24px;
-  background: #181818;
-}
-
-.wing-composer-placeholder {
-  min-height: 26px;
-  padding: 2px 4px 2px 0;
-  color: var(--w-muted);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.wing-composer-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.wing-attach {
-  display: inline-flex;
-  flex: 0 0 32px;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: var(--w-muted);
-}
-
-.wing-attach svg {
-  width: 16px;
-  height: 16px;
-}
-
-.wing-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 11px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--w-control);
-  color: var(--w-text-soft);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.wing-model-chip {
-  padding-right: 9px;
-}
-
-.wing-model-chip svg {
-  width: 13px;
-  height: 13px;
-  color: var(--w-muted);
-}
-
-.wing-folder-chip {
-  color: var(--w-muted);
-  font-size: 11.5px;
-}
-
-.wing-folder-chip[hidden] {
-  display: none;
-}
-
-.wing-folder-chip svg {
-  width: 12px;
-  height: 12px;
-  color: var(--w-muted-dim);
-}
-
-.wing-send {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin-left: auto;
-  border-radius: 50%;
-  background: var(--w-accent);
-  color: #ffffff;
-}
-
-.wing-send svg {
-  width: 17px;
-  height: 17px;
-  stroke-width: 2;
 }
 
 /* ---------- Preview responsive ---------- */
@@ -1041,7 +706,7 @@ button.wing-nav-item:focus-visible {
 @media (max-width: 860px) {
   .wing-app {
     height: auto;
-    min-height: 560px;
+    min-height: 440px;
   }
 
   .wing-sidebar {
@@ -1083,7 +748,7 @@ button.wing-nav-item:focus-visible {
   }
 
   .wing-workspace {
-    min-height: 560px;
+    min-height: 440px;
   }
 
   .wing-scroll {
@@ -1092,55 +757,23 @@ button.wing-nav-item:focus-visible {
 }
 
 @media (max-width: 600px) {
-  .preview-stage {
-    padding: 12px;
-    border-radius: 14px;
-  }
-
-  .preview-stage::before {
-    top: 4px;
-    left: 4px;
-  }
-
-  .preview-stage::after {
-    right: 4px;
-    bottom: 4px;
-  }
-
-  .wing-window {
-    border-radius: 13px;
-  }
-
-  .wing-chrome {
-    height: 34px;
-    padding: 0 12px;
-  }
-
-  .wing-chrome-side {
-    display: none;
-  }
-
   .wing-header {
     gap: 4px;
-    min-height: 46px;
-    padding: 10px 10px 2px 8px;
-  }
-
-  .wing-header-actions {
-    display: none;
+    min-height: 44px;
+    padding: 8px 10px 2px 8px;
   }
 
   .wing-scroll {
-    padding: 14px 14px 0;
+    padding: 10px 12px 16px;
   }
 
   .wing-transcript,
   .wing-conversation {
-    gap: 18px;
+    gap: 16px;
   }
 
   .wing-message-text {
-    font-size: 14.5px;
+    font-size: 14px;
   }
 
   .wing-message-user {
@@ -1148,47 +781,24 @@ button.wing-nav-item:focus-visible {
   }
 
   .wing-a2ui {
-    gap: 10px;
+    gap: 9px;
     padding: 12px;
   }
 
   .wing-a2ui-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    flex-wrap: wrap;
+    gap: 2px 10px;
   }
 
   .wing-result-main {
     font-size: 13px;
   }
-
-  .wing-composer-area {
-    padding: 8px 12px 12px;
-  }
-
-  .wing-composer {
-    padding: 11px 12px 9px 14px;
-    border-radius: 20px;
-  }
-
-  .wing-composer-placeholder {
-    font-size: 14px;
-  }
-
-  .preview-caption {
-    font-size: 12.5px;
-    padding-top: 12px;
-  }
-}
-
-@media (max-width: 430px) {
-  .wing-folder-chip {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wing-sidebar {
+  .wing-sidebar,
+  .wing-icon-btn,
+  .wing-nav-item {
     transition: none;
   }
 }

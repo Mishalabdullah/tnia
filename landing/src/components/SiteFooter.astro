@@ -11,22 +11,14 @@ const brandHref = current === 'home' ? '#top' : '/';
 
 <footer class="site-footer">
   <div class="wrap site-footer-inner">
-    <div class="footer-brand">
-      <a
-        class="footer-brand-link"
-        href={brandHref}
-        aria-label={current === 'home' ? 'Tnia — back to top' : 'Tnia — home'}
-      >
-        <PixelWordmark variant="mini" class="footer-mark" />
-      </a>
-      <p>Opinionated tools for developers.</p>
-    </div>
-    <nav class="footer-meta" aria-label="Footer">
-      <span>© 2026 Tnia</span>
-      <span>tnia.xyz</span>
-      {current === 'home' ? <a href="/wing">Wing</a> : <a href="/">Home</a>}
-      <a href="#top">Back to top</a>
-    </nav>
+    <a
+      class="footer-mark"
+      href={brandHref}
+      aria-label={current === 'home' ? 'Tnia — back to top' : 'Tnia — home'}
+    >
+      <PixelWordmark variant="mini" />
+    </a>
+    <span>© 2026 Tnia</span>
   </div>
 </footer>
 
@@ -34,70 +26,35 @@ const brandHref = current === 'home' ? '#top' : '/';
   .site-footer {
     border-top: 1px solid var(--hairline);
     background: var(--surface);
-    padding: 24px 0 28px;
+    padding: 15px 0;
   }
 
   .site-footer-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 14px 32px;
-  }
-
-  .footer-brand {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    color: var(--ink);
-  }
-
-  .footer-brand-link {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 5px;
-    margin: -3px -5px;
-    color: var(--ink);
-    transition: color 140ms ease;
-  }
-
-  .footer-brand-link:hover {
-    color: var(--blue);
-  }
-
-  .footer-brand-link:hover :global(.px-tone-ink) {
-    fill: var(--blue);
-  }
-
-  .footer-brand :global(.footer-mark) {
-    height: 16px;
-    color: inherit;
-  }
-
-  .footer-brand p {
+    gap: 16px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.4;
   }
 
-  .footer-meta {
-    display: flex;
+  .footer-mark {
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 22px;
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.5;
-  }
-
-  .footer-meta a {
-    color: var(--ink-soft);
-    font-weight: 500;
+    color: var(--ink);
     transition: color 140ms ease;
   }
 
-  .footer-meta a:hover {
+  .footer-mark:hover {
     color: var(--blue);
+  }
+
+  .footer-mark:hover :global(.px-tone-ink) {
+    fill: var(--blue);
+  }
+
+  .footer-mark :global(.pixel-wordmark--mini) {
+    height: 15px;
   }
 </style>
