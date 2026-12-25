@@ -1,12 +1,15 @@
 import { edgeReply } from "./A2uiMessage";
 
+export type DockSide = "left" | "right";
+
 export type DesktopSettings = {
   dock: boolean;
+  dockSide: DockSide;
   notch: boolean;
   chime: boolean;
 };
 
-export const defaultDesktopSettings: DesktopSettings = { dock: true, notch: true, chime: true };
+export const defaultDesktopSettings: DesktopSettings = { dock: true, dockSide: "right", notch: true, chime: true };
 
 const desktopSettingsKey = "tnia.desktop.v1";
 
@@ -15,6 +18,7 @@ export function readLocalDesktopSettings(): DesktopSettings {
     const saved = JSON.parse(localStorage.getItem(desktopSettingsKey) ?? "null") as Record<string, unknown> | null;
     return {
       dock: typeof saved?.dock === "boolean" ? saved.dock : true,
+      dockSide: saved?.dockSide === "left" || saved?.dockSide === "right" ? saved.dockSide : "right",
       notch: typeof saved?.notch === "boolean" ? saved.notch : true,
       chime: typeof saved?.chime === "boolean" ? saved.chime : true,
     };
@@ -26,7 +30,7 @@ export function readLocalDesktopSettings(): DesktopSettings {
 export function writeLocalDesktopSettings(settings: DesktopSettings) {
   try {
     localStorage.setItem(desktopSettingsKey, JSON.stringify({
-      dock: settings.dock, notch: settings.notch, chime: settings.chime,
+      dock: settings.dock, dockSide: settings.dockSide, notch: settings.notch, chime: settings.chime,
     }));
   } catch {
     // The in-memory settings still apply for this session.
@@ -44,6 +48,7 @@ export type DesktopChat = {
 
 export type DesktopSnapshot = {
   dock: boolean;
+  dockSide: DockSide;
   notch: boolean;
   chime: boolean;
   active: string;

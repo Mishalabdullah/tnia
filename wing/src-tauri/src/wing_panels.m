@@ -14,6 +14,18 @@
 
 extern void wing_action(const char *json);
 
+static NSString *const kWingDockHandlePositionKey = @"WingDockHandlePosition";
+static const CGFloat kWingDockHandleDragThreshold = 4.0;
+
+static CGFloat WingStoredDockHandlePosition(void) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    id value = [defaults objectForKey:kWingDockHandlePositionKey];
+    if (![value isKindOfClass:[NSNumber class]]) return 0.5;
+    double position = [defaults doubleForKey:kWingDockHandlePositionKey];
+    if (!isfinite(position)) return 0.5;
+    return (CGFloat)MIN(1.0, MAX(0.0, position));
+}
+
 #pragma mark - Helpers
 
 static NSFont *WingCodeFont(CGFloat size, NSFontWeight weight) {
@@ -285,6 +297,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
 
 @interface WingSnapshot : NSObject
 @property (nonatomic, assign) BOOL dock;
+@property (nonatomic, copy) NSString *dockSide;
 @property (nonatomic, assign) BOOL notch;
 @property (nonatomic, assign) BOOL chime;
 @property (nonatomic, copy) NSString *active;
@@ -307,6 +320,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
     self = [super init];
     if (self) {
         _dock = YES;
+        _dockSide = @"right";
         _notch = YES;
         _chime = YES;
         _active = @"";
@@ -334,6 +348,8 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
     NSDictionary *dictionary = (NSDictionary *)object;
     WingSnapshot *snapshot = [[self alloc] init];
     snapshot.dock = WingJSONBool(dictionary, @"dock", YES);
+    NSString *rawDockSide = [WingJSONString(dictionary, @"dockSide", @"right") lowercaseString];
+    snapshot.dockSide = [rawDockSide isEqualToString:@"left"] ? @"left" : @"right";
     snapshot.notch = WingJSONBool(dictionary, @"notch", YES);
     snapshot.chime = WingJSONBool(dictionary, @"chime", YES);
     snapshot.active = WingJSONString(dictionary, @"active", @"");
@@ -540,10 +556,24 @@ static void WingDrawFoldBird(NSRect rect, NSColor *primary, NSColor *secondary) 
     [NSGraphicsContext restoreGraphicsState];
 }
 
-// A tab flush with the right screen edge, rounded only along its left side.
-static NSBezierPath *WingLeftTabPath(NSRect rect, CGFloat radius) {
+// A tab flush with the active screen edge, rounded only along its inner side.
+static NSBezierPath *WingEdgeTabPath(NSRect rect, CGFloat radius, BOOL onLeftEdge) {
     radius = MIN(radius, MIN(rect.size.width, rect.size.height * 0.5));
     NSBezierPath *path = [NSBezierPath bezierPath];
+    if (onLeftEdge) {
+        [path moveToPoint:NSMakePoint(NSMinX(rect), NSMaxY(rect))];
+        [path lineToPoint:NSMakePoint(NSMinX(rect), NSMinY(rect))];
+        [path lineToPoint:NSMakePoint(NSMaxX(rect) - radius, NSMinY(rect))];
+        [path curveToPoint:NSMakePoint(NSMaxX(rect), NSMinY(rect) + radius)
+             controlPoint1:NSMakePoint(NSMaxX(rect) - radius * 0.45, NSMinY(rect))
+             controlPoint2:NSMakePoint(NSMaxX(rect), NSMinY(rect) + radius * 0.45)];
+        [path lineToPoint:NSMakePoint(NSMaxX(rect), NSMaxY(rect) - radius)];
+        [path curveToPoint:NSMakePoint(NSMaxX(rect) - radius, NSMaxY(rect))
+             controlPoint1:NSMakePoint(NSMaxX(rect), NSMaxY(rect) - radius * 0.45)
+             controlPoint2:NSMakePoint(NSMaxX(rect) - radius * 0.45, NSMaxY(rect))];
+        [path closePath];
+        return path;
+    }
     [path moveToPoint:NSMakePoint(NSMaxX(rect), NSMaxY(rect))];
     [path lineToPoint:NSMakePoint(NSMaxX(rect), NSMinY(rect))];
     [path lineToPoint:NSMakePoint(NSMinX(rect) + radius, NSMinY(rect))];
@@ -570,12 +600,20 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
 @property (nonatomic, assign) WingHandleMode mode;
 @property (nonatomic, assign) CGFloat spinnerAngle;
 @property (nonatomic, assign, getter=isHovered) BOOL hovered;
+@property (nonatomic, assign) BOOL dockOnLeft;
+@property (nonatomic, assign, getter=isDragging) BOOL dragging;
 @property (nonatomic, copy) void (^onClick)(void);
 @property (nonatomic, copy) void (^onHoverChanged)(BOOL inside);
+@property (nonatomic, copy) void (^onPressBegan)(void);
+@property (nonatomic, copy) void (^onDragBegan)(void);
+@property (nonatomic, copy) void (^onDragMoved)(CGFloat deltaY);
+@property (nonatomic, copy) void (^onDragEnded)(void);
 @end
 
 @interface WingEdgeHandleView ()
 @property (nonatomic, strong) NSTrackingArea *hoverTrackingArea;
+@property (nonatomic, assign) NSPoint mouseDownScreenPoint;
+@property (nonatomic, assign, getter=isInteracting) BOOL interacting;
 @end
 
 @implementation WingEdgeHandleView
@@ -585,6 +623,9 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
         _accentColor = WingRGBA(0.259, 0.522, 0.957, 1.0);
         _mode = WingHandleModeIdle;
         _spinnerAngle = 0.0;
+        _dockOnLeft = NO;
+        _dragging = NO;
+        _interacting = NO;
         [self setAccessibilityElement:YES];
         [self setAccessibilityRole:NSAccessibilityButtonRole];
         [self setAccessibilityLabel:@"Wing chat"];
@@ -606,7 +647,13 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
 }
 - (void)resetCursorRects {
     [super resetCursorRects];
-    [self addCursorRect:self.bounds cursor:[NSCursor pointingHandCursor]];
+    NSCursor *cursor = self.dragging ? [NSCursor closedHandCursor] : [NSCursor pointingHandCursor];
+    [self addCursorRect:self.bounds cursor:cursor];
+}
+- (void)setDockOnLeft:(BOOL)dockOnLeft {
+    if (_dockOnLeft == dockOnLeft) return;
+    _dockOnLeft = dockOnLeft;
+    [self setNeedsDisplay:YES];
 }
 - (void)setMode:(WingHandleMode)mode {
     if (_mode == mode) return;
@@ -625,17 +672,55 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
 }
 - (void)mouseEntered:(NSEvent *)event {
     [super mouseEntered:event];
+    if (self.interacting || self.dragging) return;
     self.hovered = YES;
     if (self.onHoverChanged) self.onHoverChanged(YES);
 }
 - (void)mouseExited:(NSEvent *)event {
     [super mouseExited:event];
+    if (self.interacting || self.dragging) return;
     self.hovered = NO;
     if (self.onHoverChanged) self.onHoverChanged(NO);
 }
 - (void)mouseDown:(NSEvent *)event {
+    self.mouseDownScreenPoint = [self.window convertPointToScreen:event.locationInWindow];
+    self.interacting = YES;
+    self.dragging = NO;
+    if (self.onPressBegan) self.onPressBegan();
+}
+- (void)mouseDragged:(NSEvent *)event {
     (void)event;
-    if (self.onClick) self.onClick();
+    NSPoint current = [NSEvent mouseLocation];
+    CGFloat dx = current.x - self.mouseDownScreenPoint.x;
+    CGFloat dy = current.y - self.mouseDownScreenPoint.y;
+    if (!self.dragging) {
+        if (hypot(dx, dy) <= kWingDockHandleDragThreshold) return;
+        self.dragging = YES;
+        self.hovered = YES;
+        if (self.window) [self.window invalidateCursorRectsForView:self];
+        if (self.onDragBegan) self.onDragBegan();
+    }
+    if (self.onDragMoved) self.onDragMoved(dy);
+}
+- (void)mouseUp:(NSEvent *)event {
+    if (!self.interacting) return;
+    // Include the release position even when AppKit coalesces a quick drag.
+    [self mouseDragged:event];
+    NSPoint current = [NSEvent mouseLocation];
+    BOOL wasDragging = self.dragging;
+    self.interacting = NO;
+    self.dragging = NO;
+    if (self.window) [self.window invalidateCursorRectsForView:self];
+    if (wasDragging) {
+        if (self.onDragEnded) self.onDragEnded();
+    } else {
+        if (self.onClick) self.onClick();
+    }
+    // Tracking enter/exit events were ignored during the interaction; settle hover once at the end.
+    BOOL inside = self.window && NSPointInRect(current, self.window.frame);
+    BOOL wasHovered = self.hovered;
+    self.hovered = inside;
+    if (!inside && wasHovered && self.onHoverChanged) self.onHoverChanged(NO);
 }
 - (BOOL)accessibilityPerformPress {
     if (self.onClick) {
@@ -650,10 +735,13 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
     CGFloat height = self.bounds.size.height;
     if (width <= 2.0 || height <= 2.0) return;
 
-    // Quiet by default, nudging left a few points on hover.
+    // Quiet by default, extending a few points inward on hover.
+    BOOL onLeft = self.dockOnLeft;
     CGFloat reveal = self.hovered ? 0.0 : 4.0;
-    NSRect tabRect = NSMakeRect(reveal, 0.0, width - reveal, height);
-    NSBezierPath *tab = WingLeftTabPath(tabRect, 12.0);
+    NSRect tabRect = onLeft
+        ? NSMakeRect(0.0, 0.0, width - reveal, height)
+        : NSMakeRect(reveal, 0.0, width - reveal, height);
+    NSBezierPath *tab = WingEdgeTabPath(tabRect, 12.0, onLeft);
 
     NSColor *baseFill = self.hovered
         ? WingRGBA(0.125, 0.125, 0.125, 0.94)
@@ -663,7 +751,7 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
     NSShadow *shadow = [[NSShadow alloc] init];
     shadow.shadowColor = WingWhite(0.0, 0.36);
     shadow.shadowBlurRadius = 7.0;
-    shadow.shadowOffset = NSMakeSize(-2.0, 0.0);
+    shadow.shadowOffset = NSMakeSize(onLeft ? 2.0 : -2.0, 0.0);
     [shadow set];
     [baseFill setFill];
     [tab fill];
@@ -677,7 +765,7 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
     BOOL complete = self.mode == WingHandleModeComplete;
     NSColor *accent = self.accentColor ?: WingRGBA(0.259, 0.522, 0.957, 1.0);
 
-    NSBezierPath *border = WingLeftTabPath(NSInsetRect(tabRect, 0.5, 0.5), 11.5);
+    NSBezierPath *border = WingEdgeTabPath(NSInsetRect(tabRect, 0.5, 0.5), 11.5, onLeft);
     border.lineWidth = 1.0;
     NSColor *borderColor = WingWhite(1.0, self.hovered ? 0.21 : 0.11);
     if (working) {
@@ -740,11 +828,25 @@ typedef NS_ENUM(NSInteger, WingHandleMode) {
         primary = WingWhite(1.0, 0.62);
         secondary = WingWhite(1.0, 0.42);
     }
-    WingDrawFoldBird(birdRect, primary, secondary);
+    if (onLeft) {
+        [NSGraphicsContext saveGraphicsState];
+        CGFloat mirrorX = NSMidX(birdRect);
+        NSAffineTransform *mirror = [NSAffineTransform transform];
+        [mirror translateXBy:mirrorX yBy:0.0];
+        [mirror scaleXBy:-1.0 yBy:1.0];
+        [mirror translateXBy:-mirrorX yBy:0.0];
+        [mirror concat];
+        WingDrawFoldBird(birdRect, primary, secondary);
+        [NSGraphicsContext restoreGraphicsState];
+    } else {
+        WingDrawFoldBird(birdRect, primary, secondary);
+    }
 
     if (complete) {
         CGFloat badgeRadius = 5.0;
-        CGFloat badgeX = MIN(NSMaxX(tabRect) - badgeRadius - 2.0, centerX + 8.0);
+        CGFloat badgeX = onLeft
+            ? MAX(NSMinX(tabRect) + badgeRadius + 2.0, centerX - 8.0)
+            : MIN(NSMaxX(tabRect) - badgeRadius - 2.0, centerX + 8.0);
         CGFloat badgeY = centerY - 8.5;
         NSPoint badgeCenter = NSMakePoint(badgeX, badgeY);
         NSRect badgeRect = NSMakeRect(badgeX - badgeRadius, badgeY - badgeRadius,
@@ -3602,6 +3704,9 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 // Dock / edge panel
 @property (nonatomic, strong) WingPassivePanel *handlePanel;
 @property (nonatomic, strong) WingEdgeHandleView *handleView;
+@property (nonatomic, assign) CGFloat dockHandlePosition;
+@property (nonatomic, assign) CGFloat handleDragStartY;
+@property (nonatomic, assign) BOOL handleDragging;
 
 // Chat panel
 @property (nonatomic, strong) WingChatPanel *chatPanel;
@@ -3678,6 +3783,9 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         _hasSnapshot = NO;
         _accentHex = @"#4285f4";
         _accentColor = WingAccentFromHex(_accentHex);
+        _dockHandlePosition = WingStoredDockHandlePosition();
+        _handleDragStartY = 0.0;
+        _handleDragging = NO;
         _composerHeight = 48.0;
         _drafts = [NSMutableDictionary dictionary];
         _draftKey = @"";
@@ -3780,6 +3888,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     WingEdgeHandleView *view = [[WingEdgeHandleView alloc] initWithFrame:NSMakeRect(0.0, 0.0, width, height)];
     view.accentColor = self.accentColor;
     __weak typeof(self) weakSelf = self;
+    view.dockOnLeft = [self.snapshot.dockSide isEqualToString:@"left"];
     view.onClick = ^{
         WingPanelController *strongSelf = weakSelf;
         [strongSelf handleViewClicked];
@@ -3787,6 +3896,23 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     view.onHoverChanged = ^(BOOL inside) {
         WingPanelController *strongSelf = weakSelf;
         [strongSelf handleHoverChanged:inside];
+    };
+    view.onPressBegan = ^{
+        WingPanelController *strongSelf = weakSelf;
+        [strongSelf cancelHoverTimer];
+        [strongSelf cancelCollapseTimer];
+    };
+    view.onDragBegan = ^{
+        WingPanelController *strongSelf = weakSelf;
+        [strongSelf handleDragBegan];
+    };
+    view.onDragMoved = ^(CGFloat deltaY) {
+        WingPanelController *strongSelf = weakSelf;
+        [strongSelf handleDragMoved:deltaY];
+    };
+    view.onDragEnded = ^{
+        WingPanelController *strongSelf = weakSelf;
+        [strongSelf handleDragEnded];
     };
     WingPassivePanel *panel = [[WingPassivePanel alloc] initWithContentRect:NSMakeRect(0.0, 0.0, width, height)
                                                                   styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
@@ -3987,35 +4113,65 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     return [NSScreen mainScreen];
 }
 
-- (void)layoutAllPanelsForce:(BOOL)force {
+- (void)layoutDockPanelsForce:(BOOL)force {
     if (!self.built) return;
     NSScreen *screen = [self dockScreen];
-    if (screen) {
-        NSRect visible = screen.visibleFrame;
-        NSRect handleFrame = NSMakeRect(round(NSMaxX(visible) - 34.0),
-                                        round(NSMidY(visible) - 34.0), 34.0, 68.0);
-        if (force || !NSEqualRects(self.handlePanel.frame, handleFrame)) {
-            [self.handlePanel setFrame:handleFrame display:YES];
-        }
+    if (!screen) return;
+    NSRect visible = screen.visibleFrame;
+    BOOL onLeft = [self.snapshot.dockSide isEqualToString:@"left"];
+    self.handleView.dockOnLeft = onLeft;
 
-        const CGFloat targetWidth = 420.0;
-        const CGFloat targetHeight = 620.0;
-        CGFloat width = MIN(targetWidth, MAX(300.0, visible.size.width - 72.0));
-        if (width > visible.size.width - 8.0) width = MAX(240.0, visible.size.width - 8.0);
-        CGFloat height = MIN(targetHeight, MAX(300.0, visible.size.height - 28.0));
-        if (height > visible.size.height - 8.0) height = MAX(200.0, visible.size.height - 8.0);
-        CGFloat x = NSMaxX(visible) - 34.0 - 4.0 - width;
-        if (x < NSMinX(visible) + 8.0) x = NSMinX(visible) + 8.0;
-        CGFloat y = round(NSMidY(visible) - height * 0.5);
-        if (y < NSMinY(visible) + 6.0) y = NSMinY(visible) + 6.0;
-        if (y + height > NSMaxY(visible) - 6.0) {
-            y = MAX(NSMinY(visible) + 6.0, NSMaxY(visible) - 6.0 - height);
-        }
-        NSRect chatFrame = NSMakeRect(round(x), round(y), width, height);
-        if (force || !NSEqualRects(self.chatPanel.frame, chatFrame)) {
-            [self.chatPanel setFrame:chatFrame display:YES];
-        }
+    const CGFloat handleWidth = 34.0;
+    const CGFloat handleHeight = 68.0;
+    CGFloat travel = visible.size.height - handleHeight;
+    CGFloat normalized = MIN(MAX(self.dockHandlePosition, 0.0), 1.0);
+    CGFloat handleY = travel > 0.0
+        ? round(NSMinY(visible) + normalized * travel)
+        : round(NSMinY(visible) + travel * 0.5);
+    CGFloat minHandleY = NSMinY(visible);
+    CGFloat maxHandleY = MAX(minHandleY, NSMaxY(visible) - handleHeight);
+    handleY = MIN(MAX(handleY, minHandleY), maxHandleY);
+    CGFloat handleX = onLeft ? NSMinX(visible) : NSMaxX(visible) - handleWidth;
+    NSRect handleFrame = NSMakeRect(round(handleX), round(handleY), handleWidth, handleHeight);
+    if (force || !NSEqualRects(self.handlePanel.frame, handleFrame)) {
+        [self.handlePanel setFrame:handleFrame display:YES];
     }
+
+    const CGFloat targetWidth = 420.0;
+    const CGFloat targetHeight = 620.0;
+    CGFloat width = MIN(targetWidth, MAX(300.0, visible.size.width - 72.0));
+    if (width > visible.size.width - 8.0) width = MAX(240.0, visible.size.width - 8.0);
+    CGFloat height = MIN(targetHeight, MAX(300.0, visible.size.height - 28.0));
+    if (height > visible.size.height - 8.0) height = MAX(200.0, visible.size.height - 8.0);
+    // The chat opens inward from the active edge and clamps inside the visible frame.
+    CGFloat x = onLeft
+        ? NSMinX(visible) + handleWidth + 4.0
+        : NSMaxX(visible) - handleWidth - 4.0 - width;
+    CGFloat minX = NSMinX(visible) + 8.0;
+    CGFloat maxX = NSMaxX(visible) - 8.0 - width;
+    if (maxX < minX) {
+        x = NSMinX(visible) + MAX(0.0, (visible.size.width - width) * 0.5);
+    } else {
+        x = MIN(MAX(x, minX), maxX);
+    }
+    CGFloat handleCenterY = handleY + handleHeight * 0.5;
+    CGFloat y = round(handleCenterY - height * 0.5);
+    CGFloat minChatY = NSMinY(visible) + 6.0;
+    CGFloat maxChatY = NSMaxY(visible) - 6.0 - height;
+    if (maxChatY < minChatY) {
+        y = NSMinY(visible) + MAX(0.0, (visible.size.height - height) * 0.5);
+    } else {
+        y = MIN(MAX(y, minChatY), maxChatY);
+    }
+    NSRect chatFrame = NSMakeRect(round(x), round(y), width, height);
+    if (force || !NSEqualRects(self.chatPanel.frame, chatFrame)) {
+        [self.chatPanel setFrame:chatFrame display:YES];
+    }
+}
+
+- (void)layoutAllPanelsForce:(BOOL)force {
+    if (!self.built) return;
+    [self layoutDockPanelsForce:force];
 
     [self layoutChatContent];
     [self layoutNotchPanel];
@@ -4558,6 +4714,41 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     self.jumpButton.hidden = !show;
 }
 
+#pragma mark Handle drag
+
+- (void)handleDragBegan {
+    if (!self.snapshot.dock) return;
+    self.handleDragging = YES;
+    self.handleDragStartY = self.handlePanel.frame.origin.y;
+    [self cancelHoverTimer];
+    [self cancelCollapseTimer];
+}
+
+- (void)handleDragMoved:(CGFloat)deltaY {
+    if (!self.handleDragging) return;
+    NSScreen *screen = [self dockScreen];
+    if (!screen) return;
+    NSRect visible = screen.visibleFrame;
+    const CGFloat handleHeight = 68.0;
+    CGFloat minY = NSMinY(visible);
+    CGFloat maxY = MAX(minY, NSMaxY(visible) - handleHeight);
+    CGFloat targetY = MIN(MAX(self.handleDragStartY + deltaY, minY), maxY);
+    CGFloat travel = maxY - minY;
+    self.dockHandlePosition = travel > 0.0
+        ? MIN(MAX((targetY - minY) / travel, 0.0), 1.0)
+        : 0.5;
+    [self layoutDockPanelsForce:NO];
+}
+
+- (void)handleDragEnded {
+    if (!self.handleDragging) return;
+    self.handleDragging = NO;
+    [[NSUserDefaults standardUserDefaults] setDouble:(double)self.dockHandlePosition
+                                              forKey:kWingDockHandlePositionKey];
+    // A drop is not a fresh hover. Wait for the next entry or click to open.
+    [self scheduleCollapseIfNeeded];
+}
+
 #pragma mark Hover, pin, open, close
 
 - (BOOL)pointerInsideHandleOrChat {
@@ -4584,6 +4775,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     self.collapseTimer = nil;
     BOOL force = self.collapseForce;
     self.collapseForce = NO;
+    if (self.handleDragging) return;
     if (!self.chatVisible || self.pinned || self.chatsSwitcherVisible) return;
     if (self.chatPanel.isKeyWindow) return;
     // Focus can return to the foreground app while the user is opening the handle.
@@ -4593,13 +4785,13 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 
 - (void)scheduleHoverOpen {
-    if (self.hoverTimer || self.chatVisible || !self.snapshot.dock) return;
+    if (self.hoverTimer || self.chatVisible || !self.snapshot.dock || self.handleDragging) return;
     self.hoverTimer = [self scheduleTimerWithInterval:0.12 selector:@selector(hoverTimerFired) repeats:NO];
 }
 
 - (void)hoverTimerFired {
     self.hoverTimer = nil;
-    if (!self.snapshot.dock || self.chatVisible) return;
+    if (!self.snapshot.dock || self.chatVisible || self.handleDragging) return;
     [self openChatPanelWithFocus:NO];
 }
 
@@ -4670,6 +4862,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 
 - (void)handleHoverChanged:(BOOL)inside {
+    if (self.handleDragging) return;
     if (inside) {
         [self cancelCollapseTimer];
         if (!self.chatVisible) [self scheduleHoverOpen];
@@ -4973,6 +5166,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         [self endCompletionTransient];
     }
 
+    BOOL dockSideChanged = first || ![old.dockSide isEqualToString:next.dockSide];
     // Decide whether the transcript should stick to the newest message.
     BOOL activeChanged = !first && ![old.active isEqualToString:next.active];
     BOOL forceStick = first || activeChanged || (!old.busy && next.busy);
@@ -5025,6 +5219,9 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         if (self.handlePanel.isVisible) [self.handlePanel orderOut:nil];
     } else if (!self.handlePanel.isVisible) {
         [self.handlePanel orderFrontRegardless];
+    }
+    if (dockSideChanged) {
+        [self layoutDockPanelsForce:NO];
     }
 
     [self refreshPinButton];

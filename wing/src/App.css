@@ -2772,6 +2772,10 @@ kbd {
   gap: 8px;
 }
 
+.edge-side-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .theme-option {
   display: flex;
   align-items: center;
