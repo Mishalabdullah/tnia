@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 type Snapshot = {
   chats?: { id: string; title: string; provider: string; project: string; running: boolean }[];
   dock: boolean;
+  dockSide: "left" | "right";
   notch: boolean;
   chime: boolean;
   active: string;
@@ -212,7 +213,7 @@ test("publishes a complete bounded snapshot and coalesces live text while the ma
   });
   const snapshot = await waitForSnapshot(page, (item) => item.active === "chat-a" && item.blocked === "");
   expect(snapshot).toMatchObject({
-    dock: true, notch: true, chime: true, active: "chat-a", title: "Moon phases", provider: "codex",
+    dock: true, dockSide: "right", notch: true, chime: true, active: "chat-a", title: "Moon phases", provider: "codex",
     running: 0, busy: false, blocked: "", completion: 0, accent: "#4285f4", ack: "",
   });
   expect(snapshot.messages.length).toBeLessThanOrEqual(24);
@@ -532,22 +533,33 @@ test("desktop settings default on, update snapshots, and persist locally", async
   const edge = dialog.getByRole("switch", { name: "Edge chat" });
   const notch = dialog.getByRole("switch", { name: "Notch status" });
   const chime = dialog.getByRole("switch", { name: "Completion chime" });
+  const side = dialog.getByRole("group", { name: "Edge chat side" });
+  const left = side.getByRole("button", { name: "Left" });
+  const right = side.getByRole("button", { name: "Right" });
   await expect(edge).toBeChecked();
   await expect(notch).toBeChecked();
   await expect(chime).toBeChecked();
-  expect(await latest(page)).toMatchObject({ dock: true, notch: true, chime: true });
+  await expect(left).toHaveAttribute("aria-pressed", "false");
+  await expect(right).toHaveAttribute("aria-pressed", "true");
+  expect(await latest(page)).toMatchObject({ dock: true, dockSide: "right", notch: true, chime: true });
+
+  await left.click();
+  await waitForSnapshot(page, (item) => item.dockSide === "left" && item.dock);
+  await expect(left).toHaveAttribute("aria-pressed", "true");
+  await expect(right).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog.getByText(/on the left edge/)).toBeVisible();
 
   await edge.click();
   await notch.click();
   await chime.click();
-  await waitForSnapshot(page, (item) => !item.dock && !item.notch && !item.chime);
+  await waitForSnapshot(page, (item) => !item.dock && item.dockSide === "left" && !item.notch && !item.chime);
   await notch.click();
-  await waitForSnapshot(page, (item) => !item.dock && item.notch && !item.chime);
+  await waitForSnapshot(page, (item) => !item.dock && item.dockSide === "left" && item.notch && !item.chime);
   await expect(edge).not.toBeChecked();
   await expect(notch).toBeChecked();
   await expect(chime).not.toBeChecked();
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("tnia.desktop.v1") ?? "null"));
-  expect(stored).toEqual({ dock: false, notch: true, chime: false });
+  expect(stored).toEqual({ dock: false, dockSide: "left", notch: true, chime: false });
 
   await settings.getByRole("tab", { name: "Appearance" }).click();
   await settings.getByRole("button", { name: "Rose" }).click();
@@ -557,11 +569,25 @@ test("desktop settings default on, update snapshots, and persist locally", async
   await expect(page.locator(".composer")).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as TestWindow).__desktopListenerReady)).toBe(true);
   await waitForSnapshot(page, (item) => item.active === "chat-a" && item.blocked === "");
-  expect(await latest(page)).toMatchObject({ dock: false, notch: true, chime: false });
+  expect(await latest(page)).toMatchObject({ dock: false, dockSide: "left", notch: true, chime: false });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator("dialog.settings-dialog").getByRole("tab", { name: "Desktop" }).click();
   const reloaded = page.getByRole("dialog", { name: "Desktop" });
   await expect(reloaded.getByRole("switch", { name: "Edge chat" })).not.toBeChecked();
   await expect(reloaded.getByRole("switch", { name: "Notch status" })).toBeChecked();
   await expect(reloaded.getByRole("switch", { name: "Completion chime" })).not.toBeChecked();
+  const reloadedSide = reloaded.getByRole("group", { name: "Edge chat side" });
+  await expect(reloadedSide.getByRole("button", { name: "Left" })).toHaveAttribute("aria-pressed", "true");
+  await expect(reloadedSide.getByRole("button", { name: "Right" })).toHaveAttribute("aria-pressed", "false");
+  await reloadedSide.getByRole("button", { name: "Right" }).click();
+  await waitForSnapshot(page, (item) => item.dockSide === "right");
+});
+
+test("invalid stored edge chat side falls back to right", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("tnia.desktop.v1", JSON.stringify({ dock: true, dockSide: "center", notch: true, chime: true }));
+  });
+  await openDesktop(page);
+  await waitForSnapshot(page, (item) => item.active === "chat-a" && item.blocked === "");
+  expect((await latest(page)).dockSide).toBe("right");
 });

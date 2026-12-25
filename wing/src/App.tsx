@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace, responseStyles } from "./workspace";
 import type { Chat, ChatMessage, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
 import { accentColor, accentInk, accents, applyAppearance, readLocalAppearance, writeLocalAppearance, type AccentId, type ThemeMode } from "./appearance";
-import { buildDesktopTranscript, desktopHistory, readLocalDesktopSettings, writeLocalDesktopSettings, type DesktopAction, type DesktopSettings, type DesktopSnapshot } from "./desktop";
+import { buildDesktopTranscript, desktopHistory, readLocalDesktopSettings, writeLocalDesktopSettings, type DesktopAction, type DesktopSettings, type DesktopSnapshot, type DockSide } from "./desktop";
 import { matchesShortcut, modLabel, shortcutText } from "./shortcuts";
 import ShortcutKeys from "./ShortcutKeys";
 import ShortcutGroups from "./ShortcutGroups";
@@ -37,6 +37,10 @@ const themeOptions: { id: ThemeMode; label: string; icon: "monitor" | "sun" | "m
   { id: "system", label: "System", icon: "monitor" },
   { id: "light", label: "Light", icon: "sun" },
   { id: "dark", label: "Dark", icon: "moon" },
+];
+const dockSideOptions: { id: DockSide; label: string }[] = [
+  { id: "left", label: "Left" },
+  { id: "right", label: "Right" },
 ];
 // A resumed CLI may keep its original prompt. Bump this for incompatible prompt changes.
 const chatPromptVersion = 12;
@@ -229,7 +233,7 @@ function App() {
     const settings = desktopSettings();
     const current = chat();
     return {
-      dock: settings.dock, notch: settings.notch, chime: settings.chime,
+      dock: settings.dock, dockSide: settings.dockSide, notch: settings.notch, chime: settings.chime,
       active: current?.id ?? "",
       title: current?.title ?? "New chat",
       provider: provider() ?? "",
@@ -450,7 +454,7 @@ function App() {
     }
   }
 
-  function setDesktopSetting(key: keyof DesktopSettings, value: boolean) {
+  function setDesktopSetting<K extends keyof DesktopSettings>(key: K, value: DesktopSettings[K]) {
     setDesktopSettings((current) => ({ ...current, [key]: value }));
   }
 
@@ -1436,7 +1440,7 @@ function App() {
                       <label class="desktop-toggle">
                         <span class="desktop-toggle-copy">
                           <strong>Edge chat</strong>
-                          <small>Hover over or click the Wing icon on the right edge to chat over other apps.</small>
+                          <small>Hover over or click the Wing icon on the {desktopSettings().dockSide} edge to chat over other apps.</small>
                         </span>
                         <input class="desktop-switch" type="checkbox" role="switch" aria-label="Edge chat"
                           checked={desktopSettings().dock}
@@ -1451,6 +1455,18 @@ function App() {
                           checked={desktopSettings().notch}
                           onChange={(event) => setDesktopSetting("notch", event.currentTarget.checked)} />
                       </label>
+                    </div>
+                  </div>
+                  <div class="settings-group">
+                    <div class="settings-group-heading">
+                      <h3>Edge chat side</h3>
+                      <p>Choose a screen edge, then drag the Wing icon up or down to adjust its height.</p>
+                    </div>
+                    <div class="theme-options edge-side-options" role="group" aria-label="Edge chat side">
+                      <For each={dockSideOptions}>{(item) =>
+                        <button type="button" class="theme-option" aria-pressed={desktopSettings().dockSide === item.id}
+                          onClick={() => setDesktopSetting("dockSide", item.id)}><span>{item.label}</span></button>
+                      }</For>
                     </div>
                   </div>
                   <div class="settings-group">
