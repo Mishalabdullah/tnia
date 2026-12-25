@@ -1,5 +1,21 @@
+---
+interface Props {
+  showByline?: boolean;
+}
+
+const { showByline = true } = Astro.props;
+---
+
 <footer class="site-footer">
   <div class="page footer-inner">
+    {
+      showByline && (
+        <p class="footer-byline">
+          Built by{' '}
+          <a href="https://mishalabdullah.com" target="_blank" rel="noopener noreferrer">Mishal</a>
+        </p>
+      )
+    }
     <p>© 2026 Tnia</p>
   </div>
 </footer>
@@ -10,8 +26,33 @@
   }
 
   .footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
     color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
+  }
+
+  .footer-byline a {
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    transition:
+      color 140ms ease,
+      text-decoration-color 140ms ease;
+  }
+
+  .footer-byline a:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
+  .footer-byline a:focus-visible {
+    border-radius: 2px;
   }
 </style>

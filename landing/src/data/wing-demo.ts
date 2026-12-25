@@ -170,7 +170,7 @@ export const wingDemoChats: DemoChat[] = [
     initial: [
       {
         role: 'user',
-        text: 'How much CI time would caching save us each month?',
+        text: 'How much CI time would caching save each month?',
       },
       {
         role: 'assistant',
@@ -191,7 +191,7 @@ export const wingDemoChats: DemoChat[] = [
       {
         id: 'twenty',
         label: 'Only 20 runs/day?',
-        user: 'What if we only run CI 20 times a day?',
+        user: 'What if CI only runs 20 times a day?',
         blocks: [
           {
             kind: 'paragraph',
@@ -287,7 +287,7 @@ export const wingDemoChats: DemoChat[] = [
       {
         id: 'smoke',
         label: 'What to smoke-test?',
-        user: 'What should we smoke-test?',
+        user: 'What should the smoke test cover?',
         blocks: [
           {
             kind: 'paragraph',

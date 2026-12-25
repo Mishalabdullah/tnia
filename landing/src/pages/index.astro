@@ -5,25 +5,26 @@ import Footer from '../components/Footer.astro';
 ---
 
 <Layout
-  title="Tnia — Independent software for developers"
-  description="Independent software for developers. We’re building free and open source tools for macOS, Windows, and Linux, starting with Wing — a local desktop chat app for the AI CLIs you already sign in to."
+  title="Tnia — I build tools for myself"
+  description="I build tools for myself. Use them if you want. Think you can do better? Fork them and prove it. My goal: free and open source software for macOS, Windows, and Linux. First: Wing, a local desktop chat app for the AI CLIs you already sign in to."
   path="/"
 >
   <Header current="home" />
 
   <main>
     <div class="page home">
-      <section class="intro" aria-label="About Tnia">
-        <p class="intro-lead">Independent software for developers.</p>
-        <p class="intro-copy">
-          <span class="intro-line">We’re building free and open source tools for macOS, Windows, and Linux.</span>
-          <span class="intro-line">The first is Wing, a local desktop chat app for the AI CLIs you already sign in to.</span>
+      <section class="intro" aria-label="About Mishal">
+        <h1 class="intro-lead">I build tools for myself.</h1>
+        <p class="intro-copy">Use them if you want. Think you can do better? Fork them and prove it.</p>
+        <p class="intro-byline">
+          Built by <a href="https://mishalabdullah.com" target="_blank" rel="noopener noreferrer">Mishal</a>
         </p>
+        <p class="intro-goal">My goal: free and open source software for macOS, Windows, and Linux.</p>
       </section>
 
-      <section class="products" aria-labelledby="products-title">
+      <section class="products" aria-labelledby="tools-title">
         <div class="section-head">
-          <h2 class="eyebrow" id="products-title">Products</h2>
+          <h2 class="eyebrow" id="tools-title">Tools</h2>
         </div>
 
         <ul class="product-list">
@@ -55,7 +56,7 @@ import Footer from '../components/Footer.astro';
     </div>
   </main>
 
-  <Footer />
+  <Footer showByline={false} />
 </Layout>
 
 <style>
@@ -82,8 +83,40 @@ import Footer from '../components/Footer.astro';
     text-wrap: pretty;
   }
 
-  .intro-line {
-    display: block;
+  .intro-byline {
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .intro-byline a {
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    transition:
+      color 140ms ease,
+      text-decoration-color 140ms ease;
+  }
+
+  .intro-byline a:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
+  .intro-byline a:focus-visible {
+    border-radius: 2px;
+  }
+
+  .intro-goal {
+    max-width: 54ch;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: pretty;
   }
 
   .products {
@@ -186,6 +219,14 @@ import Footer from '../components/Footer.astro';
     .intro-copy {
       margin-top: 12px;
       font-size: 15px;
+    }
+
+    .intro-byline {
+      margin-top: 14px;
+    }
+
+    .intro-goal {
+      font-size: 12.5px;
     }
 
     .products {
