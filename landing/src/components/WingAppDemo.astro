@@ -74,9 +74,9 @@ const screenshotHref = '/wing-app.png';
   (function () {
     var frame = document.querySelector('[data-demo-frame]');
     if (!frame) return;
-    var theme = document.documentElement.dataset.theme;
+    var pref = document.documentElement.dataset.themePref || document.documentElement.dataset.theme;
     var params = new URLSearchParams();
-    if (theme === 'light' || theme === 'dark') params.set('theme', theme);
+    if (pref === 'light' || pref === 'dark' || pref === 'system') params.set('theme', pref);
     var query = params.toString();
     frame.src = frame.dataset.src + (query ? '?' + query : '');
   })();
@@ -103,8 +103,8 @@ const screenshotHref = '/wing-app.png';
 
     const demoSource = (reset: boolean) => {
       const params = new URLSearchParams();
-      const theme = root.dataset.theme;
-      if (theme === 'light' || theme === 'dark') params.set('theme', theme);
+      const pref = root.dataset.themePref || root.dataset.theme;
+      if (pref === 'light' || pref === 'dark' || pref === 'system') params.set('theme', pref);
       if (reset) params.set('reset', String(Date.now()));
       const query = params.toString();
       return `/wing-demo/index.html${query ? `?${query}` : ''}`;
@@ -145,6 +145,11 @@ const screenshotHref = '/wing-app.png';
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && expanded) {
         event.preventDefault();
+        setExpanded(false);
+      }
+    });
+    window.addEventListener('message', (event) => {
+      if (expanded && frame && event.source === frame.contentWindow && event.data && event.data.type === 'wing-demo-escape') {
         setExpanded(false);
       }
     });

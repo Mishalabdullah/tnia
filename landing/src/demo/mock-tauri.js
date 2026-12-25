@@ -240,6 +240,16 @@
     throw new Error('This browser sample does not implement the "' + command + '" command.');
   }
 
+  window.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    if (document.querySelector("dialog[open]") || document.querySelector(".model-menu")) return;
+    try {
+      window.parent.postMessage({ type: "wing-demo-escape" }, "*");
+    } catch (error) {
+      // Standalone demo page: nothing to notify.
+    }
+  });
+
   window.isTauri = true;
   window.__TAURI_INTERNALS__ = {
     invoke: invoke,
