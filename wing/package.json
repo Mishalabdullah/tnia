@@ -17,6 +17,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@lobehub/icons-static-svg": "^1.107.0",
     "@tauri-apps/api": "^2",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-table": "^3.35.2",

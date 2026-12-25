@@ -54,7 +54,7 @@
   --composer-rim: rgba(255, 255, 255, 0.16);
   --composer-highlight: rgba(255, 255, 255, 0.22);
   --composer-solid: #212121;
-  --provider-opencode-ink: #d6d6dc;
+  --provider-opencode-filter: invert(1);
   --success-wash: rgba(110, 231, 183, 0.1);
   --panel-bg: #1a1a1a;
   --panel-hover: #202020;
@@ -163,7 +163,7 @@
   --composer-rim: rgba(255, 255, 255, 0.96);
   --composer-highlight: rgba(255, 255, 255, 1);
   --composer-solid: #ffffff;
-  --provider-opencode-ink: #2c2c33;
+  --provider-opencode-filter: none;
   --success-wash: rgba(22, 163, 74, 0.1);
   --panel-bg: #ffffff;
   --panel-hover: #f6f6f8;
@@ -2434,30 +2434,8 @@ kbd {
     0 2px 8px rgba(0, 0, 0, 0.12);
 }
 
-.provider-icon svg {
-  width: 21px;
-  height: 21px;
-}
-
-.provider-icon.is-codex {
-  border-color: rgba(16, 163, 127, 0.32);
-  background: linear-gradient(180deg, rgba(16, 163, 127, 0.18), rgba(16, 163, 127, 0.08));
-  color: #10a37f;
-}
-
-.provider-icon.is-claude {
-  border-color: rgba(217, 119, 87, 0.34);
-  background: linear-gradient(180deg, rgba(217, 119, 87, 0.18), rgba(217, 119, 87, 0.08));
-  color: #d97757;
-}
-
-.provider-icon.is-antigravity {
-  border-color: rgba(var(--accent-rgb), 0.26);
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.14), rgba(var(--accent-rgb), 0.05));
-}
-
-.provider-icon.is-opencode {
-  color: var(--provider-opencode-ink);
+.provider-icon.is-opencode img {
+  filter: var(--provider-opencode-filter);
 }
 
 .provider-identity {
