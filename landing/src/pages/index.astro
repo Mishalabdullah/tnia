@@ -6,7 +6,7 @@ import Footer from '../components/Footer.astro';
 
 <Layout
   title="Tnia — Independent software for developers"
-  description="Tnia makes small tools for developers on the Mac, starting with Wing — a desktop chat app for the AI CLIs you already sign in to."
+  description="Independent software for developers. We’re building free and open source tools for macOS, Windows, and Linux, starting with Wing — a local desktop chat app for the AI CLIs you already sign in to."
   path="/"
 >
   <Header current="home" />
@@ -15,7 +15,10 @@ import Footer from '../components/Footer.astro';
     <div class="page home">
       <section class="intro" aria-label="About Tnia">
         <p class="intro-lead">Independent software for developers.</p>
-        <p class="intro-copy">Tnia makes small tools for the Mac, starting with Wing.</p>
+        <p class="intro-copy">
+          <span class="intro-line">We’re building free and open source tools for macOS, Windows, and Linux.</span>
+          <span class="intro-line">The first is Wing, a local desktop chat app for the AI CLIs you already sign in to.</span>
+        </p>
       </section>
 
       <section class="products" aria-labelledby="products-title">
@@ -29,7 +32,7 @@ import Footer from '../components/Footer.astro';
               <img class="product-icon" src="/wing-icon.png" alt="" width="48" height="48" />
               <span class="product-copy">
                 <span class="product-name">Wing</span>
-                <span class="product-desc">A macOS chat app for the AI CLIs you already sign&nbsp;in to.</span>
+                <span class="product-desc">A local desktop chat app for the AI CLIs you already sign&nbsp;in to.</span>
                 <span class="product-meta">In development</span>
               </span>
               <svg
@@ -71,12 +74,16 @@ import Footer from '../components/Footer.astro';
   }
 
   .intro-copy {
-    max-width: 54ch;
+    max-width: 68ch;
     margin-top: 14px;
     color: var(--muted);
     font-size: 16px;
     line-height: 1.55;
     text-wrap: pretty;
+  }
+
+  .intro-line {
+    display: block;
   }
 
   .products {
