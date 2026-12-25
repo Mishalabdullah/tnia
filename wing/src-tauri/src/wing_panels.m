@@ -3697,6 +3697,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
     [_hoverTimer invalidate];
     [_collapseTimer invalidate];
     [_completionTimer invalidate];
@@ -3714,6 +3715,10 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
                                              selector:@selector(screenParametersChanged:)
                                                  name:NSApplicationDidChangeScreenParametersNotification
                                                object:nil];
+    [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:self
+                                                          selector:@selector(screenParametersChanged:)
+                                                              name:NSWorkspaceActiveSpaceDidChangeNotification
+                                                            object:nil];
     [self buildPanels];
     self.built = YES;
     [self applyAccentColor:self.accentColor];
@@ -3787,7 +3792,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
                                                                   styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                     backing:NSBackingStoreBuffered
                                                                       defer:NO];
-    WingConfigurePanel(panel, NSFloatingWindowLevel, NO, NO);
+    WingConfigurePanel(panel, NSStatusWindowLevel, NO, NO);
     panel.contentView = view;
     self.handlePanel = panel;
     self.handleView = view;
@@ -3924,7 +3929,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
                                                              styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                backing:NSBackingStoreBuffered
                                                                  defer:NO];
-    WingConfigurePanel(panel, NSFloatingWindowLevel, YES, NO);
+    WingConfigurePanel(panel, NSStatusWindowLevel, YES, NO);
     panel.delegate = self;
     panel.onCancel = ^{
         WingPanelController *strongSelf = weakSelf;
@@ -4580,7 +4585,9 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     BOOL force = self.collapseForce;
     self.collapseForce = NO;
     if (!self.chatVisible || self.pinned || self.chatsSwitcherVisible) return;
-    if (!force && self.chatPanel.isKeyWindow) return;
+    if (self.chatPanel.isKeyWindow) return;
+    // Focus can return to the foreground app while the user is opening the handle.
+    if (NSMouseInRect(NSEvent.mouseLocation, self.handlePanel.frame, NO)) return;
     if (!force && [self pointerInsideHandleOrChat]) return;
     [self closeChatPanel];
 }
@@ -4603,12 +4610,12 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     BOOL wasVisible = self.chatVisible;
     self.chatVisible = YES;
     self.stickToBottom = YES;
+    // Wing can be inactive even when its nonactivating panel receives a click.
+    [self.chatPanel orderFrontRegardless];
     if (focus) {
-        [self.chatPanel makeKeyAndOrderFront:nil];
+        [self.chatPanel makeKeyWindow];
         [self.chatPanel makeFirstResponder:self.composerBox.textView];
         [self.composerBox setFocused:YES];
-    } else {
-        [self.chatPanel orderFrontRegardless];
     }
     if (!wasVisible) {
         [self layoutChatContent];
@@ -4624,7 +4631,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         return;
     }
     [self cancelCollapseTimer];
-    [self.chatPanel makeKeyAndOrderFront:nil];
+    [self.chatPanel orderFrontRegardless];
+    [self.chatPanel makeKeyWindow];
     if (self.chatsSwitcherVisible) {
         [self.composerBox setFocused:NO];
         [self.switcherView focusSearch];
@@ -4653,7 +4661,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     if (!self.snapshot.dock) return;
     if (!self.chatVisible) {
         [self openChatPanelWithFocus:YES];
-    } else if (self.chatPanel.isKeyWindow) {
+    } else if (self.chatPanel.isKeyWindow && self.chatPanel.isOnActiveSpace &&
+               (self.chatPanel.occlusionState & NSWindowOcclusionStateVisible)) {
         [self closeChatPanel];
     } else {
         [self focusChatPanel];
