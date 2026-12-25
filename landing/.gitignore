@@ -1,6 +1,9 @@
 # build output
 dist/
 
+# generated Wing app sample (built from ../wing during Astro config setup)
+public/wing-demo/
+
 # generated types
 .astro/
 

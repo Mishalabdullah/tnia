@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import WingPanelDemo from '../components/WingPanelDemo.astro';
+import WingAppDemo from '../components/WingAppDemo.astro';
 ---
 
 <Layout
@@ -13,8 +13,8 @@ import WingPanelDemo from '../components/WingPanelDemo.astro';
   <Header current="wing" />
 
   <main>
-    <div class="page wing">
-      <section class="product-head" aria-labelledby="wing-title">
+    <div class="page wing-head">
+      <section class="product-head" aria-labelledby="wing-title" data-demo-inert>
         <img class="wing-icon" src="/wing-icon.png" alt="" width="64" height="64" />
         <div class="wing-heading">
           <h1 id="wing-title">Wing</h1>
@@ -22,53 +22,15 @@ import WingPanelDemo from '../components/WingPanelDemo.astro';
         </div>
         <p class="wing-desc">
           A local desktop chat app for the AI CLIs you already sign&nbsp;in to. On macOS, it waits at the screen edge
-          as a floating panel.
+          as a floating panel. Try the real app with a local sample workspace below.
         </p>
-        <div class="wing-try">
-          <button
-            class="try-popup"
-            type="button"
-            data-wing-panel-toggle
-            aria-controls="wing-panel-demo"
-            aria-expanded="false"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-              <rect x="3" y="4.5" width="18" height="15" rx="3.2"></rect>
-              <path d="M14.5 4.5v15"></path>
-            </svg>
-            <span>Try the macOS pop-up</span>
-          </button>
-          <p class="try-note">
-            Sample only: replies are canned and nothing leaves this page. Or click the Wing tab on the right edge of the
-            window.
-          </p>
-        </div>
       </section>
+    </div>
 
-      <figure class="shot">
-        <a
-          class="shot-link"
-          href="/wing-app.png"
-          target="_blank"
-          rel="noopener"
-          aria-label="Open full-size Wing screenshot (opens in a new tab)"
-        >
-          <span class="shot-frame">
-            <img
-              src="/wing-app.png"
-              width="1600"
-              height="1066"
-              alt="Wing showing a sample workspace: a project sidebar and a chat titled “CI cache savings” with a slider and monthly CI savings totals."
-              decoding="async"
-              fetchpriority="high"
-            />
-          </span>
-          <span class="shot-open" aria-hidden="true">Full size ↗</span>
-        </a>
-        <figcaption>Wing with a sample workspace.</figcaption>
-      </figure>
+    <WingAppDemo />
 
-      <section class="facts" aria-label="Wing details">
+    <div class="page wing-details">
+      <section class="facts" aria-label="Wing details" data-demo-inert>
         <dl class="fact-list">
           <div class="fact">
             <dt>CLIs</dt>
@@ -114,11 +76,10 @@ npm run tauri dev</code></pre>
   </main>
 
   <Footer />
-  <WingPanelDemo />
 </Layout>
 
 <style>
-  .wing {
+  .wing-head {
     padding-top: clamp(36px, 7vw, 56px);
   }
 
@@ -167,128 +128,6 @@ npm run tauri dev</code></pre>
     font-size: 16px;
     line-height: 1.5;
     text-wrap: pretty;
-  }
-
-  .wing-try {
-    display: flex;
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 14px;
-    margin-top: 18px;
-  }
-
-  .try-popup {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 36px;
-    padding: 0 14px 0 12px;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    background: var(--ink);
-    color: var(--paper);
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: -0.005em;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      opacity 140ms ease,
-      transform 140ms ease;
-  }
-
-  .try-popup svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .try-popup:hover {
-    opacity: 0.9;
-  }
-
-  .try-popup:active {
-    transform: translateY(1px);
-  }
-
-  .try-popup:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-
-  .try-note {
-    flex: 1 1 260px;
-    max-width: 46ch;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.5;
-    text-wrap: pretty;
-  }
-
-  .shot {
-    margin-top: clamp(28px, 5vw, 40px);
-  }
-
-  .shot-link {
-    position: relative;
-    display: block;
-    border-radius: 12px;
-  }
-
-  .shot-link:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-    border-radius: 12px;
-  }
-
-  .shot-frame {
-    display: block;
-    overflow: hidden;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: 0 18px 36px -28px var(--shadow);
-    transition: border-color 150ms ease;
-  }
-
-  .shot-link:hover .shot-frame {
-    border-color: var(--muted);
-  }
-
-  .shot-frame img {
-    width: 100%;
-    height: auto;
-  }
-
-  .shot-open {
-    position: absolute;
-    right: 10px;
-    bottom: 10px;
-    padding: 4px 8px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 999px;
-    background: rgba(20, 20, 18, 0.82);
-    color: #f5f4ef;
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-    line-height: 1.25;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 150ms ease;
-  }
-
-  .shot-link:hover .shot-open,
-  .shot-link:focus-visible .shot-open {
-    opacity: 1;
-  }
-
-  .shot figcaption {
-    margin-top: 10px;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.5;
   }
 
   .facts {
@@ -420,14 +259,8 @@ npm run tauri dev</code></pre>
     line-height: 1.7;
   }
 
-  @media (hover: none), (max-width: 640px) {
-    .shot-open {
-      opacity: 1;
-    }
-  }
-
   @media (max-width: 560px) {
-    .wing {
+    .wing-head {
       padding-top: 32px;
     }
 
@@ -454,45 +287,6 @@ npm run tauri dev</code></pre>
     .wing-desc {
       margin-top: 14px;
       font-size: 15px;
-    }
-
-    .wing-try {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 9px;
-      margin-top: 14px;
-    }
-
-    .try-popup {
-      height: 34px;
-      padding: 0 12px 0 11px;
-      font-size: 12.5px;
-    }
-
-    .try-note {
-      flex: 0 1 auto;
-      font-size: 11.5px;
-    }
-
-    .shot {
-      margin-top: 26px;
-    }
-
-    .shot-frame,
-    .shot-link {
-      border-radius: 10px;
-    }
-
-    .shot-open {
-      right: 8px;
-      bottom: 8px;
-      padding: 4px 7px;
-      font-size: 10.5px;
-    }
-
-    .shot figcaption {
-      margin-top: 8px;
-      font-size: 11.5px;
     }
 
     .facts {

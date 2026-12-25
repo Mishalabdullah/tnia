@@ -1,0 +1,437 @@
+---
+const demoHref = '/wing-demo/index.html';
+const screenshotHref = '/wing-app.png';
+---
+
+<section class="demo" data-demo aria-labelledby="wing-demo-title">
+  <div class="demo-head" data-demo-inert>
+    <div class="demo-intro">
+      <h2 class="demo-title" id="wing-demo-title">Interactive sample</h2>
+      <p class="demo-lead">
+        The real Wing app with a bundled sample workspace. Replies are local and canned; no CLI, account, or network is
+        used.
+      </p>
+    </div>
+    <div class="demo-actions" role="group" aria-label="Sample controls">
+      <button class="demo-button" type="button" data-demo-reset title="Reload the sample workspace">Reset</button>
+      <button
+        class="demo-button demo-button-primary"
+        type="button"
+        data-demo-expand
+        aria-controls="wing-demo-frame"
+        aria-expanded="false"
+      >
+        Enlarge
+      </button>
+    </div>
+  </div>
+
+  <div class="demo-stage" data-demo-stage>
+    <div class="demo-canvas">
+      <div class="demo-toolbar" data-demo-toolbar>
+        <span class="demo-toolbar-label">Wing sample</span>
+        <span class="demo-toolbar-note">Local mock workspace</span>
+        <button class="demo-close" type="button" data-demo-close>Close enlarged view</button>
+      </div>
+      <iframe
+        id="wing-demo-frame"
+        class="demo-frame"
+        data-demo-frame
+        data-src={demoHref}
+        title="Interactive Wing app sample"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        referrerpolicy="no-referrer"
+      ></iframe>
+    </div>
+  </div>
+
+  <p class="sr-only" role="status" aria-live="polite" data-demo-status></p>
+
+  <div class="demo-caption" data-demo-inert>
+    <p>
+      Try the CI slider, project and chat switching, search, new chats, composer, model picker, and settings. The
+      workspace lives only in this frame and resets on reload.
+    </p>
+    <a
+      class="demo-shot-link"
+      href={screenshotHref}
+      target="_blank"
+      rel="noopener"
+      aria-label="Open full-size Wing screenshot (opens in a new tab)"
+    >
+      Full-size screenshot <span aria-hidden="true">↗</span>
+    </a>
+  </div>
+
+  <noscript>
+    <p class="demo-noscript">
+      The interactive sample needs JavaScript. <a href={screenshotHref}>Open the full-size Wing screenshot</a>.
+    </p>
+  </noscript>
+</section>
+
+<script is:inline>
+  (function () {
+    var frame = document.querySelector('[data-demo-frame]');
+    if (!frame) return;
+    var theme = document.documentElement.dataset.theme;
+    var params = new URLSearchParams();
+    if (theme === 'light' || theme === 'dark') params.set('theme', theme);
+    var query = params.toString();
+    frame.src = frame.dataset.src + (query ? '?' + query : '');
+  })();
+</script>
+
+<script>
+  const demo = document.querySelector<HTMLElement>('[data-demo]');
+  if (demo) {
+    const root = document.documentElement;
+    const stage = demo.querySelector<HTMLElement>('[data-demo-stage]');
+    const frame = demo.querySelector<HTMLIFrameElement>('[data-demo-frame]');
+    const expandButton = demo.querySelector<HTMLButtonElement>('[data-demo-expand]');
+    const closeButton = demo.querySelector<HTMLButtonElement>('[data-demo-close]');
+    const resetButton = demo.querySelector<HTMLButtonElement>('[data-demo-reset]');
+    const status = demo.querySelector<HTMLElement>('[data-demo-status]');
+    const inertTargets = Array.from(
+      document.querySelectorAll<HTMLElement>('header.site-header, footer.site-footer, .product-head, .facts, [data-demo-inert]'),
+    );
+    let expanded = false;
+
+    const announce = (message: string) => {
+      if (status) status.textContent = message;
+    };
+
+    const demoSource = (reset: boolean) => {
+      const params = new URLSearchParams();
+      const theme = root.dataset.theme;
+      if (theme === 'light' || theme === 'dark') params.set('theme', theme);
+      if (reset) params.set('reset', String(Date.now()));
+      const query = params.toString();
+      return `/wing-demo/index.html${query ? `?${query}` : ''}`;
+    };
+
+    const setExpanded = (next: boolean) => {
+      if (!stage || !expandButton || expanded === next) return;
+      expanded = next;
+      stage.dataset.expanded = String(next);
+      expandButton.setAttribute('aria-expanded', String(next));
+      root.classList.toggle('demo-expanded', next);
+      for (const element of inertTargets) {
+        if (next) element.setAttribute('inert', '');
+        else element.removeAttribute('inert');
+      }
+      if (next) {
+        stage.setAttribute('role', 'dialog');
+        stage.setAttribute('aria-modal', 'true');
+        stage.setAttribute('aria-label', 'Wing app sample, enlarged');
+        closeButton?.focus();
+        announce('Enlarged Wing sample opened.');
+      } else {
+        stage.removeAttribute('role');
+        stage.removeAttribute('aria-modal');
+        stage.removeAttribute('aria-label');
+        expandButton.focus();
+        announce('Enlarged Wing sample closed.');
+      }
+    };
+
+    expandButton?.addEventListener('click', () => setExpanded(true));
+    closeButton?.addEventListener('click', () => setExpanded(false));
+    resetButton?.addEventListener('click', () => {
+      if (!frame) return;
+      frame.src = demoSource(true);
+      announce('Sample workspace reset.');
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && expanded) {
+        event.preventDefault();
+        setExpanded(false);
+      }
+    });
+  }
+</script>
+
+<style>
+  .demo {
+    width: 100%;
+    max-width: calc(1200px + var(--gutter) * 2);
+    margin-top: clamp(28px, 4vw, 40px);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .demo-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px 18px;
+    margin-bottom: 12px;
+  }
+
+  .demo-intro {
+    flex: 1 1 320px;
+    max-width: 48ch;
+  }
+
+  .demo-title {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    line-height: 1.4;
+  }
+
+  .demo-lead {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .demo-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .demo-button,
+  .demo-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      color 140ms ease,
+      background-color 140ms ease,
+      opacity 140ms ease;
+  }
+
+  .demo-button:hover,
+  .demo-close:hover {
+    border-color: var(--muted);
+    color: var(--ink);
+  }
+
+  .demo-button-primary {
+    border-color: transparent;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .demo-button-primary:hover {
+    border-color: transparent;
+    background: var(--ink);
+    color: var(--paper);
+    opacity: 0.9;
+  }
+
+  .demo-button:focus-visible,
+  .demo-close:focus-visible,
+  .demo-shot-link:focus-visible,
+  .demo-noscript a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .demo-canvas {
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: #121212;
+    box-shadow: 0 18px 36px -28px var(--shadow);
+  }
+
+  .demo-toolbar {
+    display: none;
+  }
+
+  .demo-frame {
+    display: block;
+    width: 100%;
+    height: clamp(560px, 56vw, 700px);
+    border: 0;
+    background: #121212;
+  }
+
+  .demo-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 18px;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .demo-caption p {
+    flex: 1 1 300px;
+    max-width: 52ch;
+    text-wrap: pretty;
+  }
+
+  .demo-shot-link {
+    flex: 0 0 auto;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-underline-offset: 3px;
+    white-space: nowrap;
+    transition:
+      color 140ms ease,
+      text-decoration-color 140ms ease;
+  }
+
+  .demo-shot-link:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
+  .demo-noscript {
+    margin-top: 10px;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .demo-noscript a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  :global(html.demo-expanded),
+  :global(html.demo-expanded body) {
+    overflow: hidden;
+  }
+
+  .demo-stage[data-expanded='true'] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    padding: clamp(0px, 2vw, 18px);
+    background: var(--paper);
+  }
+
+  .demo-stage[data-expanded='true'] .demo-canvas {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-radius: 12px;
+    background: #121212;
+    box-shadow: 0 24px 70px -30px rgba(0, 0, 0, 0.5);
+  }
+
+  .demo-stage[data-expanded='true'] .demo-toolbar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 8px 6px 14px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface);
+  }
+
+  .demo-toolbar-label {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .demo-toolbar-note {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .demo-close {
+    flex: 0 0 auto;
+    min-height: 30px;
+    border-radius: 999px;
+  }
+
+  .demo-stage[data-expanded='true'] .demo-frame {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  @media (max-width: 560px) {
+    .demo {
+      margin-top: 26px;
+    }
+
+    .demo-head {
+      margin-bottom: 10px;
+    }
+
+    .demo-lead {
+      font-size: 12px;
+    }
+
+    .demo-button {
+      min-height: 34px;
+    }
+
+    .demo-canvas {
+      border-radius: 10px;
+    }
+
+    .demo-frame {
+      height: clamp(520px, 135vw, 620px);
+    }
+
+    .demo-caption {
+      margin-top: 8px;
+      font-size: 11.5px;
+    }
+
+    .demo-stage[data-expanded='true'] {
+      padding: 0;
+    }
+
+    .demo-stage[data-expanded='true'] .demo-canvas {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .demo-stage[data-expanded='true'] .demo-toolbar {
+      min-height: 46px;
+      padding: 6px 8px 6px 12px;
+    }
+
+    .demo-toolbar-note {
+      display: none;
+    }
+
+    .demo-close {
+      margin-left: auto;
+      min-height: 34px;
+    }
+  }
+</style>
