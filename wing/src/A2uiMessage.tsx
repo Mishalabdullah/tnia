@@ -19,7 +19,7 @@ type Node =
   | ({ kind: "BarChart" | "PieChart" } & Chart);
 
 type Surface = { root: Node; initialData: SurfaceData };
-type Part = { kind: "text"; text: string } | { kind: "pending"; text: string } | { kind: "surface"; surface: Surface } | { kind: "invalid" }
+type Part = { kind: "text"; text: string } | { kind: "pending"; text: string } | { kind: "surface"; surface: Surface; source: string } | { kind: "invalid" }
   | { kind: "artifact"; offer: ArtifactOffer; ordinal: number };
 type OpenArtifact = (offer: ArtifactOffer, ordinal: number, trigger: HTMLButtonElement) => void;
 
@@ -150,7 +150,7 @@ function splitMessage(text: string, streaming: boolean, offers: boolean): Part[]
     if (preview && (streaming || fence.close)) {
       const surface = !streaming && fence.close ? parseSurface(text.slice(fence.content, fence.close.start)) : undefined;
       part = streaming ? { kind: "pending", text: "Preparing interactive preview…" }
-        : surface ? { kind: "surface", surface } : { kind: "invalid" };
+        : surface ? { kind: "surface", surface, source: text.slice(fence.start, fence.close!.end) } : { kind: "invalid" };
     } else if (fence.info === artifactFence) {
       if (streaming) {
         part = { kind: "pending", text: "Preparing artifact…" };
@@ -183,18 +183,22 @@ function describeWidget(node: Node, data: SurfaceData): string {
   }
 }
 
-/** The native transcript displays a static summary; controls stay in the full workspace. */
-export function edgeReply(text: string, streaming: boolean) {
-  if (!text.includes("a2ui") && !text.includes(artifactFence)) return text;
-  return splitMessage(text, streaming, true).map(part => {
+/** Never cut through a widget's JSON. Fall back to a summary for oversized replies. */
+export function edgeReply(text: string, streaming: boolean, widgetBudget = 0) {
+  if (!text.includes("a2ui") && !text.includes(artifactFence)) return { text, widget: false };
+  const parts = splitMessage(text, streaming, true);
+  const render = (interactive: boolean) => parts.map(part => {
     switch (part.kind) {
       case "text": return part.text;
       case "pending": return `${part.text}\n`;
       case "invalid": return "Preview unavailable.\n";
       case "artifact": return `**${part.offer.title}** · Open in Wing\n`;
-      case "surface": return `${describeWidget(part.surface.root, part.surface.initialData)}\n`;
+      case "surface": return interactive ? part.source : `${describeWidget(part.surface.root, part.surface.initialData)}\n`;
     }
   }).join("").trim();
+  const output = render(true);
+  if (!parts.some(part => part.kind === "surface")) return { text: output, widget: false };
+  return output.length <= widgetBudget ? { text: output, widget: true } : { text: render(false), widget: false };
 }
 
 type SurfaceState = {

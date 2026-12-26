@@ -80,6 +80,7 @@ function App() {
   const [desktopSettings, setDesktopSettings] = createSignal<DesktopSettings>(readLocalDesktopSettings());
   const [completion, setCompletion] = createSignal(0);
   const [ack, setAck] = createSignal("");
+  const [panelImageError, setPanelImageError] = createSignal("");
   const [memoryRevision, setMemoryRevision] = createSignal(0);
   function refreshMemory() {
     setChats(items => items.map(chat => chat.sessionId ? { ...chat, sessionId: null } : chat));
@@ -183,10 +184,11 @@ function App() {
     ? "Attach at most 4 images per message."
     : attachments().reduce((total, item) => total + item.byteLength, 0) > 32 * 1024 * 1024
       ? "Attachments must total at most 32 MiB per message." : "";
-  const imageGate = () => !hasImages() ? "" : provider() === "antigravity"
+  const imageProviderError = () => provider() === "antigravity"
     ? "Antigravity is text-only. Remove images or choose another provider."
     : provider() === "claude" ? "Claude image delivery is not locally verified. Choose Codex or OpenCode."
     : "";
+  const imageGate = () => hasImages() ? imageProviderError() : "";
   const currentRun = () => running()[chat()?.id ?? ""];
   const activeResponse = () => {
     const run = currentRun();
@@ -237,7 +239,14 @@ function App() {
       project: folderTrail(indexedFolders(), folderId).map(({ name }) => name).join(" / "),
     }));
   });
-  const panelHistory = createMemo(() => desktop && desktopSettings().dock ? desktopHistory(chat()?.messages ?? []) : []);
+  const panelHistory = createMemo(() => {
+    if (!desktop || !desktopSettings().dock) return [];
+    return desktopHistory((chat()?.messages ?? []).map((message) => {
+      if (message.role !== "user" || !message.attachments?.length) return message;
+      const names = message.attachments.map(({ name }) => name).join(", ");
+      return { role: message.role, text: [message.text, `Attached: ${names}`].filter(Boolean).join("\n") };
+    }));
+  });
   const desktopSnapshot = createMemo<DesktopSnapshot>(() => {
     const settings = desktopSettings();
     const current = chat();
@@ -254,6 +263,7 @@ function App() {
       completion: completion(),
       accent: accentColor(accent()),
       ack: ack(),
+      ...(panelImageError() ? { imageError: panelImageError() } : {}),
     };
   });
   let pendingDesktopSnapshot: DesktopSnapshot | undefined;
@@ -446,6 +456,51 @@ function App() {
     });
   });
 
+  async function sendPanelImages(active: string, text: string, token: string, images: unknown) {
+    const epoch = chatSelectionEpoch();
+    const selected = provider();
+    const started = performance.now();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25_000);
+    try {
+      if (imageProviderError()) throw new Error(imageProviderError());
+      if (!Array.isArray(images) || !images.length || images.length > 4) throw new Error("Attach 1–4 images.");
+      const references: AttachmentRef[] = [];
+      for (const image of images) {
+        if (!image || typeof image.name !== "string" || typeof image.base64 !== "string"
+          || image.base64.length > 4 * Math.ceil(5 * 1024 * 1024 / 3)
+          || !(image.mime === "image/png" && /\.png$/i.test(image.name)
+            || image.mime === "image/jpeg" && /\.jpe?g$/i.test(image.name))) {
+          throw new Error("Use PNG or JPEG images up to 5 MiB each.");
+        }
+        const binary = atob(image.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const file = new File([bytes], image.name, { type: image.mime });
+        const reference = await prepareAttachment(file, controller.signal);
+        if (reference.kind !== "image") throw new Error("Wing couldn't store that image.");
+        references.push(reference);
+      }
+      // Never deliver a paste to a different conversation after an async import.
+      if (epoch !== chatSelectionEpoch() || active !== (activeChat() ?? "") || selected !== provider()
+        || sendBlockedReason() || performance.now() - started >= 25_000) {
+        throw new Error("The chat changed or became unavailable. Try sending again.");
+      }
+      batch(() => {
+        setPanelImageError("");
+        setAck(token);
+        void send({ text, fromPanel: true, images: references });
+      });
+    } catch (error) {
+      batch(() => {
+        setPanelImageError(error instanceof Error ? error.message : String(error));
+        setAck(token);
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   function handleDesktopAction(payload: unknown) {
     if (!desktop || typeof payload !== "object" || payload === null) return;
     const action = payload as Record<string, unknown>;
@@ -458,7 +513,12 @@ function App() {
     if (action.type === "send") {
       if (typeof action.active !== "string" || typeof action.text !== "string" || typeof action.token !== "string") return;
       if (action.active !== (activeChat() ?? "")) return;
+      if (action.images !== undefined && !(Array.isArray(action.images) && !action.images.length)) {
+        void sendPanelImages(action.active, action.text, action.token, action.images);
+        return;
+      }
       if (sendBlockedReason() || !action.text.trim()) return;
+      setPanelImageError("");
       setAck(action.token);
       void send({ text: action.text, fromPanel: true });
       return;
@@ -782,18 +842,18 @@ function App() {
     } finally { clearTimeout(timeout); imports.delete(id); }
   }
 
-  async function send(options?: { text: string; fromPanel?: boolean }) {
+  async function send(options?: { text: string; fromPanel?: boolean; images?: AttachmentRef[] }) {
     const selected = provider();
     const fromPanel = options?.fromPanel === true;
     const panelText = options?.text ?? "";
     if (!selected) return;
     if (fromPanel) {
-      if (sendBlockedReason() || !panelText.trim()) return;
+      if (sendBlockedReason() || (!panelText.trim() && !options?.images?.length)) return;
     } else if (!canSend()) return;
     const text = fromPanel ? panelText.trim() : draft().trim();
     const capturedDraft = fromPanel ? "" : draft();
     const capturedKey = fromPanel ? "" : draftKey();
-    const capturedAttachments = fromPanel ? [] : attachments().slice();
+    const capturedAttachments = fromPanel ? options?.images ?? [] : attachments().slice();
     const executable = paths()[selected];
     const current = chat();
     const item: Chat = current ?? {
@@ -815,9 +875,10 @@ function App() {
           })),
         } : {}),
       }));
+    const currentMessage = text || "Please review the attached files.";
     const prompt = history.length
-      ? `Recent chat history for context (JSON):\n${JSON.stringify(history)}\n\nCurrent user message:\n${text}`
-      : text || "Please review the attached files.";
+      ? `Recent chat history for context (JSON):\n${JSON.stringify(history)}\n\nCurrent user message:\n${currentMessage}`
+      : currentMessage;
     const submittedMessage: ChatMessage = { role: "user", text, attachments: capturedAttachments };
     let persisted = false;
     let completed = false;

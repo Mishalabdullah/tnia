@@ -253,11 +253,37 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
 }
 @end
 
+@interface WingDraftImage : NSObject
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy) NSString *mime;
+@property (nonatomic, strong) NSData *data;
+@property (nonatomic, strong) NSImage *previewImage;
+@property (nonatomic, assign, readonly) NSUInteger byteLength;
++ (instancetype)imageWithName:(NSString *)name mime:(NSString *)mime data:(NSData *)data;
+@end
+
+@implementation WingDraftImage
++ (instancetype)imageWithName:(NSString *)name mime:(NSString *)mime data:(NSData *)data {
+    WingDraftImage *image = [[self alloc] init];
+    if (image) {
+        image.name = [name copy] ?: @"image.png";
+        image.mime = [mime copy] ?: @"image/png";
+        image.data = [data copy] ?: [NSData data];
+        image.previewImage = [[NSImage alloc] initWithData:image.data];
+    }
+    return image;
+}
+- (NSUInteger)byteLength {
+    return self.data.length;
+}
+@end
+
 @interface WingPendingSend : NSObject
 @property (nonatomic, copy) NSString *token;
 @property (nonatomic, copy) NSString *text;
 @property (nonatomic, copy) NSString *originalText;
 @property (nonatomic, copy) NSString *active;
+@property (nonatomic, copy) NSArray<WingDraftImage *> *images;
 @property (nonatomic, assign) NSTimeInterval createdAt;
 @end
 @implementation WingPendingSend
@@ -315,6 +341,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
 @property (nonatomic, assign) long long completion;
 @property (nonatomic, copy) NSString *accent;
 @property (nonatomic, copy) NSString *ack;
+@property (nonatomic, copy) NSString *imageError;
 + (instancetype)snapshotFromJSON:(NSString *)json;
 @end
 
@@ -338,6 +365,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
         _completion = 0;
         _accent = @"#4285f4";
         _ack = @"";
+        _imageError = @"";
     }
     return self;
 }
@@ -364,6 +392,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
     snapshot.completion = MAX((long long)0, WingJSONLongLong(dictionary, @"completion", 0));
     snapshot.accent = WingJSONString(dictionary, @"accent", @"#4285f4");
     snapshot.ack = WingJSONString(dictionary, @"ack", @"");
+    snapshot.imageError = WingJSONString(dictionary, @"imageError", @"");
     id rawMessages = dictionary[@"messages"];
     if ([rawMessages isKindOfClass:[NSArray class]]) {
         NSMutableArray<WingChatMessage *> *messages = [NSMutableArray array];
@@ -1017,6 +1046,7 @@ typedef NS_ENUM(NSInteger, WingNotchMode) {
 @interface WingChatPanel : NSPanel
 @property (nonatomic, copy) void (^onCancel)(void);
 @property (nonatomic, copy) void (^onShowChats)(void);
+@property (nonatomic, copy) BOOL (^onPasteImage)(void);
 @property (nonatomic, copy) BOOL (^onKeyDown)(NSEvent *event);
 @end
 @implementation WingChatPanel
@@ -1024,11 +1054,14 @@ typedef NS_ENUM(NSInteger, WingNotchMode) {
 - (BOOL)canBecomeMainWindow { return NO; }
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
-    if (flags == NSEventModifierFlagCommand && self.onShowChats) {
+    if (flags == NSEventModifierFlagCommand) {
         NSString *key = [event.charactersIgnoringModifiers lowercaseString];
-        if ([key isEqualToString:@"k"]) {
+        if ([key isEqualToString:@"k"] && self.onShowChats) {
             self.onShowChats();
             return YES;
+        }
+        if ([key isEqualToString:@"v"] && self.onPasteImage) {
+            if (self.onPasteImage()) return YES;
         }
     }
     return [super performKeyEquivalent:event];
@@ -2699,16 +2732,391 @@ static NSArray<WingChatItem *> *WingFilterChats(NSArray<WingChatItem *> *chats, 
 
 static const CGFloat kWingComposerMinHeight = 48.0;
 static const CGFloat kWingComposerMaxHeight = 124.0;
+static const CGFloat kWingComposerPreviewHeight = 56.0;
+static const CGFloat kWingComposerThumbnailSize = 44.0;
+static const CGFloat kWingComposerMaxTotalHeight = kWingComposerMaxHeight + kWingComposerPreviewHeight;
 static const CGFloat kWingComposerPadX = 16.0;
 static const CGFloat kWingComposerPadY = 8.0;
 static const CGFloat kWingComposerRightReserve = 50.0;
 
+static const NSUInteger kWingMaxDraftImages = 4;
+static const NSUInteger kWingMaxImageBytes = 5 * 1024 * 1024;
+static const NSUInteger kWingMaxTotalImageBytes = 32 * 1024 * 1024;
+static const NSInteger kWingMaxImageDimension = 4096;
+static const long long kWingMaxImagePixels = 16000000LL;
+
+static NSString *WingImageProviderError(NSString *provider) {
+    NSString *key = [provider isKindOfClass:[NSString class]] ? provider.lowercaseString : @"";
+    if ([key isEqualToString:@"antigravity"]) {
+        return @"Antigravity is text-only. Remove images or choose another provider.";
+    }
+    if ([key isEqualToString:@"claude"]) {
+        return @"Claude image delivery is not locally verified. Choose Codex or OpenCode.";
+    }
+    return @"";
+}
+
+static BOOL WingImageDimensionsAllowed(NSInteger width, NSInteger height) {
+    if (width <= 0 || height <= 0) return NO;
+    if (width > kWingMaxImageDimension || height > kWingMaxImageDimension) return NO;
+    return (long long)width * (long long)height <= kWingMaxImagePixels;
+}
+
+static BOOL WingPNGDimensions(NSData *data, NSInteger *outWidth, NSInteger *outHeight) {
+    if (![data isKindOfClass:[NSData class]] || data.length < 24) return NO;
+    const unsigned char *bytes = (const unsigned char *)data.bytes;
+    static const unsigned char signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    if (memcmp(bytes, signature, 8) != 0) return NO;
+    if (memcmp(bytes + 12, "IHDR", 4) != 0) return NO;
+    uint32_t width = ((uint32_t)bytes[16] << 24) | ((uint32_t)bytes[17] << 16) |
+                     ((uint32_t)bytes[18] << 8) | (uint32_t)bytes[19];
+    uint32_t height = ((uint32_t)bytes[20] << 24) | ((uint32_t)bytes[21] << 16) |
+                      ((uint32_t)bytes[22] << 8) | (uint32_t)bytes[23];
+    if (width == 0 || height == 0) return NO;
+    if (outWidth) *outWidth = (NSInteger)width;
+    if (outHeight) *outHeight = (NSInteger)height;
+    return YES;
+}
+
+static BOOL WingJPEGDimensions(NSData *data, NSInteger *outWidth, NSInteger *outHeight) {
+    if (![data isKindOfClass:[NSData class]] || data.length < 4) return NO;
+    const unsigned char *bytes = (const unsigned char *)data.bytes;
+    NSUInteger length = data.length;
+    if (bytes[0] != 0xFF || bytes[1] != 0xD8) return NO;
+    NSUInteger pos = 2;
+    while (pos + 4 <= length) {
+        if (bytes[pos] != 0xFF) break;
+        while (pos < length && bytes[pos] == 0xFF) pos++;
+        if (pos >= length) break;
+        unsigned char marker = bytes[pos++];
+        if (marker == 0xD9 || marker == 0xDA) break;
+        if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
+        if (pos + 2 > length) break;
+        NSUInteger segmentLength = ((NSUInteger)bytes[pos] << 8) | (NSUInteger)bytes[pos + 1];
+        if (segmentLength < 2 || pos + segmentLength > length) break;
+        BOOL sof = (marker >= 0xC0 && marker <= 0xC3) || (marker >= 0xC5 && marker <= 0xC7) ||
+                   (marker >= 0xC9 && marker <= 0xCB) || (marker >= 0xCD && marker <= 0xCF);
+        if (sof && segmentLength >= 7) {
+            NSInteger height = ((NSInteger)bytes[pos + 3] << 8) | (NSInteger)bytes[pos + 4];
+            NSInteger width = ((NSInteger)bytes[pos + 5] << 8) | (NSInteger)bytes[pos + 6];
+            if (width <= 0 || height <= 0) return NO;
+            if (outWidth) *outWidth = width;
+            if (outHeight) *outHeight = height;
+            return YES;
+        }
+        pos += segmentLength;
+    }
+    return NO;
+}
+
+static NSBitmapImageRep *WingBitmapRepFromImage(NSImage *image) {
+    if (!image) return nil;
+    NSBitmapImageRep *best = nil;
+    for (NSImageRep *rep in image.representations) {
+        if (![rep isKindOfClass:[NSBitmapImageRep class]]) continue;
+        NSBitmapImageRep *bitmap = (NSBitmapImageRep *)rep;
+        if (bitmap.pixelsWide <= 0 || bitmap.pixelsHigh <= 0) continue;
+        long long area = (long long)bitmap.pixelsWide * (long long)bitmap.pixelsHigh;
+        long long bestArea = best ? (long long)best.pixelsWide * (long long)best.pixelsHigh : 0;
+        if (!best || area > bestArea) best = bitmap;
+    }
+    if (best) return best;
+    CGImageRef cgImage = [image CGImageForProposedRect:NULL context:nil hints:nil];
+    if (!cgImage) return nil;
+    CGImageRef retained = CGImageRetain(cgImage);
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:retained];
+    CGImageRelease(retained);
+    return rep;
+}
+
+static NSBitmapImageRep *WingRenderBitmapRep(NSBitmapImageRep *source, NSInteger targetWidth, NSInteger targetHeight, BOOL opaque) {
+    if (!source || targetWidth <= 0 || targetHeight <= 0) return nil;
+    CGImageRef cgImage = source.CGImage;
+    if (!cgImage) return nil;
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    if (!colorSpace) return nil;
+    CGBitmapInfo bitmapInfo = opaque ? (CGBitmapInfo)kCGImageAlphaNoneSkipLast : (CGBitmapInfo)kCGImageAlphaPremultipliedLast;
+    CGContextRef context = CGBitmapContextCreate(NULL, (size_t)targetWidth, (size_t)targetHeight, 8, 0, colorSpace, bitmapInfo);
+    CGColorSpaceRelease(colorSpace);
+    if (!context) return nil;
+    CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+    if (opaque) {
+        CGContextSetRGBFillColor(context, 1.0, 1.0, 1.0, 1.0);
+        CGContextFillRect(context, CGRectMake(0.0, 0.0, (CGFloat)targetWidth, (CGFloat)targetHeight));
+    }
+    CGContextDrawImage(context, CGRectMake(0.0, 0.0, (CGFloat)targetWidth, (CGFloat)targetHeight), cgImage);
+    CGImageRef output = CGBitmapContextCreateImage(context);
+    CGContextRelease(context);
+    if (!output) return nil;
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:output];
+    CGImageRelease(output);
+    return rep;
+}
+
+static NSBitmapImageRep *WingScaleBitmapRepToLimits(NSBitmapImageRep *source, BOOL opaque) {
+    if (!source || source.pixelsWide <= 0 || source.pixelsHigh <= 0) return nil;
+    NSInteger width = source.pixelsWide;
+    NSInteger height = source.pixelsHigh;
+    double scale = 1.0;
+    if (width > kWingMaxImageDimension) scale = MIN(scale, (double)kWingMaxImageDimension / (double)width);
+    if (height > kWingMaxImageDimension) scale = MIN(scale, (double)kWingMaxImageDimension / (double)height);
+    double pixels = (double)width * (double)height;
+    if (pixels > (double)kWingMaxImagePixels) scale = MIN(scale, sqrt((double)kWingMaxImagePixels / pixels));
+    NSInteger targetWidth = (NSInteger)floor((double)width * scale);
+    NSInteger targetHeight = (NSInteger)floor((double)height * scale);
+    if (targetWidth < 1) targetWidth = 1;
+    if (targetHeight < 1) targetHeight = 1;
+    if (targetWidth == width && targetHeight == height && !opaque) return source;
+    return WingRenderBitmapRep(source, targetWidth, targetHeight, opaque);
+}
+
+static NSData *WingEncodeBitmapRep(NSBitmapImageRep *rep, NSString *mime, CGFloat quality) {
+    if (!rep) return nil;
+    if ([mime isEqualToString:@"image/jpeg"]) {
+        return [rep representationUsingType:NSBitmapImageFileTypeJPEG properties:@{NSImageCompressionFactor: @(quality)}];
+    }
+    return [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+}
+
+static WingDraftImage *WingDraftImageFromBitmapRep(NSBitmapImageRep *source, NSString *namePrefix, NSString **outError) {
+    if (!source || source.pixelsWide <= 0 || source.pixelsHigh <= 0) {
+        if (outError) *outError = @"That image couldn't be read.";
+        return nil;
+    }
+    NSBitmapImageRep *pngRep = WingScaleBitmapRepToLimits(source, NO);
+    NSData *pngData = WingEncodeBitmapRep(pngRep, @"image/png", 1.0);
+    if (pngData.length > 0 && pngData.length <= kWingMaxImageBytes) {
+        return [WingDraftImage imageWithName:[namePrefix stringByAppendingString:@".png"] mime:@"image/png" data:pngData];
+    }
+
+    NSArray<NSNumber *> *qualities = @[@0.9, @0.8, @0.7, @0.6, @0.5];
+    NSInteger width = source.pixelsWide;
+    NSInteger height = source.pixelsHigh;
+    double scale = 1.0;
+    if (width > kWingMaxImageDimension) scale = MIN(scale, (double)kWingMaxImageDimension / (double)width);
+    if (height > kWingMaxImageDimension) scale = MIN(scale, (double)kWingMaxImageDimension / (double)height);
+    double pixels = (double)width * (double)height;
+    if (pixels > (double)kWingMaxImagePixels) scale = MIN(scale, sqrt((double)kWingMaxImagePixels / pixels));
+    NSInteger targetWidth = MAX((NSInteger)1, (NSInteger)floor((double)width * scale));
+    NSInteger targetHeight = MAX((NSInteger)1, (NSInteger)floor((double)height * scale));
+    for (int attempt = 0; attempt < 5; attempt++) {
+        NSBitmapImageRep *jpegRep = WingRenderBitmapRep(source, targetWidth, targetHeight, YES);
+        for (NSNumber *quality in qualities) {
+            NSData *jpegData = WingEncodeBitmapRep(jpegRep, @"image/jpeg", quality.doubleValue);
+            if (jpegData.length > 0 && jpegData.length <= kWingMaxImageBytes) {
+                return [WingDraftImage imageWithName:[namePrefix stringByAppendingString:@".jpg"] mime:@"image/jpeg" data:jpegData];
+            }
+        }
+        if (targetWidth <= 64 && targetHeight <= 64) break;
+        targetWidth = MAX((NSInteger)1, (NSInteger)floor((double)targetWidth * 0.75));
+        targetHeight = MAX((NSInteger)1, (NSInteger)floor((double)targetHeight * 0.75));
+    }
+    if (outError) *outError = @"Use PNG or JPEG images up to 5 MiB each.";
+    return nil;
+}
+
+static BOOL WingPasteboardHasImage(NSPasteboard *pasteboard) {
+    if (!pasteboard) return NO;
+    NSArray<NSPasteboardType> *types = @[NSPasteboardTypePNG, NSPasteboardTypeTIFF, @"public.jpeg"];
+    if ([pasteboard availableTypeFromArray:types] != nil) return YES;
+    return [pasteboard canReadObjectForClasses:@[[NSImage class]] options:nil];
+}
+
+static WingDraftImage *WingReadClipboardImage(NSPasteboard *pasteboard, NSString *namePrefix, NSString **outError) {
+    if (outError) *outError = nil;
+    if (!pasteboard) {
+        if (outError) *outError = @"The clipboard is empty.";
+        return nil;
+    }
+    NSData *pngData = [pasteboard dataForType:NSPasteboardTypePNG];
+    if (pngData.length > 0) {
+        NSInteger width = 0, height = 0;
+        if (WingPNGDimensions(pngData, &width, &height)) {
+            if (WingImageDimensionsAllowed(width, height) && pngData.length <= kWingMaxImageBytes) {
+                return [WingDraftImage imageWithName:[namePrefix stringByAppendingString:@".png"] mime:@"image/png" data:pngData];
+            }
+            NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:pngData];
+            if (rep && rep.pixelsWide > 0 && rep.pixelsHigh > 0) {
+                NSString *error = nil;
+                WingDraftImage *image = WingDraftImageFromBitmapRep(rep, namePrefix, &error);
+                if (image) return image;
+                if (outError) *outError = error;
+                return nil;
+            }
+        }
+    }
+    NSData *jpegData = [pasteboard dataForType:@"public.jpeg"];
+    if (jpegData.length > 0) {
+        NSInteger width = 0, height = 0;
+        if (WingJPEGDimensions(jpegData, &width, &height)) {
+            if (WingImageDimensionsAllowed(width, height) && jpegData.length <= kWingMaxImageBytes) {
+                return [WingDraftImage imageWithName:[namePrefix stringByAppendingString:@".jpg"] mime:@"image/jpeg" data:jpegData];
+            }
+            NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:jpegData];
+            if (rep && rep.pixelsWide > 0 && rep.pixelsHigh > 0) {
+                NSString *error = nil;
+                WingDraftImage *image = WingDraftImageFromBitmapRep(rep, namePrefix, &error);
+                if (image) return image;
+                if (outError) *outError = error;
+                return nil;
+            }
+        }
+    }
+    NSData *tiffData = [pasteboard dataForType:NSPasteboardTypeTIFF];
+    if (tiffData.length > 0) {
+        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:tiffData];
+        if (rep && rep.pixelsWide > 0 && rep.pixelsHigh > 0) {
+            NSString *error = nil;
+            WingDraftImage *image = WingDraftImageFromBitmapRep(rep, namePrefix, &error);
+            if (image) return image;
+            if (outError) *outError = error;
+            return nil;
+        }
+    }
+    NSArray<NSImage *> *images = [pasteboard readObjectsForClasses:@[[NSImage class]] options:nil];
+    if (images.count > 0) {
+        NSBitmapImageRep *rep = WingBitmapRepFromImage(images.firstObject);
+        if (rep) {
+            NSString *error = nil;
+            WingDraftImage *image = WingDraftImageFromBitmapRep(rep, namePrefix, &error);
+            if (image) return image;
+            if (outError) *outError = error;
+            return nil;
+        }
+    }
+    if (outError) *outError = @"That image couldn't be read. Paste a PNG or JPEG image.";
+    return nil;
+}
+
+static NSArray<WingDraftImage *> *WingMergeDraftImages(NSArray<WingDraftImage *> *first, NSArray<WingDraftImage *> *second) {
+    NSMutableArray<WingDraftImage *> *result = [NSMutableArray array];
+    NSUInteger total = 0;
+    for (NSArray<WingDraftImage *> *list in @[first ?: @[], second ?: @[]]) {
+        for (WingDraftImage *image in list) {
+            if (result.count >= kWingMaxDraftImages) break;
+            NSUInteger bytes = image.byteLength;
+            if (bytes == 0 || bytes > kWingMaxImageBytes) continue;
+            if (total + bytes > kWingMaxTotalImageBytes) continue;
+            [result addObject:image];
+            total += bytes;
+        }
+    }
+    return [result copy];
+}
+
+@interface WingThumbnailRemoveButton : WingHoverButton
+@end
+
+@implementation WingThumbnailRemoveButton
+- (void)drawRect:(NSRect)dirtyRect {
+    (void)dirtyRect;
+    NSRect circleRect = NSInsetRect(self.bounds, 1.0, 1.0);
+    NSBezierPath *circle = [NSBezierPath bezierPathWithOvalInRect:circleRect];
+    NSColor *fill = self.pressed ? WingWhite(0.02, 0.96) : (self.hovered ? WingWhite(0.14, 0.96) : WingWhite(0.06, 0.90));
+    [fill setFill];
+    [circle fill];
+    [WingWhite(1.0, 0.30) setStroke];
+    circle.lineWidth = 1.0;
+    [circle stroke];
+    CGFloat centerX = NSMidX(self.bounds);
+    CGFloat centerY = NSMidY(self.bounds);
+    CGFloat radius = 3.4;
+    NSBezierPath *cross = [NSBezierPath bezierPath];
+    [cross moveToPoint:NSMakePoint(centerX - radius, centerY - radius)];
+    [cross lineToPoint:NSMakePoint(centerX + radius, centerY + radius)];
+    [cross moveToPoint:NSMakePoint(centerX - radius, centerY + radius)];
+    [cross lineToPoint:NSMakePoint(centerX + radius, centerY - radius)];
+    cross.lineWidth = 1.6;
+    cross.lineCapStyle = NSLineCapStyleRound;
+    [WingWhite(1.0, 0.94) setStroke];
+    [cross stroke];
+}
+@end
+
+@interface WingImageThumbnailView : NSView
+@property (nonatomic, strong) WingDraftImage *draftImage;
+@property (nonatomic, copy) void (^onRemove)(void);
+- (instancetype)initWithDraftImage:(WingDraftImage *)image;
+@end
+
+@interface WingImageThumbnailView ()
+@property (nonatomic, strong) WingThumbnailRemoveButton *removeButton;
+@end
+
+@implementation WingImageThumbnailView
+- (instancetype)initWithDraftImage:(WingDraftImage *)image {
+    self = [super initWithFrame:NSMakeRect(0.0, 0.0, kWingComposerThumbnailSize, kWingComposerThumbnailSize)];
+    if (self) {
+        _draftImage = image;
+        self.toolTip = image.name;
+        _removeButton = [[WingThumbnailRemoveButton alloc] initWithFrame:NSZeroRect];
+        _removeButton.target = self;
+        _removeButton.action = @selector(removePressed:);
+        _removeButton.toolTip = @"Remove image";
+        [_removeButton setAccessibilityLabel:[NSString stringWithFormat:@"Remove %@", image.name ?: @"image"]];
+        [self addSubview:_removeButton];
+        CGFloat size = 20.0;
+        _removeButton.frame = NSMakeRect(kWingComposerThumbnailSize - size - 1.0,
+                                         kWingComposerThumbnailSize - size - 1.0,
+                                         size, size);
+    }
+    return self;
+}
+- (BOOL)isOpaque { return NO; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { (void)event; return YES; }
+- (void)setFrameSize:(NSSize)newSize {
+    [super setFrameSize:newSize];
+    if (!self.removeButton) return;
+    CGFloat size = 20.0;
+    self.removeButton.frame = NSMakeRect(newSize.width - size - 1.0, newSize.height - size - 1.0, size, size);
+}
+- (void)removePressed:(id)sender {
+    (void)sender;
+    if (self.onRemove) self.onRemove();
+}
+- (void)drawRect:(NSRect)dirtyRect {
+    (void)dirtyRect;
+    NSRect imageRect = NSInsetRect(self.bounds, 1.0, 1.0);
+    NSBezierPath *clip = [NSBezierPath bezierPathWithRoundedRect:imageRect xRadius:10.0 yRadius:10.0];
+    [NSGraphicsContext saveGraphicsState];
+    [clip addClip];
+    [WingWhite(1.0, 0.06) setFill];
+    NSRectFill(imageRect);
+    NSImage *image = self.draftImage.previewImage;
+    if (image) {
+        NSSize size = image.size;
+        if (size.width > 0.0 && size.height > 0.0) {
+            CGFloat scale = MAX(imageRect.size.width / size.width, imageRect.size.height / size.height);
+            NSSize drawSize = NSMakeSize(size.width * scale, size.height * scale);
+            NSRect drawRect = NSMakeRect(NSMidX(imageRect) - drawSize.width * 0.5,
+                                         NSMidY(imageRect) - drawSize.height * 0.5,
+                                         drawSize.width, drawSize.height);
+            [image drawInRect:drawRect
+                     fromRect:NSZeroRect
+                    operation:NSCompositingOperationSourceOver
+                     fraction:1.0
+               respectFlipped:YES
+                        hints:@{NSImageHintInterpolation: @(NSImageInterpolationHigh)}];
+        }
+    }
+    [NSGraphicsContext restoreGraphicsState];
+    [WingWhite(1.0, 0.16) setStroke];
+    clip.lineWidth = 1.0;
+    [clip stroke];
+}
+@end
+
 @interface WingComposerTextView : NSTextView
 @property (nonatomic, copy) void (^onEscape)(void);
+@property (nonatomic, copy) BOOL (^onPaste)(void);
 @end
 
 @implementation WingComposerTextView
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { (void)event; return YES; }
+- (void)paste:(id)sender {
+    if (self.onPaste && self.onPaste()) return;
+    [super paste:sender];
+}
 - (void)keyDown:(NSEvent *)event {
     if (event.keyCode == 53) {
         if (self.onEscape) {
@@ -2726,7 +3134,9 @@ static const CGFloat kWingComposerRightReserve = 50.0;
 @property (nonatomic, strong) NSColor *accentColor;
 @property (nonatomic, assign, getter=isFocused) BOOL focused;
 @property (nonatomic, copy) NSString *placeholderText;
+@property (nonatomic, copy) NSArray<WingDraftImage *> *draftImages;
 @property (nonatomic, copy) void (^onEscape)(void);
+@property (nonatomic, copy) void (^onRemoveImage)(NSUInteger index);
 - (CGFloat)preferredHeight;
 - (void)refreshLayout;
 @end
@@ -2735,6 +3145,7 @@ static const CGFloat kWingComposerRightReserve = 50.0;
 @property (nonatomic, strong) NSTextField *placeholderLabel;
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) WingComposerTextView *textView;
+@property (nonatomic, strong) NSMutableArray<WingImageThumbnailView *> *thumbnailViews;
 @end
 
 @implementation WingComposerBoxView
@@ -2743,6 +3154,8 @@ static const CGFloat kWingComposerRightReserve = 50.0;
     if (self) {
         _accentColor = WingRGBA(0.259, 0.522, 0.957, 1.0);
         _placeholderText = @"Message Wing…";
+        _draftImages = @[];
+        _thumbnailViews = [NSMutableArray array];
 
         _placeholderLabel = [[NSTextField alloc] initWithFrame:NSZeroRect];
         _placeholderLabel.editable = NO;
@@ -2835,6 +3248,28 @@ static const CGFloat kWingComposerRightReserve = 50.0;
     self.placeholderLabel.stringValue = _placeholderText;
     [self refreshLayout];
 }
+- (void)setDraftImages:(NSArray<WingDraftImage *> *)draftImages {
+    NSArray<WingDraftImage *> *value = draftImages ?: @[];
+    if (_draftImages == value || [_draftImages isEqualToArray:value]) return;
+    _draftImages = [value copy];
+    for (WingImageThumbnailView *view in self.thumbnailViews) {
+        [view removeFromSuperview];
+    }
+    [self.thumbnailViews removeAllObjects];
+    __weak typeof(self) weakSelf = self;
+    [value enumerateObjectsUsingBlock:^(WingDraftImage *image, NSUInteger index, BOOL *stop) {
+        (void)stop;
+        WingImageThumbnailView *thumbnail = [[WingImageThumbnailView alloc] initWithDraftImage:image];
+        thumbnail.onRemove = ^{
+            WingComposerBoxView *strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (strongSelf.onRemoveImage) strongSelf.onRemoveImage(index);
+        };
+        [self addSubview:thumbnail];
+        [self.thumbnailViews addObject:thumbnail];
+    }];
+    [self refreshLayout];
+}
 - (NSView *)hitTest:(NSPoint)point {
     NSView *hit = [super hitTest:point];
     if (hit == self.placeholderLabel) return self;
@@ -2853,10 +3288,28 @@ static const CGFloat kWingComposerRightReserve = 50.0;
     CGFloat height = self.bounds.size.height;
     if (width <= 2.0 || height <= 2.0) return;
 
+    CGFloat previewHeight = self.draftImages.count > 0 ? kWingComposerPreviewHeight : 0.0;
+    CGFloat textAreaHeight = MAX(10.0, height - 2.0 * kWingComposerPadY - previewHeight);
     NSRect scrollFrame = NSMakeRect(kWingComposerPadX, kWingComposerPadY,
                                     MAX(10.0, width - kWingComposerPadX - kWingComposerRightReserve),
-                                    MAX(10.0, height - 2.0 * kWingComposerPadY));
+                                    textAreaHeight);
     self.scrollView.frame = scrollFrame;
+
+    if (self.draftImages.count > 0) {
+        CGFloat thumbnailSize = kWingComposerThumbnailSize;
+        CGFloat gap = 8.0;
+        CGFloat previewY = height - kWingComposerPadY - previewHeight + round((previewHeight - thumbnailSize) * 0.5);
+        CGFloat x = kWingComposerPadX;
+        for (WingImageThumbnailView *thumbnail in self.thumbnailViews) {
+            thumbnail.hidden = NO;
+            thumbnail.frame = NSMakeRect(x, previewY, thumbnailSize, thumbnailSize);
+            x += thumbnailSize + gap;
+        }
+    } else {
+        for (WingImageThumbnailView *thumbnail in self.thumbnailViews) {
+            thumbnail.hidden = YES;
+        }
+    }
 
     NSTextView *textView = self.textView;
     NSLayoutManager *layoutManager = textView.layoutManager;
@@ -2888,7 +3341,8 @@ static const CGFloat kWingComposerRightReserve = 50.0;
 
     self.placeholderLabel.hidden = textView.string.length > 0;
     CGFloat placeholderHeight = 20.0;
-    self.placeholderLabel.frame = NSMakeRect(kWingComposerPadX, round((height - placeholderHeight) * 0.5),
+    self.placeholderLabel.frame = NSMakeRect(kWingComposerPadX,
+                                             kWingComposerPadY + round((textAreaHeight - placeholderHeight) * 0.5),
                                              MAX(10.0, width - kWingComposerPadX - kWingComposerRightReserve), placeholderHeight);
 
     if (needsScroller && self.window.firstResponder == textView) {
@@ -2897,15 +3351,20 @@ static const CGFloat kWingComposerRightReserve = 50.0;
     [self setNeedsDisplay:YES];
 }
 - (CGFloat)preferredHeight {
+    CGFloat previewHeight = self.draftImages.count > 0 ? kWingComposerPreviewHeight : 0.0;
     NSTextView *textView = self.textView;
     NSLayoutManager *layoutManager = textView.layoutManager;
     NSTextContainer *textContainer = textView.textContainer;
-    if (textView.string.length == 0) return kWingComposerMinHeight;
-    [layoutManager ensureLayoutForTextContainer:textContainer];
-    NSRect used = [layoutManager usedRectForTextContainer:textContainer];
-    CGFloat usedHeight = ceil(used.size.height + 2.0 * textView.textContainerInset.height);
-    CGFloat height = usedHeight + 2.0 * kWingComposerPadY;
-    return MIN(kWingComposerMaxHeight, MAX(kWingComposerMinHeight, height));
+    CGFloat textHeight;
+    if (textView.string.length == 0) {
+        textHeight = kWingComposerMinHeight;
+    } else {
+        [layoutManager ensureLayoutForTextContainer:textContainer];
+        NSRect used = [layoutManager usedRectForTextContainer:textContainer];
+        CGFloat usedHeight = ceil(used.size.height + 2.0 * textView.textContainerInset.height);
+        textHeight = MIN(kWingComposerMaxHeight, MAX(kWingComposerMinHeight, usedHeight + 2.0 * kWingComposerPadY));
+    }
+    return MIN(kWingComposerMaxTotalHeight, MAX(kWingComposerMinHeight, textHeight + previewHeight));
 }
 - (void)drawRect:(NSRect)dirtyRect {
     (void)dirtyRect;
@@ -3272,10 +3731,11 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     [webView reload];
 }
 - (void)updateReply {
-    BOOL math = [self.role isEqualToString:@"assistant"] &&
-        ([self.text containsString:@"\\("] || [self.text containsString:@"\\["] ||
+    BOOL richReply = [self.role isEqualToString:@"assistant"] &&
+        ([self.text rangeOfString:@"```[ \\t]*a2ui" options:NSRegularExpressionSearch].location != NSNotFound ||
+         [self.text containsString:@"\\("] || [self.text containsString:@"\\["] ||
          [self.text rangeOfString:@"\\$[^\\s$].*?\\$|\\$\\$" options:NSRegularExpressionSearch].location != NSNotFound);
-    if (!math) {
+    if (!richReply) {
         [self.reply removeFromSuperview];
         self.reply = nil;
         self.ready = NO;
@@ -3347,7 +3807,10 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         }];
     } else {
         NSFont *font = [NSFont systemFontOfSize:15.0 weight:NSFontWeightRegular];
-        _textField.attributedStringValue = WingMarkdownAttributedString(_text, font, WingBodyTextColor(), 5.0);
+        // Don't briefly display (or measure) the raw widget JSON while WebKit loads.
+        NSString *fallback = [_text rangeOfString:@"```[ \\t]*a2ui" options:NSRegularExpressionSearch].location != NSNotFound
+            ? @"Loading preview…" : _text;
+        _textField.attributedStringValue = WingMarkdownAttributedString(fallback, font, WingBodyTextColor(), 5.0);
     }
     [self updateReply];
     [self setNeedsDisplay:YES];
@@ -3746,10 +4209,12 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 @property (nonatomic, copy) NSString *localError;
 @property (nonatomic, strong) WingPendingSend *pendingSend;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *drafts;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableArray<WingDraftImage *> *> *draftImages;
 @property (nonatomic, copy) NSString *draftKey;
 @property (nonatomic, assign) BOOL statusRowVisible;
 @property (nonatomic, assign) CGFloat composerHeight;
 @property (nonatomic, assign) NSUInteger tokenCounter;
+@property (nonatomic, assign) NSUInteger imageCounter;
 @property (nonatomic, assign) NSInteger scrollGuard;
 @property (nonatomic, assign) CGFloat lastClipOriginY;
 @property (nonatomic, assign) BOOL collapseForce;
@@ -3766,6 +4231,13 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 @property (nonatomic, strong) NSTimer *spinnerTimer;
 @property (nonatomic, strong) NSTimer *ackTimer;
 @property (nonatomic, assign) CGFloat spinnerAngle;
+
+- (NSString *)imageProviderError;
+- (NSArray<WingDraftImage *> *)currentDraftImages;
+- (NSMutableArray<WingDraftImage *> *)mutableDraftImagesForCurrentChat;
+- (void)syncComposerImagesAndLayout;
+- (void)removeDraftImageAtIndex:(NSUInteger)index;
+- (BOOL)pasteImageFromPasteboard;
 @end
 
 @implementation WingPanelController
@@ -3791,6 +4263,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         _handleDragging = NO;
         _composerHeight = 48.0;
         _drafts = [NSMutableDictionary dictionary];
+        _draftImages = [NSMutableDictionary dictionary];
         _draftKey = @"";
         _statusRowVisible = NO;
         _stickToBottom = YES;
@@ -3801,6 +4274,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         _completionTransient = NO;
         _notchAvailable = NO;
         _tokenCounter = 0;
+        _imageCounter = 0;
         _scrollGuard = 0;
     }
     return self;
@@ -4025,6 +4499,16 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         WingPanelController *strongSelf = weakSelf;
         [strongSelf closeChatPanel];
     };
+    self.composerBox.textView.onPaste = ^BOOL{
+        WingPanelController *strongSelf = weakSelf;
+        if (!strongSelf) return NO;
+        return [strongSelf pasteImageFromPasteboard];
+    };
+    self.composerBox.onRemoveImage = ^(NSUInteger index) {
+        WingPanelController *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf removeDraftImageAtIndex:index];
+    };
     [root addSubview:self.composerBox];
 
     self.statusLabel = WingMakeLabel([NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium], WingMutedTextColor());
@@ -4067,6 +4551,11 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     panel.onShowChats = ^{
         WingPanelController *strongSelf = weakSelf;
         [strongSelf toggleChatsSwitcher];
+    };
+    panel.onPasteImage = ^BOOL{
+        WingPanelController *strongSelf = weakSelf;
+        if (!strongSelf) return NO;
+        return [strongSelf pasteImageFromPasteboard];
     };
     panel.onKeyDown = ^BOOL(NSEvent *event) {
         WingPanelController *strongSelf = weakSelf;
@@ -4205,7 +4694,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         const CGFloat statusHeight = 16.0;
         const CGFloat statusGap = 6.0;
         const CGFloat scrollGap = 10.0;
-        CGFloat composerHeight = MIN(kWingComposerMaxHeight, MAX(kWingComposerMinHeight, self.composerHeight));
+        CGFloat composerHeight = MIN(kWingComposerMaxTotalHeight, MAX(kWingComposerMinHeight, self.composerHeight));
         CGFloat headerLineY = height - headerHeight;
         CGFloat composerY = bottomPad;
         CGFloat composerTop = composerY + composerHeight;
@@ -4451,6 +4940,10 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     self.subtitleLabel.toolTip = status;
 }
 
+- (NSString *)imageProviderError {
+    return WingImageProviderError(self.snapshot.provider);
+}
+
 - (void)refreshComposerUI {
     NSString *placeholder = self.snapshot.blocked.length > 0 ? @"Draft a message…" : @"Message Wing…";
     self.composerBox.placeholderText = placeholder;
@@ -4465,9 +4958,20 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     if (self.pendingSend) return NO;
     if (self.snapshot.busy) return NO;
     if (self.snapshot.blocked.length > 0) return NO;
+    NSArray<WingDraftImage *> *images = [self currentDraftImages];
+    if (images.count > 0) {
+        if ([self imageProviderError].length > 0) return NO;
+        if (images.count > kWingMaxDraftImages) return NO;
+        NSUInteger total = 0;
+        for (WingDraftImage *image in images) {
+            if (image.byteLength == 0 || image.byteLength > kWingMaxImageBytes) return NO;
+            total += image.byteLength;
+        }
+        if (total > kWingMaxTotalImageBytes) return NO;
+    }
     NSString *text = self.composerBox.textView.string ?: @"";
     NSString *trimmed = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    return trimmed.length > 0;
+    return trimmed.length > 0 || images.count > 0;
 }
 
 - (void)refreshSendButton {
@@ -4479,7 +4983,12 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     } else {
         self.sendButton.style = WingActionButtonStyleSend;
         self.sendButton.enabled = [self canSendNow];
-        self.sendButton.toolTip = self.snapshot.blocked.length > 0 ? self.snapshot.blocked : @"Send message";
+        NSString *tooltip = self.snapshot.blocked.length > 0 ? self.snapshot.blocked : @"Send message";
+        if (self.snapshot.blocked.length == 0 && [self currentDraftImages].count > 0) {
+            NSString *providerError = [self imageProviderError];
+            if (providerError.length > 0) tooltip = providerError;
+        }
+        self.sendButton.toolTip = tooltip;
         [self.sendButton setAccessibilityLabel:@"Send message"];
     }
     self.sendButton.inkColor = WingInkForAccent(self.accentColor);
@@ -4491,6 +5000,9 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     NSColor *color = WingMutedTextColor();
     if (self.localError.length > 0) {
         text = self.localError;
+        color = WingNoticeTextColor();
+    } else if ([self currentDraftImages].count > 0 && [self imageProviderError].length > 0) {
+        text = [self imageProviderError];
         color = WingNoticeTextColor();
     } else if (self.snapshot.blocked.length > 0) {
         text = self.snapshot.blocked;
@@ -4605,6 +5117,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     } else {
         [self.drafts removeObjectForKey:key];
     }
+    NSArray<WingDraftImage *> *images = self.draftImages[key];
+    if (images.count == 0) [self.draftImages removeObjectForKey:key];
 }
 
 - (void)activateDraftForChat:(NSString *)chatId {
@@ -4613,7 +5127,100 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     [self saveCurrentDraft];
     self.draftKey = key;
     NSString *draft = self.drafts[key] ?: @"";
+    NSArray<WingDraftImage *> *images = self.draftImages[key] ?: @[];
+    [self.composerBox setDraftImages:images];
     [self setComposerText:draft];
+}
+
+- (NSArray<WingDraftImage *> *)currentDraftImages {
+    NSArray<WingDraftImage *> *images = self.draftImages[self.draftKey ?: @""];
+    return images ?: @[];
+}
+
+- (NSMutableArray<WingDraftImage *> *)mutableDraftImagesForCurrentChat {
+    NSString *key = self.draftKey ?: @"";
+    NSMutableArray<WingDraftImage *> *images = self.draftImages[key];
+    if (!images) {
+        images = [NSMutableArray array];
+        self.draftImages[key] = images;
+    }
+    return images;
+}
+
+- (void)syncComposerImagesAndLayout {
+    NSArray<WingDraftImage *> *images = [self currentDraftImages];
+    [self.composerBox setDraftImages:images];
+    CGFloat preferred = [self.composerBox preferredHeight];
+    BOOL resized = fabs(preferred - self.composerHeight) > 0.25;
+    self.composerHeight = preferred;
+    [self.composerBox refreshLayout];
+    if (self.built && !self.buildingChat) {
+        [self layoutChatContent];
+        if (resized) [self refreshTranscriptForceStick:NO];
+    }
+    [self refreshComposerUI];
+}
+
+- (void)removeDraftImageAtIndex:(NSUInteger)index {
+    NSString *key = self.draftKey ?: @"";
+    NSMutableArray<WingDraftImage *> *images = self.draftImages[key];
+    if (!images || index >= images.count) return;
+    [images removeObjectAtIndex:index];
+    if (images.count == 0) [self.draftImages removeObjectForKey:key];
+    if (self.localError.length > 0) self.localError = @"";
+    [self syncComposerImagesAndLayout];
+    if (self.chatVisible) {
+        [self.chatPanel makeFirstResponder:self.composerBox.textView];
+        [self.composerBox setFocused:YES];
+    }
+}
+
+- (BOOL)pasteImageFromPasteboard {
+    if (self.chatsSwitcherVisible) return NO;
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    if (!WingPasteboardHasImage(pasteboard)) return NO;
+    NSString *providerError = [self imageProviderError];
+    if (providerError.length > 0) {
+        self.localError = providerError;
+        [self refreshComposerUI];
+        return YES;
+    }
+    NSArray<WingDraftImage *> *current = [self currentDraftImages];
+    if (current.count >= kWingMaxDraftImages) {
+        self.localError = @"Attach at most 4 images per message.";
+        [self refreshComposerUI];
+        return YES;
+    }
+    self.imageCounter += 1;
+    NSString *prefix = [NSString stringWithFormat:@"pasted-image-%lu", (unsigned long)self.imageCounter];
+    NSString *error = nil;
+    WingDraftImage *image = WingReadClipboardImage(pasteboard, prefix, &error);
+    if (!image) {
+        self.localError = error.length > 0 ? error : @"That image couldn't be read.";
+        [self refreshComposerUI];
+        return YES;
+    }
+    if (image.byteLength == 0 || image.byteLength > kWingMaxImageBytes) {
+        self.localError = @"Use PNG or JPEG images up to 5 MiB each.";
+        [self refreshComposerUI];
+        return YES;
+    }
+    NSUInteger total = 0;
+    for (WingDraftImage *item in current) total += item.byteLength;
+    if (total + image.byteLength > kWingMaxTotalImageBytes) {
+        self.localError = @"Attachments must total at most 32 MiB per message.";
+        [self refreshComposerUI];
+        return YES;
+    }
+    NSMutableArray<WingDraftImage *> *images = [self mutableDraftImagesForCurrentChat];
+    [images addObject:image];
+    self.localError = @"";
+    [self syncComposerImagesAndLayout];
+    if (self.chatVisible) {
+        [self.chatPanel makeFirstResponder:self.composerBox.textView];
+        [self.composerBox setFocused:YES];
+    }
+    return YES;
 }
 
 #pragma mark Transcript and scrolling
@@ -4945,33 +5552,78 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     if (self.snapshot.busy || self.snapshot.blocked.length > 0) return;
     NSString *raw = self.composerBox.textView.string ?: @"";
     NSString *trimmed = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (trimmed.length == 0) return;
+    NSArray<WingDraftImage *> *images = [[self currentDraftImages] copy];
+    if (trimmed.length == 0 && images.count == 0) return;
+    if (images.count > 0) {
+        NSString *providerError = [self imageProviderError];
+        if (providerError.length > 0) {
+            self.localError = providerError;
+            [self refreshComposerUI];
+            return;
+        }
+        if (images.count > kWingMaxDraftImages) {
+            self.localError = @"Attach at most 4 images per message.";
+            [self refreshComposerUI];
+            return;
+        }
+        NSUInteger total = 0;
+        for (WingDraftImage *image in images) {
+            if (image.byteLength == 0 || image.byteLength > kWingMaxImageBytes) {
+                self.localError = @"Use PNG or JPEG images up to 5 MiB each.";
+                [self refreshComposerUI];
+                return;
+            }
+            total += image.byteLength;
+        }
+        if (total > kWingMaxTotalImageBytes) {
+            self.localError = @"Attachments must total at most 32 MiB per message.";
+            [self refreshComposerUI];
+            return;
+        }
+    }
 
     WingPendingSend *pending = [[WingPendingSend alloc] init];
     pending.token = [self nextActionToken];
     pending.text = trimmed;
     pending.originalText = raw;
     pending.active = self.snapshot.active ?: @"";
+    pending.images = images;
     pending.createdAt = [NSDate timeIntervalSinceReferenceDate];
 
     self.localError = @"";
     self.stopRequested = NO;
     self.pendingSend = pending;
     self.composerBox.textView.string = @"";
+    NSString *draftKey = self.draftKey ?: @"";
+    [self.drafts removeObjectForKey:draftKey];
+    [self.draftImages removeObjectForKey:draftKey];
+    [self.composerBox setDraftImages:@[]];
     self.composerHeight = kWingComposerMinHeight;
     [self.composerBox refreshLayout];
-    [self.drafts removeObjectForKey:(self.draftKey ?: @"")];
     self.stickToBottom = YES;
 
     [self cancelAckTimer];
-    self.ackTimer = [self scheduleTimerWithInterval:3.0 selector:@selector(ackTimeoutFired) repeats:NO];
+    NSTimeInterval ackTimeout = images.count > 0 ? 30.0 : 3.0;
+    self.ackTimer = [self scheduleTimerWithInterval:ackTimeout selector:@selector(ackTimeoutFired) repeats:NO];
 
-    [self emitAction:@{
+    NSMutableDictionary *action = [NSMutableDictionary dictionaryWithDictionary:@{
         @"type": @"send",
         @"active": pending.active,
         @"text": pending.text,
         @"token": pending.token
     }];
+    if (images.count > 0) {
+        NSMutableArray *payload = [NSMutableArray arrayWithCapacity:images.count];
+        for (WingDraftImage *image in images) {
+            [payload addObject:@{
+                @"name": image.name ?: @"image.png",
+                @"mime": image.mime ?: @"image/png",
+                @"base64": [image.data base64EncodedStringWithOptions:0] ?: @""
+            }];
+        }
+        action[@"images"] = payload;
+    }
+    [self emitAction:action];
 
     [self layoutChatContent];
     [self refreshComposerUI];
@@ -5068,12 +5720,23 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
     NSString *restored = pending.originalText ?: pending.text ?: @"";
     NSString *pendingKey = pending.active.length > 0 ? pending.active : @"";
+    NSArray<WingDraftImage *> *pendingImages = pending.images ?: @[];
     if ([pendingKey isEqualToString:(self.draftKey ?: @"")]) {
         NSString *current = self.composerBox.textView.string ?: @"";
         if (current.length == 0) {
             [self setComposerText:restored];
         } else if (![current isEqualToString:restored]) {
             [self setComposerText:[restored stringByAppendingFormat:@"\n%@", current]];
+        }
+        if (pendingImages.count > 0) {
+            NSArray<WingDraftImage *> *currentImages = [self currentDraftImages];
+            NSArray<WingDraftImage *> *mergedImages = WingMergeDraftImages(pendingImages, currentImages);
+            if (mergedImages.count > 0) {
+                self.draftImages[pendingKey] = [mergedImages mutableCopy];
+            } else {
+                [self.draftImages removeObjectForKey:pendingKey];
+            }
+            [self.composerBox setDraftImages:mergedImages];
         }
         [self.composerBox refreshLayout];
         self.composerHeight = [self.composerBox preferredHeight];
@@ -5085,6 +5748,15 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
             merged = [restored stringByAppendingFormat:@"\n%@", existing];
         }
         if (merged.length > 0) self.drafts[pendingKey] = [merged copy];
+        if (pendingImages.count > 0) {
+            NSArray<WingDraftImage *> *existingImages = self.draftImages[pendingKey] ?: @[];
+            NSArray<WingDraftImage *> *mergedImages = WingMergeDraftImages(pendingImages, existingImages);
+            if (mergedImages.count > 0) {
+                self.draftImages[pendingKey] = [mergedImages mutableCopy];
+            } else {
+                [self.draftImages removeObjectForKey:pendingKey];
+            }
+        }
     }
 }
 
@@ -5192,6 +5864,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     BOOL dockSideChanged = first || ![old.dockSide isEqualToString:next.dockSide];
     // Decide whether the transcript should stick to the newest message.
     BOOL activeChanged = !first && ![old.active isEqualToString:next.active];
+    BOOL providerChanged = !first && ![old.provider isEqualToString:next.provider];
     BOOL forceStick = first || activeChanged || (!old.busy && next.busy);
     if (!forceStick && next.messages.count > old.messages.count) {
         WingChatMessage *appended = next.messages.lastObject;
@@ -5205,6 +5878,12 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         self.localError = @"";
         self.stopRequested = NO;
     }
+    if (providerChanged) {
+        NSString *oldProviderError = WingImageProviderError(old.provider);
+        if (oldProviderError.length > 0 && [self.localError isEqualToString:oldProviderError]) {
+            self.localError = @"";
+        }
+    }
     if (first || activeChanged) {
         [self activateDraftForChat:next.active];
     }
@@ -5217,8 +5896,12 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         WingPendingSend *pending = self.pendingSend;
         if (next.ack.length > 0 && [next.ack isEqualToString:pending.token]) {
             [self cancelAckTimer];
-            self.pendingSend = nil;
-            self.localError = @"";
+            if (next.imageError.length > 0) {
+                [self failPendingSendWithMessage:next.imageError];
+            } else {
+                self.pendingSend = nil;
+                self.localError = @"";
+            }
         } else if (![next.active isEqualToString:pending.active]) {
             [self failPendingSendWithMessage:@"That message wasn't sent because the chat changed."];
         }

@@ -62,10 +62,11 @@ export type DesktopSnapshot = {
   completion: number;
   accent: string;
   ack: string;
+  imageError?: string;
 };
 
 export type DesktopAction =
-  | { type: "send"; active: string; text: string; token: string }
+  | { type: "send"; active: string; text: string; token: string; images?: { name: string; mime: string; base64: string }[] }
   | { type: "stop"; active: string }
   | { type: "switch"; id: string }
   | { type: "new" }
@@ -73,6 +74,9 @@ export type DesktopAction =
 
 export const maxDesktopMessages = 24;
 export const maxDesktopMessageChars = 4000;
+// One complete widget may need the full 32,768-character surface body plus
+// regular Markdown around it. Other messages stay at the smaller limit.
+export const maxDesktopWidgetMessageChars = maxDesktopMessageChars + 32_768 + 128;
 export const maxDesktopTranscriptChars = 24000;
 
 function clip(text: string, limit: number) {
@@ -84,15 +88,18 @@ function clip(text: string, limit: number) {
 }
 
 export function desktopHistory(messages: readonly DesktopMessage[]): DesktopMessage[] {
-  return messages.slice(-maxDesktopMessages).map(({ role, text }) => ({
-    role, text: clip(role === "assistant" ? edgeReply(text, false) : text, maxDesktopMessageChars),
-  }));
+  return messages.slice(-maxDesktopMessages).map(({ role, text }) => {
+    if (role !== "assistant") return { role, text: clip(text, maxDesktopMessageChars) };
+    const snapshot = edgeReply(text, false, maxDesktopWidgetMessageChars);
+    const limit = snapshot.widget ? maxDesktopWidgetMessageChars : maxDesktopMessageChars;
+    return { role, text: clip(snapshot.text, limit) };
+  });
 }
 
 /** Keep the snapshot payload small enough for the native panel's IPC. */
 export function buildDesktopTranscript(messages: readonly DesktopMessage[], liveText: string): DesktopMessage[] {
   const bounded = messages.slice();
-  const live = edgeReply(liveText.trim(), true);
+  const live = edgeReply(liveText.trim(), true).text;
   if (live) {
     const last = bounded[bounded.length - 1];
     const alreadySaved = last?.role === "assistant" && (last.text.endsWith(live) || last.text === clip(live, maxDesktopMessageChars));

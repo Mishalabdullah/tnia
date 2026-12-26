@@ -16,6 +16,7 @@ type Snapshot = {
   completion: number;
   accent: string;
   ack: string;
+  imageError?: string;
 };
 
 type TestWindow = Window & {
@@ -141,7 +142,9 @@ async function openDesktop(page: Page, options: { connected?: boolean; workspace
             const manifest = JSON.parse(new TextDecoder().decode(new Uint8Array(args, 4, length)));
             const id = (++attachmentId).toString(16).padStart(32, "0");
             return {
-              id, name: manifest.name, kind: "document", mediaType: "text/plain",
+              id, name: manifest.name, ...(["png", "jpeg"].includes(manifest.format)
+                ? { kind: "image", mediaType: `image/${manifest.format}` }
+                : { kind: "document", mediaType: "text/plain" }),
               byteLength: args.byteLength, textChars: Array.from(manifest.text).length, warnings: manifest.warnings,
             };
           }
@@ -270,6 +273,46 @@ test("publishes a complete bounded snapshot and coalesces live text while the ma
     { role: "user", text: "Hidden run" },
     { role: "assistant", text: "Final answer" },
   ]);
+});
+
+test("Edge chat imports pasted images without consuming the main draft", async ({ page }) => {
+  await openDesktop(page);
+  await waitForSnapshot(page, (item) => item.active === "chat-a" && !item.blocked);
+  const editor = page.getByRole("textbox", { name: "Message" });
+  await editor.fill("Unsent draft");
+  const image = { name: "Paste.png", mime: "image/png",
+    base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aC7sAAAAASUVORK5CYII=" };
+  const action = { type: "send", active: "chat-a", text: "" };
+  await dispatch(page, { ...action, token: "bad", images: [{ ...image, mime: "text/plain" }] });
+  await waitForSnapshot(page, (item) => item.ack === "bad" && Boolean(item.imageError));
+  expect(await runCount(page)).toBe(0);
+  await dispatch(page, { ...action, token: "good", images: [image] });
+  const snapshot = await waitForSnapshot(page, (item) => item.ack === "good" && item.busy);
+  expect(snapshot.imageError).toBeUndefined();
+  expect(snapshot.messages.at(-1)?.text).toContain("Paste.png");
+  expect(JSON.stringify(snapshot)).not.toContain(image.base64);
+  await expect.poll(() => runCount(page)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as TestWindow).__runs[0])).toMatchObject({
+    imageConsent: true, attachmentIds: ["1".padStart(32, "0")],
+  });
+  await expect(editor).toHaveValue("Unsent draft");
+});
+
+test("an image import cannot follow the user into another Edge chat", async ({ page }) => {
+  await openDesktop(page);
+  await waitForSnapshot(page, (item) => item.active === "chat-a" && !item.blocked);
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow & { __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> } };
+    const original = w.__TAURI_INTERNALS__.invoke;
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+      if (cmd === "store_attachment") w.__dispatchDesktopAction({ type: "switch", id: "chat-b" });
+      return original(cmd, args);
+    };
+  });
+  await dispatch(page, { type: "send", active: "chat-a", text: "private", token: "stale-image",
+    images: [{ name: "screen.png", mime: "image/png", base64: "iVBORw0KGgo=" }] });
+  await waitForSnapshot(page, (item) => item.active === "chat-b" && item.ack === "stale-image" && !!item.imageError);
+  expect(await runCount(page)).toBe(0);
 });
 
 test("panel sends protect drafts and attachments, reject stale chats, and create chats without consuming new-chat drafts", async ({ page }) => {
@@ -487,7 +530,7 @@ test("the switcher distinguishes duplicate titles by project and subproject", as
   expect(selected.messages).toEqual([{ role: "user", text: "Design brief" }]);
 });
 
-test("edge replies summarize charts and preserve regular code during and after streaming", async ({ page }) => {
+test("edge replies preserve complete widgets and regular code during and after streaming", async ({ page }) => {
   await openDesktop(page);
   await waitForSnapshot(page, s => s.active === "chat-a" && !s.blocked);
   await dispatch(page, { type: "send", active: "chat-a", text: "Compare fruit", token: "fruit" });
@@ -509,7 +552,7 @@ test("edge replies summarize charts and preserve regular code during and after s
     sessionId: null, text, notice: null, memoryChanged: false,
   }), text);
   const result = await waitForSnapshot(page, s => s.completion === 1);
-  expect(result.messages.at(-1)?.text).toBe('Apple leads.\n**Fruit**\nApple: 10 · Banana: 8\nExample:\n```json\n{"keep":true}\n```');
+  expect(result.messages.at(-1)?.text).toBe(text);
   await expect(page.locator(".a2ui-chart")).toBeVisible();
 });
 
@@ -590,4 +633,124 @@ test("invalid stored edge chat side falls back to right", async ({ page }) => {
   await openDesktop(page);
   await waitForSnapshot(page, (item) => item.active === "chat-a" && item.blocked === "");
   expect((await latest(page)).dockSide).toBe("right");
+});
+
+test("edge snapshots preserve complete widgets, bound streams, and summarize artifacts", async ({ page }) => {
+  const bigSurface = JSON.stringify([
+    { version: "1.0", createSurface: { surfaceId: "big", catalogId: "urn:tnia:a2ui:chat:1" } },
+    { version: "1.0", updateComponents: { surfaceId: "big", components: [
+      { id: "root", component: "BarChart", title: `Big chart ${"x".repeat(5000)}`, points: [
+        { label: "A", value: 1 },
+      ] },
+    ] } },
+  ]);
+  const bigWidget = `Intro\n\`\`\`a2ui\n${bigSurface}\n\`\`\`\nOutro`;
+  expect(bigWidget.length).toBeGreaterThan(4000);
+  const artifact = JSON.stringify({
+    version: 1, kind: "html", title: "Launch page", source: `<p>${"a".repeat(6000)}</p>`,
+  });
+  const streamed = `\`\`\`a2ui\n{"pad":"${"y".repeat(6000)}`;
+  const invalid = `\`\`\`a2ui\n{"bad":"${"z".repeat(6000)}"}\n\`\`\``;
+  await openDesktop(page, { workspace: {
+    folders: [], drafts: {}, paths: {},
+    connections: { codex: { model: null, models: [{ id: "test", name: "Test model" }] } },
+    defaultProvider: "codex",
+    view: {
+      chatId: "chat-a", folderId: null, collapsedFolders: [], provider: "codex",
+      sidebar: true, accent: "blue", theme: "dark", autoMemory: true, responseStyle: "default",
+    },
+    chats: [{
+      id: "chat-a", title: "Bounded widgets", folderId: null, workingDirectory: null, provider: "codex",
+      model: null, sessionId: null,
+      messages: [
+        { role: "user", text: "Show a big chart" },
+        { role: "assistant", text: bigWidget },
+        { role: "user", text: "Make a site" },
+        { role: "assistant", text: `Before\n\`\`\`tnia-artifact\n${artifact}\n\`\`\`\nAfter` },
+        { role: "user", text: "Long plain" },
+        { role: "assistant", text: "z".repeat(9000) },
+        { role: "user", text: "Incomplete" },
+        { role: "assistant", text: streamed },
+        { role: "user", text: "Invalid" },
+        { role: "assistant", text: invalid },
+      ],
+    }],
+  } });
+  const snapshot = await waitForSnapshot(page, (item) => item.active === "chat-a" && item.blocked === "");
+  const assistants = snapshot.messages.filter((message) => message.role === "assistant").map((message) => message.text);
+  expect(assistants).toContain(bigWidget);
+  expect(assistants.find((text) => text.startsWith("Before\n"))).toBe("Before\n**Launch page** · Open in Wing\nAfter");
+  expect(assistants.join("\n")).not.toContain("aaaa");
+  expect(assistants.find((text) => text.startsWith("zzz"))?.length).toBe(4000);
+  expect(assistants.find((text) => text.startsWith("```a2ui\n{\"pad\""))?.length).toBe(4000);
+  expect(assistants.at(-1)).toBe("Preview unavailable.");
+  expect(snapshot.messages.reduce((total, message) => total + message.text.length, 0)).toBeLessThanOrEqual(24000);
+});
+
+test("edge panel renders actual A2UI charts, sliders, streaming states, and artifacts", async ({ page }) => {
+  await page.goto("about:blank");
+  await page.evaluate(() => {
+    const testWindow = window as unknown as {
+      __heights: number[];
+      __actions: unknown[];
+      webkit: unknown;
+    };
+    testWindow.__heights = [];
+    testWindow.__actions = [];
+    testWindow.webkit = { messageHandlers: {
+      replyHeight: { postMessage(height: number) { testWindow.__heights.push(height); } },
+      wingAction: { postMessage(action: unknown) { testWindow.__actions.push(action); } },
+    } };
+  });
+  await page.addStyleTag({ path: "src-tauri/panel/panel.css" });
+  await page.addScriptTag({ path: "src-tauri/panel/panel.js" });
+
+  const surface = JSON.stringify([
+    { version: "1.0", createSurface: { surfaceId: "fruit", catalogId: "urn:tnia:a2ui:chat:1", dataModel: { budget: 10000 } } },
+    { version: "1.0", updateComponents: { surfaceId: "fruit", components: [
+      { id: "root", component: "Column", children: ["bars", "budget", "result"] },
+      { id: "bars", component: "BarChart", title: "Monthly costs", points: [
+        { label: "Rent", value: 2400 }, { label: "Food", value: 650 }, { label: "Travel", value: 12500 },
+      ] },
+      { id: "budget", component: "Slider", label: "Budget", min: 0, max: 20000, step: 500, value: { "@path": "/budget" } },
+      { id: "result", component: "Text", text: { "@call": "formatNumber", args: {
+        value: { "@path": "/budget" }, label: "Budget",
+      } } },
+    ] } },
+  ]);
+  const message = `Costs:\n\`\`\`a2ui\n${surface}\n\`\`\``;
+  await page.evaluate((text) => {
+    (window as unknown as { renderReply(text: string, streaming: boolean): void }).renderReply(text, false);
+  }, message);
+  await expect(page.locator(".a2ui-surface")).toBeVisible();
+  await expect(page.locator(".a2ui-chart")).toBeVisible();
+  await expect(page.getByText("12,500", { exact: true })).toBeVisible();
+  await expect(page.getByText("Budget: 10,000", { exact: true })).toBeVisible();
+  await page.getByRole("slider", { name: "Budget" }).press("ArrowRight");
+  await expect(page.getByText("Budget: 10,500", { exact: true })).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => {
+    const heights = (window as unknown as { __heights: number[] }).__heights;
+    return heights.some((height) => height > 0);
+  })).toBe(true);
+
+  await page.evaluate((text) => {
+    (window as unknown as { renderReply(text: string, streaming: boolean): void }).renderReply(text, true);
+  }, `Drafting.\n\`\`\`a2ui\n${surface}`);
+  await expect(page.locator(".a2ui-pending")).toContainText("Preparing interactive preview…");
+  await expect(page.locator(".a2ui-chart")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("createSurface");
+  await page.evaluate((text) => {
+    (window as unknown as { renderReply(text: string, streaming: boolean): void }).renderReply(text, false);
+  }, message);
+  await expect(page.locator(".a2ui-chart")).toBeVisible();
+
+  const offer = JSON.stringify({ version: 1, kind: "html", title: "Reading room", source: "<h1>Hello</h1>" });
+  await page.evaluate((text) => {
+    (window as unknown as { renderReply(text: string, streaming: boolean): void }).renderReply(text, false);
+  }, `Here it is.\n\`\`\`tnia-artifact\n${offer}\n\`\`\``);
+  const card = page.getByRole("button", { name: /Reading room/ });
+  await expect(card).toContainText("Open HTML artifact");
+  await card.click();
+  expect(await page.evaluate(() => (window as unknown as { __actions: unknown[] }).__actions)).toEqual([{ type: "open" }]);
+  await expect(page.locator("body")).not.toContainText("<h1>Hello</h1>");
 });

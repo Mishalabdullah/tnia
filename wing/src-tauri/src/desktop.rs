@@ -25,6 +25,8 @@ pub(crate) struct Snapshot {
     completion: u64,
     accent: String,
     ack: String,
+    #[serde(rename = "imageError", skip_serializing_if = "Option::is_none")]
+    image_error: Option<String>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]

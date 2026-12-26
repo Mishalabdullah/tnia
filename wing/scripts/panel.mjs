@@ -7,6 +7,6 @@ await build({
   plugins: [solid()],
   build: {
     outDir: "src-tauri/panel",
-    lib: { name: "WingPanel", entry: "src/panel.ts", formats: ["iife"], fileName: () => "panel.js", cssFileName: "panel" },
+    lib: { name: "WingPanel", entry: "src/panel.tsx", formats: ["iife"], fileName: () => "panel.js", cssFileName: "panel" },
   },
 });
