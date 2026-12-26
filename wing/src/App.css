@@ -1420,7 +1420,7 @@ kbd {
   display: block;
   width: 100%;
   min-height: 46px;
-  max-height: 180px;
+  max-height: 25vh;
   padding: 2px 4px 2px 0;
   overflow-y: auto;
   border: 0;

@@ -215,6 +215,9 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
                                 | NSWindowCollectionBehaviorFullScreenAuxiliary
                                 | NSWindowCollectionBehaviorStationary
                                 | NSWindowCollectionBehaviorIgnoresCycle);
+    if (@available(macOS 13.0, *)) {
+        panel.collectionBehavior |= NSWindowCollectionBehaviorCanJoinAllApplications;
+    }
     if (@available(macOS 10.14, *)) {
         panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
@@ -4183,7 +4186,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         [self.handlePanel orderOut:nil];
     }
     if (self.chatVisible) {
-        [self.chatPanel orderFrontRegardless];
+        [self presentChatOnHandleSpace];
     }
 }
 
@@ -4559,7 +4562,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         [self.switcherView presentWithChats:self.snapshot.chats active:self.snapshot.active accent:self.accentColor];
         [self layoutChatContent];
         [self applyChatModeVisibility];
-        [self.chatPanel makeKeyAndOrderFront:nil];
+        [self presentChatOnHandleSpace];
+        [self.chatPanel makeKeyWindow];
         [self.switcherView focusSearch];
         [self updateHandleAppearance];
         return;
@@ -4785,14 +4789,33 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 
 - (void)scheduleHoverOpen {
-    if (self.hoverTimer || self.chatVisible || !self.snapshot.dock || self.handleDragging) return;
+    if (self.hoverTimer || !self.snapshot.dock || self.handleDragging) return;
+    if (self.chatVisible && self.chatPanel.isVisible && self.chatPanel.isOnActiveSpace) return;
     self.hoverTimer = [self scheduleTimerWithInterval:0.12 selector:@selector(hoverTimerFired) repeats:NO];
 }
 
 - (void)hoverTimerFired {
     self.hoverTimer = nil;
-    if (!self.snapshot.dock || self.chatVisible || self.handleDragging) return;
-    [self openChatPanelWithFocus:NO];
+    if (!self.snapshot.dock || self.handleDragging) return;
+    if (self.chatVisible) {
+        [self presentChatOnHandleSpace];
+    } else {
+        [self openChatPanelWithFocus:NO];
+    }
+}
+
+// Keep the popup in the visible handle's window group. An independently
+// ordered window can be "visible" on a different desktop.
+- (void)presentChatOnHandleSpace {
+    if (!self.chatVisible || !self.snapshot.dock) return;
+    if (self.chatPanel.parentWindow != self.handlePanel ||
+        (self.handlePanel.isOnActiveSpace && !self.chatPanel.isOnActiveSpace)) {
+        [self.chatPanel.parentWindow removeChildWindow:self.chatPanel];
+        if (self.chatPanel.isVisible) [self.chatPanel orderOut:nil];
+        [self.handlePanel addChildWindow:self.chatPanel ordered:NSWindowAbove];
+        [self layoutDockPanelsForce:NO];
+    }
+    [self.chatPanel orderFrontRegardless];
 }
 
 - (void)openChatPanelWithFocus:(BOOL)focus {
@@ -4802,8 +4825,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     BOOL wasVisible = self.chatVisible;
     self.chatVisible = YES;
     self.stickToBottom = YES;
-    // Wing can be inactive even when its nonactivating panel receives a click.
-    [self.chatPanel orderFrontRegardless];
+    [self presentChatOnHandleSpace];
     if (focus) {
         [self.chatPanel makeKeyWindow];
         [self.chatPanel makeFirstResponder:self.composerBox.textView];
@@ -4823,7 +4845,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         return;
     }
     [self cancelCollapseTimer];
-    [self.chatPanel orderFrontRegardless];
+    [self presentChatOnHandleSpace];
     [self.chatPanel makeKeyWindow];
     if (self.chatsSwitcherVisible) {
         [self.composerBox setFocused:NO];
@@ -4842,6 +4864,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     self.pinned = NO;
     self.stickToBottom = YES;
     [self.composerBox setFocused:NO];
+    [self.chatPanel.parentWindow removeChildWindow:self.chatPanel];
     [self.chatPanel orderOut:nil];
     self.jumpButton.hidden = YES;
     [self refreshPinButton];
@@ -4865,7 +4888,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     if (self.handleDragging) return;
     if (inside) {
         [self cancelCollapseTimer];
-        if (!self.chatVisible) [self scheduleHoverOpen];
+        [self scheduleHoverOpen];
     } else {
         [self cancelHoverTimer];
         [self scheduleCollapseIfNeeded];
@@ -5238,7 +5261,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     [self updateHandleAppearance];
 
     if (self.chatVisible && !self.chatPanel.isVisible) {
-        [self.chatPanel orderFrontRegardless];
+        [self presentChatOnHandleSpace];
     }
 }
 

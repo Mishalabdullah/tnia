@@ -118,6 +118,7 @@ function App() {
   let switcherTrigger: HTMLElement | undefined;
   let switcherPicked = false;
   let editor!: HTMLTextAreaElement;
+  let composerResizeQueued = false;
   let attachmentPicker!: HTMLInputElement;
   let stopButton: HTMLButtonElement | undefined;
   let sidebarToggle: HTMLButtonElement | undefined;
@@ -218,6 +219,14 @@ function App() {
   createEffect(() => { applyAppearance(accent(), themeMode(), systemLight()); });
   createEffect(() => { writeLocalAppearance(accent(), themeMode()); });
   createEffect(() => { writeLocalDesktopSettings(desktopSettings()); });
+  createEffect(() => {
+    activeChat();
+    draftFolder();
+    draft();
+    sidebar();
+    documentWidth();
+    scheduleComposerResize();
+  });
 
   const runningChatIds = createMemo(() => Object.keys(running()).join("\0"));
   const desktopChats = createMemo(() => {
@@ -407,6 +416,16 @@ function App() {
     };
     window.addEventListener("beforeunload", protectUnbackedDraft);
     window.addEventListener("keydown", handleGlobalKeyDown);
+    window.addEventListener("resize", resizeComposer);
+    let composerWidth = editor.clientWidth;
+    const composerObserver = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => {
+      const width = editor.clientWidth;
+      if (width === composerWidth) return;
+      composerWidth = width;
+      resizeComposer();
+    });
+    composerObserver?.observe(editor);
+    resizeComposer();
     let disposed = false;
     let stopDesktopActions: (() => void) | undefined;
     if (desktop) {
@@ -421,6 +440,8 @@ function App() {
       disposed = true;
       window.removeEventListener("beforeunload", protectUnbackedDraft);
       window.removeEventListener("keydown", handleGlobalKeyDown);
+      window.removeEventListener("resize", resizeComposer);
+      composerObserver?.disconnect();
       if (stopDesktopActions) void Promise.resolve(stopDesktopActions()).catch(() => {});
     });
   });
@@ -460,6 +481,28 @@ function App() {
 
   function focusComposer() {
     editor.focus({ preventScroll: true });
+  }
+
+  function resizeComposer() {
+    if (!editor?.isConnected) return;
+    const styles = getComputedStyle(editor);
+    const minHeight = Number.parseFloat(styles.minHeight) || 0;
+    const parsedMax = Number.parseFloat(styles.maxHeight);
+    const maxHeight = Number.isFinite(parsedMax) ? Math.max(minHeight, parsedMax) : Infinity;
+    const border = (Number.parseFloat(styles.borderTopWidth) || 0)
+      + (Number.parseFloat(styles.borderBottomWidth) || 0);
+    editor.style.height = "auto";
+    const height = Math.min(Math.max(editor.scrollHeight + border, minHeight), maxHeight);
+    editor.style.height = `${height}px`;
+  }
+
+  function scheduleComposerResize() {
+    if (composerResizeQueued) return;
+    composerResizeQueued = true;
+    queueMicrotask(() => {
+      composerResizeQueued = false;
+      resizeComposer();
+    });
   }
 
   function toggleSidebar() {
@@ -1142,13 +1185,16 @@ function App() {
             </Show>
             <Show when={imageGate()}>{(message) => <p class="attachment-disclosure" role="alert">{message()}</p>}</Show>
             <textarea ref={editor} aria-label="Message" disabled={!desktop}
-              placeholder={connection() ? "Ask me anything…" : "Draft a message…"} rows={2}
-              value={draft()} onInput={(event) => updateDraft(event.currentTarget.value)}
+              placeholder={connection() ? "Ask me anything…" : "Draft a message…"} rows={1}
+              value={draft()} onInput={(event) => { updateDraft(event.currentTarget.value); resizeComposer(); }}
               onPaste={(event) => {
                 const files = event.clipboardData?.files;
-                if (!files?.length) return;
-                event.preventDefault();
-                attachFiles(files);
+                if (files?.length) {
+                  event.preventDefault();
+                  attachFiles(files);
+                  return;
+                }
+                setTimeout(resizeComposer, 0);
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.isComposing && canSend()) {
