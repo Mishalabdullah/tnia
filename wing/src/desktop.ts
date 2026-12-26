@@ -55,6 +55,7 @@ export type DesktopSnapshot = {
   title: string;
   provider: string;
   messages: DesktopMessage[];
+  pickers: { providers: { id: string; name: string }[]; models: { id: string; name: string }[]; model: string };
   chats: DesktopChat[];
   running: number;
   busy: boolean;
@@ -69,6 +70,7 @@ export type DesktopAction =
   | { type: "send"; active: string; text: string; token: string; images?: { name: string; mime: string; base64: string }[] }
   | { type: "stop"; active: string }
   | { type: "switch"; id: string }
+  | { type: "provider" | "model"; active: string; provider: string; id: string }
   | { type: "new" }
   | { type: "open" };
 

@@ -2249,6 +2249,11 @@ kbd {
   background: var(--hover-bg);
 }
 
+.quick-chat-setting { cursor: default; }
+.quick-chat-setting .desktop-toggle-copy { flex: 1; }
+.quick-chat-setting button { white-space: nowrap; }
+.quick-chat-setting button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
+
 .desktop-toggle-copy {
   display: flex;
   flex-direction: column;

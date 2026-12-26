@@ -16,6 +16,8 @@ pub(crate) struct Snapshot {
     active: String,
     title: String,
     provider: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pickers: Option<Pickers>,
     messages: Vec<Message>,
     #[serde(skip_serializing_if = "Option::is_none")]
     chats: Option<Vec<Chat>>,
@@ -27,6 +29,19 @@ pub(crate) struct Snapshot {
     ack: String,
     #[serde(rename = "imageError", skip_serializing_if = "Option::is_none")]
     image_error: Option<String>,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct Pickers {
+    providers: Vec<Choice>,
+    models: Vec<Choice>,
+    model: String,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct Choice {
+    id: String,
+    name: String,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -42,6 +57,26 @@ struct Chat {
 struct Message {
     role: String,
     text: String,
+}
+
+#[tauri::command]
+pub(crate) fn set_quake_chat_shortcut(key: u32, modifiers: u32) -> Result<(), String> {
+    // Carbon's command, shift, option and control flags. Never reserve plain typing.
+    if key > 127 || modifiers & !0x1b00 != 0 || (modifiers != 0 && modifiers & 0x1900 == 0) {
+        return Err("Choose a shortcut with Control, Option or Command.".into());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn wing_set_shortcut(key: u32, modifiers: u32) -> i32;
+        }
+        if unsafe { wing_set_shortcut(key, modifiers) } == 0 {
+            return Ok(());
+        }
+        Err("Shortcut unavailable. Another app or macOS may already use it.".into())
+    }
+    #[cfg(not(target_os = "macos"))]
+    Err("Quake Chat requires macOS.".into())
 }
 
 #[tauri::command]
@@ -106,7 +141,7 @@ mod mac {
         };
         match action["type"].as_str() {
             Some("open") => reveal(app),
-            Some("send" | "stop" | "new" | "switch") => {
+            Some("send" | "stop" | "new" | "switch" | "provider" | "model") => {
                 let _ = app.emit_to("main", "desktop-action", action);
             }
             _ => {}

@@ -8,6 +8,7 @@ import { buildDesktopTranscript, desktopHistory, readLocalDesktopSettings, write
 import { matchesShortcut, modLabel, shortcutText } from "./shortcuts";
 import ShortcutKeys from "./ShortcutKeys";
 import ShortcutGroups from "./ShortcutGroups";
+import { createQuakeChatShortcut } from "./QuakeChatShortcut";
 import MemorySettings from "./MemorySettings";
 import ChatFolders from "./ChatFolders";
 import ChatTranscript from "./ChatTranscript";
@@ -48,6 +49,7 @@ const chatPromptVersion = 12;
 function App() {
   const initial = emptyWorkspace;
   const desktop = isTauri();
+  const { QuakeChatShortcut, enabled: quakeEnabled } = createQuakeChatShortcut(desktop);
   const [folders, setFolders] = createSignal(initial.folders);
   const [chats, setChats] = createSignal(initial.chats);
   const [paths, setPaths] = createSignal(initial.paths);
@@ -231,8 +233,16 @@ function App() {
   });
 
   const runningChatIds = createMemo(() => Object.keys(running()).join("\0"));
+  const panelEnabled = () => desktop && (desktopSettings().dock || quakeEnabled());
+  const pickerProvider = createMemo(provider);
+  const pickerModel = createMemo(model);
+  const pickers = createMemo(() => ({
+    providers: connectedProviders().map(({ id, name }) => ({ id, name })),
+    models: pickerProvider() ? connections()[pickerProvider()!]?.models ?? [] : [],
+    model: pickerModel() ?? "",
+  }));
   const desktopChats = createMemo(() => {
-    if (!desktop || !desktopSettings().dock) return [];
+    if (!panelEnabled()) return [];
     const busy = new Set(runningChatIds().split("\0"));
     return chats().map(({ id, title, folderId, provider }) => ({
       id, title, provider, running: busy.has(id),
@@ -240,7 +250,7 @@ function App() {
     }));
   });
   const panelHistory = createMemo(() => {
-    if (!desktop || !desktopSettings().dock) return [];
+    if (!panelEnabled()) return [];
     return desktopHistory((chat()?.messages ?? []).map((message) => {
       if (message.role !== "user" || !message.attachments?.length) return message;
       const names = message.attachments.map(({ name }) => name).join(", ");
@@ -256,7 +266,8 @@ function App() {
       title: current?.title ?? "New chat",
       provider: provider() ?? "",
       chats: desktopChats(),
-      messages: desktop && settings.dock ? buildDesktopTranscript(panelHistory(), activeResponse()?.text ?? "") : [],
+      pickers: pickers(),
+      messages: panelEnabled() ? buildDesktopTranscript(panelHistory(), activeResponse()?.text ?? "") : [],
       running: Object.values(running()).filter(Boolean).length,
       busy: Boolean(current && currentRun()),
       blocked: sendBlockedReason(),
@@ -270,17 +281,19 @@ function App() {
   let desktopSnapshotScheduled = false;
   let desktopSnapshotInFlight = false;
   let deliveredChats: DesktopSnapshot["chats"] | undefined;
+  let deliveredPickers: DesktopSnapshot["pickers"] | undefined;
   function flushDesktopSnapshot() {
     desktopSnapshotScheduled = false;
     if (!desktop || desktopSnapshotInFlight || !pendingDesktopSnapshot) return;
-    const { chats, ...snapshot } = pendingDesktopSnapshot;
+    const { chats, pickers, ...snapshot } = pendingDesktopSnapshot;
     pendingDesktopSnapshot = undefined;
     desktopSnapshotInFlight = true;
     // Send the menu once per change, even when streaming coalesces updates.
-    const payload = chats === deliveredChats ? snapshot : { ...snapshot, chats };
+    const payload = { ...snapshot, ...(chats !== deliveredChats && { chats }), ...(pickers !== deliveredPickers && { pickers }) };
     void invoke("desktop_snapshot", { snapshot: payload }).then(() => {
       deliveredChats = chats;
-    }).catch(() => { deliveredChats = undefined; }).finally(() => {
+      deliveredPickers = pickers;
+    }).catch(() => { deliveredChats = undefined; deliveredPickers = undefined; }).finally(() => {
       desktopSnapshotInFlight = false;
       if (pendingDesktopSnapshot && !desktopSnapshotScheduled) {
         desktopSnapshotScheduled = true;
@@ -504,6 +517,23 @@ function App() {
   function handleDesktopAction(payload: unknown) {
     if (!desktop || typeof payload !== "object" || payload === null) return;
     const action = payload as Record<string, unknown>;
+    if (action.type === "provider" || action.type === "model") {
+      if (!storageReady() || currentRun() || action.active !== (activeChat() ?? "")
+        || action.provider !== (provider() ?? "") || typeof action.id !== "string") return;
+      const id = action.id;
+      if (action.type === "provider") {
+        if (!isProvider(id) || !connections()[id] || id === provider()) return;
+        batch(() => {
+          // CLI sessions belong to their original provider.
+          if (chat()) newChat(activeFolderId(), false);
+          setSelectedProvider(id);
+          setModelMenu(false);
+        });
+      } else if (!id || connection()?.models.some(option => option.id === id)) {
+        chooseModel(id || null, false);
+      }
+      return;
+    }
     if (action.type === "switch") {
       if (!storageReady() || typeof action.id !== "string" || action.id === activeChat()) return;
       const target = chats().find(({ id }) => id === action.id);
@@ -690,7 +720,7 @@ function App() {
     });
   }
 
-  function chooseModel(id: string | null) {
+  function chooseModel(id: string | null, focus = true) {
     const item = chat();
     const selected = provider();
     const current = connection();
@@ -698,7 +728,7 @@ function App() {
     if (item) updateChat(item.id, (previous) => ({ ...previous, model: id }));
     else setConnections((previous) => ({ ...previous, [selected]: { ...current, model: id } }));
     setModelMenu(false);
-    focusComposer();
+    if (focus) focusComposer();
   }
 
   function openModelMenu() {
@@ -725,7 +755,7 @@ function App() {
     }
   }
 
-  function newChat(folderId: string | null) {
+  function newChat(folderId: string | null, focus = true) {
     if (documents.pane().kind !== "closed") documents.close(false);
     batch(() => {
       setActiveChat(null);
@@ -735,7 +765,7 @@ function App() {
       setModelMenu(false);
     });
     setError("");
-    if (connection()) focusComposer();
+    if (focus && connection()) focusComposer();
   }
 
   function openChat(item: Chat) {
@@ -1529,6 +1559,7 @@ function App() {
                   </div>
                 </Match>
                 <Match when={settingsCategory() === "shortcuts"}>
+                  <QuakeChatShortcut />
                   <div class="settings-group">
                     <div class="settings-group-heading">
                       <h3>All shortcuts</h3>
@@ -1538,6 +1569,7 @@ function App() {
                   </div>
                 </Match>
                 <Match when={settingsCategory() === "desktop"}>
+                  <QuakeChatShortcut />
                   <div class="settings-group">
                     <div class="settings-group-heading">
                       <h3>Desktop presence</h3>

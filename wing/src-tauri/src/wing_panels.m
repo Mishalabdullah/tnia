@@ -6,6 +6,7 @@
 //   wing_action(const char *json)    - implemented in Rust; called with DesktopAction JSON objects.
 
 #import <Cocoa/Cocoa.h>
+#import <Carbon/Carbon.h>
 #import <WebKit/WebKit.h>
 
 #if !__has_feature(objc_arc)
@@ -342,6 +343,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
 @property (nonatomic, copy) NSString *accent;
 @property (nonatomic, copy) NSString *ack;
 @property (nonatomic, copy) NSString *imageError;
+@property (nonatomic, copy) NSDictionary *pickers;
 + (instancetype)snapshotFromJSON:(NSString *)json;
 @end
 
@@ -393,6 +395,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
     snapshot.accent = WingJSONString(dictionary, @"accent", @"#4285f4");
     snapshot.ack = WingJSONString(dictionary, @"ack", @"");
     snapshot.imageError = WingJSONString(dictionary, @"imageError", @"");
+    if ([dictionary[@"pickers"] isKindOfClass:NSDictionary.class]) snapshot.pickers = dictionary[@"pickers"];
     id rawMessages = dictionary[@"messages"];
     if ([rawMessages isKindOfClass:[NSArray class]]) {
         NSMutableArray<WingChatMessage *> *messages = [NSMutableArray array];
@@ -3732,7 +3735,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 - (void)updateReply {
     BOOL richReply = [self.role isEqualToString:@"assistant"] &&
-        ([self.text rangeOfString:@"```[ \\t]*a2ui" options:NSRegularExpressionSearch].location != NSNotFound ||
+        ([self.text containsString:@"```"] || [self.text containsString:@"~~~"] ||
+         [self.text rangeOfString:@"(?m)^\\s*\\|?\\s*:?-{2,}:?\\s*\\|" options:NSRegularExpressionSearch].location != NSNotFound ||
          [self.text containsString:@"\\("] || [self.text containsString:@"\\["] ||
          [self.text rangeOfString:@"\\$[^\\s$].*?\\$|\\$\\$" options:NSRegularExpressionSearch].location != NSNotFound);
     if (!richReply) {
@@ -4157,6 +4161,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
 @interface WingPanelController : NSObject <NSWindowDelegate, NSTextViewDelegate>
 + (instancetype)sharedController;
+- (void)toggleQuickChat;
+- (void)disableQuakeChat;
 - (void)startIfNeeded;
 - (void)applySnapshotJSON:(NSString *)json;
 @end
@@ -4203,6 +4209,11 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 @property (nonatomic, strong) NSColor *accentColor;
 @property (nonatomic, copy) NSString *accentHex;
 @property (nonatomic, assign) BOOL chatVisible;
+@property (nonatomic, assign) BOOL quickChat;
+@property (nonatomic, strong) NSScreen *quickScreen;
+@property (nonatomic, strong) NSTimer *quickAnimation;
+@property (nonatomic, strong) NSPopUpButton *providerPicker;
+@property (nonatomic, strong) NSPopUpButton *modelPicker;
 @property (nonatomic, assign) BOOL pinned;
 @property (nonatomic, assign) BOOL stopRequested;
 @property (nonatomic, assign) BOOL stickToBottom;
@@ -4239,6 +4250,61 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 - (void)removeDraftImageAtIndex:(NSUInteger)index;
 - (BOOL)pasteImageFromPasteboard;
 @end
+
+// Register only the chosen chord; no global keyboard monitor or Input Monitoring permission.
+static EventHotKeyRef WingHotKey;
+static EventHotKeyID WingHotKeyID = { 'WgQC', 0 };
+static BOOL WingHotKeyDown;
+
+static OSStatus WingHotKeyEvent(EventHandlerCallRef next, EventRef event, void *context) {
+    (void)next;
+    (void)context;
+    EventHotKeyID key;
+    if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL, sizeof(key), NULL, &key) != noErr ||
+        key.signature != WingHotKeyID.signature || key.id != WingHotKeyID.id) return eventNotHandledErr;
+    BOOL pressed = GetEventKind(event) == kEventHotKeyPressed;
+    if (WingHotKey && pressed && !WingHotKeyDown) [[WingPanelController sharedController] toggleQuickChat];
+    WingHotKeyDown = pressed;
+    return noErr;
+}
+
+int32_t wing_set_shortcut(uint32_t key, uint32_t modifiers) {
+    if (![NSThread isMainThread]) {
+        __block int32_t result;
+        dispatch_sync(dispatch_get_main_queue(), ^{ result = wing_set_shortcut(key, modifiers); });
+        return result;
+    }
+    static EventHandlerRef handler;
+    static UInt32 previousKey, previousModifiers;
+    if (!modifiers) {
+        if (WingHotKey) {
+            OSStatus status = UnregisterEventHotKey(WingHotKey);
+            if (status != noErr) return status;
+            WingHotKey = NULL;
+        }
+        WingHotKeyDown = NO;
+        [[WingPanelController sharedController] disableQuakeChat];
+        return noErr;
+    }
+    if (!handler) {
+        EventTypeSpec events[] = {{kEventClassKeyboard, kEventHotKeyPressed}, {kEventClassKeyboard, kEventHotKeyReleased}};
+        OSStatus status = InstallApplicationEventHandler(WingHotKeyEvent, 2, events, NULL, &handler);
+        if (status != noErr) return status;
+    }
+    if (WingHotKey && key == previousKey && modifiers == previousModifiers) return noErr;
+    // Keep the working binding if macOS rejects its replacement.
+    EventHotKeyID candidate = { WingHotKeyID.signature, WingHotKeyID.id + 1 };
+    EventHotKeyRef replacement = NULL;
+    OSStatus status = RegisterEventHotKey(key, modifiers, candidate, GetApplicationEventTarget(), kEventHotKeyExclusive, &replacement);
+    if (status != noErr) return status;
+    if (WingHotKey) UnregisterEventHotKey(WingHotKey);
+    WingHotKey = replacement;
+    WingHotKeyID = candidate;
+    WingHotKeyDown = NO;
+    previousKey = key;
+    previousModifiers = modifiers;
+    return noErr;
+}
 
 @implementation WingPanelController
 
@@ -4288,6 +4354,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     [_completionTimer invalidate];
     [_spinnerTimer invalidate];
     [_ackTimer invalidate];
+    [_quickAnimation invalidate];
 }
 
 #pragma mark Lifecycle
@@ -4431,6 +4498,17 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
     self.subtitleLabel = WingMakeLabel([NSFont systemFontOfSize:11.5 weight:NSFontWeightRegular], WingMutedTextColor());
     [root addSubview:self.subtitleLabel];
+    self.providerPicker = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    self.modelPicker = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    for (NSPopUpButton *picker in @[self.providerPicker, self.modelPicker]) {
+        picker.hidden = YES;
+        picker.controlSize = NSControlSizeSmall;
+        picker.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+        picker.target = self;
+        picker.action = @selector(quakePickerChanged:);
+        [picker setAccessibilityLabel:picker == self.modelPicker ? @"Chat model" : @"Chat provider"];
+        [root addSubview:picker];
+    }
 
     self.chatsButton = [[WingPillButton alloc] initWithTitle:@"Chats"];
     self.chatsButton.focusable = YES;
@@ -4629,6 +4707,20 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         [self.handlePanel setFrame:handleFrame display:YES];
     }
 
+    if (self.quickChat) {
+        if (![NSScreen.screens containsObject:self.quickScreen]) self.quickScreen = screen;
+        NSRect area = self.quickScreen.visibleFrame;
+        CGFloat width = round(area.size.width * 0.75);
+        CGFloat height = MIN(area.size.height, MAX(280.0, round(area.size.height * 0.40)));
+        NSRect frame = NSMakeRect(round(NSMidX(area) - width / 2), NSMaxY(area) - height, width, height);
+        if (force || !NSEqualRects(self.chatPanel.frame, frame)) {
+            [self.quickAnimation invalidate];
+            self.quickAnimation = nil;
+            if (self.chatVisible) self.chatPanel.alphaValue = 0.96;
+            [self.chatPanel setFrame:frame display:YES];
+        }
+        return;
+    }
     const CGFloat targetWidth = 420.0;
     const CGFloat targetHeight = 620.0;
     CGFloat width = MIN(targetWidth, MAX(300.0, visible.size.width - 72.0));
@@ -4695,6 +4787,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
         const CGFloat statusGap = 6.0;
         const CGFloat scrollGap = 10.0;
         CGFloat composerHeight = MIN(kWingComposerMaxTotalHeight, MAX(kWingComposerMinHeight, self.composerHeight));
+        if (self.quickChat) composerHeight = MIN(composerHeight, height - headerHeight - bottomPad - statusHeight - 2 * statusGap - 40);
         CGFloat headerLineY = height - headerHeight;
         CGFloat composerY = bottomPad;
         CGFloat composerTop = composerY + composerHeight;
@@ -4728,6 +4821,16 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
         CGFloat titleX = NSMaxX(self.logoView.frame) + 8.0;
         CGFloat titleWidth = MAX(0.0, chatsX - 6.0 - titleX);
+        self.modelPicker.hidden = self.providerPicker.hidden = !self.quickChat;
+        if (self.quickChat) {
+            CGFloat controls = MIN(438, MAX(0, titleWidth - (titleWidth > 400 ? 135 : 0)));
+            CGFloat left = chatsX - controls - 6;
+            CGFloat providerWidth = MIN(152, floor(controls * 0.4));
+            self.providerPicker.frame = NSMakeRect(left, round(headerCenterY - 12), providerWidth, 24);
+            self.modelPicker.frame = NSMakeRect(left + providerWidth + 6, round(headerCenterY - 12),
+                                               MAX(0, controls - providerWidth - 6), 24);
+            titleWidth = MAX(0, left - titleX - 10);
+        }
         self.titleLabel.hidden = titleWidth < 24.0;
         self.subtitleLabel.hidden = titleWidth < 24.0;
         self.titleLabel.frame = NSMakeRect(titleX, round(headerCenterY + 0.5), MAX(1.0, titleWidth), 18.0);
@@ -4894,7 +4997,51 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     [self.pinButton setTintColor:tint];
 }
 
+- (void)refreshQuakePickers {
+    NSDictionary *choices = self.snapshot.pickers;
+    BOOL existing = self.snapshot.active.length > 0;
+    for (NSPopUpButton *picker in @[self.providerPicker, self.modelPicker]) {
+        BOOL model = picker == self.modelPicker;
+        NSString *selected = model ? choices[@"model"] : self.snapshot.provider;
+        [picker removeAllItems];
+        if (model) {
+            [picker addItemWithTitle:@"CLI default"];
+            picker.lastItem.representedObject = @"";
+        }
+        for (NSDictionary *choice in choices[model ? @"models" : @"providers"]) {
+            NSString *name = choice[@"name"];
+            if (!model && existing && ![choice[@"id"] isEqualToString:selected]) {
+                name = [@"New chat with " stringByAppendingString:name];
+            }
+            NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:nil keyEquivalent:@""];
+            item.representedObject = choice[@"id"];
+            item.toolTip = choice[@"id"];
+            [picker.menu addItem:item];
+        }
+        NSInteger index = [picker indexOfItemWithRepresentedObject:selected ?: @""];
+        if (index < 0) {
+            [picker insertItemWithTitle:selected.length ? selected : @"Not connected" atIndex:0];
+            [picker itemAtIndex:0].enabled = NO;
+            index = 0;
+        }
+        [picker selectItemAtIndex:index];
+        picker.toolTip = picker.title;
+    }
+}
+
+- (void)quakePickerChanged:(NSPopUpButton *)picker {
+    NSString *value = picker.selectedItem.representedObject;
+    if (!value || self.snapshot.busy || self.pendingSend) return;
+    [self emitAction:@{ @"type": picker == self.modelPicker ? @"model" : @"provider",
+                        @"active": self.snapshot.active ?: @"", @"provider": self.snapshot.provider ?: @"",
+                        @"id": value }];
+    [self focusChatPanel];
+}
+
 - (void)refreshHeaderUI {
+    BOOL available = !self.snapshot.busy && !self.pendingSend;
+    self.providerPicker.enabled = available && self.providerPicker.numberOfItems > 1;
+    self.modelPicker.enabled = available && self.modelPicker.numberOfItems > 1;
     NSString *title = self.snapshot.title.length > 0
         ? self.snapshot.title
         : (self.snapshot.active.length == 0 ? @"New chat" : @"Wing");
@@ -5396,6 +5543,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 
 - (void)scheduleHoverOpen {
+    if (self.quickChat) return;
     if (self.hoverTimer || !self.snapshot.dock || self.handleDragging) return;
     if (self.chatVisible && self.chatPanel.isVisible && self.chatPanel.isOnActiveSpace) return;
     self.hoverTimer = [self scheduleTimerWithInterval:0.12 selector:@selector(hoverTimerFired) repeats:NO];
@@ -5414,6 +5562,10 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 // Keep the popup in the visible handle's window group. An independently
 // ordered window can be "visible" on a different desktop.
 - (void)presentChatOnHandleSpace {
+    if (self.quickChat && self.chatVisible) {
+        [self.chatPanel orderFrontRegardless];
+        return;
+    }
     if (!self.chatVisible || !self.snapshot.dock) return;
     if (self.chatPanel.parentWindow != self.handlePanel ||
         (self.handlePanel.isOnActiveSpace && !self.chatPanel.isOnActiveSpace)) {
@@ -5425,8 +5577,59 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     [self.chatPanel orderFrontRegardless];
 }
 
+- (void)disableQuakeChat {
+    if (self.quickChat) [self closeChatPanel];
+}
+
+- (void)toggleQuickChat {
+    if (!self.built || self.handleDragging) return;
+    BOOL closing = self.quickChat && self.chatVisible && self.chatPanel.isOnActiveSpace;
+    if (!closing) {
+        if (self.chatVisible) [self closeChatPanel];
+        self.quickChat = YES;
+        self.quickScreen = [self dockScreen];
+        for (NSScreen *screen in NSScreen.screens) {
+            if (NSPointInRect(NSEvent.mouseLocation, screen.frame)) {
+                self.quickScreen = screen;
+                break;
+            }
+        }
+        [self layoutDockPanelsForce:YES];
+        self.chatPanel.alphaValue = 0;
+        [self openChatPanelWithFocus:YES];
+    }
+    [self.quickAnimation invalidate];
+    self.quickAnimation = nil;
+    NSPanel *panel = self.chatPanel;
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        if (closing) [self closeChatPanel];
+        else panel.alphaValue = 0.96;
+        return;
+    }
+    NSPoint target = panel.frame.origin;
+    NSPoint start = target;
+    CGFloat initialAlpha = panel.alphaValue;
+    if (closing) target.y = NSMaxY(self.quickScreen.visibleFrame);
+    else start.y = NSMaxY(self.quickScreen.visibleFrame);
+    [panel setFrameOrigin:start];
+    NSTimeInterval began = NSProcessInfo.processInfo.systemUptime;
+    __weak typeof(self) weakSelf = self;
+    self.quickAnimation = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *timer) {
+        CGFloat t = MIN(1.0, (NSProcessInfo.processInfo.systemUptime - began) / (closing ? 0.14 : 0.19));
+        CGFloat progress = closing ? t * t : 1 - pow(1 - t, 3);
+        [panel setFrameOrigin:NSMakePoint(target.x, round(start.y + (target.y - start.y) * progress))];
+        panel.alphaValue = initialAlpha + ((closing ? 0 : 0.96) - initialAlpha) * progress;
+        if (t >= 1) {
+            [timer invalidate];
+            weakSelf.quickAnimation = nil;
+            if (closing) [weakSelf closeChatPanel];
+        }
+    }];
+    [[NSRunLoop mainRunLoop] addTimer:self.quickAnimation forMode:NSRunLoopCommonModes];
+}
+
 - (void)openChatPanelWithFocus:(BOOL)focus {
-    if (!self.snapshot.dock) return;
+    if (!self.snapshot.dock && !self.quickChat) return;
     [self cancelHoverTimer];
     [self cancelCollapseTimer];
     BOOL wasVisible = self.chatVisible;
@@ -5464,6 +5667,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 
 - (void)closeChatPanel {
+    [self.quickAnimation invalidate];
+    self.quickAnimation = nil;
     [self cancelHoverTimer];
     [self cancelCollapseTimer];
     self.chatVisible = NO;
@@ -5473,6 +5678,12 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     [self.composerBox setFocused:NO];
     [self.chatPanel.parentWindow removeChildWindow:self.chatPanel];
     [self.chatPanel orderOut:nil];
+    if (self.quickChat) {
+        self.quickChat = NO;
+        self.quickScreen = nil;
+        self.chatPanel.alphaValue = 1;
+        [self layoutDockPanelsForce:NO];
+    }
     self.jumpButton.hidden = YES;
     [self refreshPinButton];
     [self updateHandleAppearance];
@@ -5481,6 +5692,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
 - (void)handleViewClicked {
     if (!self.snapshot.dock) return;
+    if (self.quickChat) [self closeChatPanel];
     if (!self.chatVisible) {
         [self openChatPanelWithFocus:YES];
     } else if (self.chatPanel.isKeyWindow && self.chatPanel.isOnActiveSpace &&
@@ -5850,6 +6062,8 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     if (!next.hasChats) {
         next.chats = first ? @[] : (old.chats ?: @[]);
     }
+    BOOL receivedPickers = next.pickers != nil;
+    if (!receivedPickers) next.pickers = old.pickers;
 
     // Completion chime and transient check: only on a completion counter increment.
     if (next.completion > old.completion) {
@@ -5909,6 +6123,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
     self.snapshot = next;
     self.hasSnapshot = YES;
+    if (receivedPickers || activeChanged || providerChanged) [self refreshQuakePickers];
 
     // Accent updates.
     NSString *accentHex = next.accent.length > 0 ? next.accent : @"#4285f4";
@@ -5919,9 +6134,9 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 
     // Dock setting: hide or reveal the edge handle and floating chat.
     if (!next.dock) {
-        if (self.chatVisible || self.pinned) [self closeChatPanel];
+        if (!self.quickChat && (self.chatVisible || self.pinned)) [self closeChatPanel];
         [self cancelHoverTimer];
-        [self cancelCollapseTimer];
+        if (!self.quickChat) [self cancelCollapseTimer];
         if (self.handlePanel.isVisible) [self.handlePanel orderOut:nil];
     } else if (!self.handlePanel.isVisible) {
         [self.handlePanel orderFrontRegardless];

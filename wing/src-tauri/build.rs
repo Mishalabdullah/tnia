@@ -16,6 +16,7 @@ fn main() {
         let path = String::from_utf8(runtime.stdout).expect("Clang runtime path");
         println!("cargo:rustc-link-arg={}", path.trim());
         println!("cargo:rustc-link-lib=framework=Cocoa");
+        println!("cargo:rustc-link-lib=framework=Carbon");
         println!("cargo:rustc-link-lib=framework=WebKit");
         println!("cargo:rustc-link-lib=framework=QuartzCore");
     }
@@ -24,6 +25,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "load_workspace",
             "desktop_snapshot",
+            "set_quake_chat_shortcut",
             "save_workspace",
             "list_memories",
             "add_memory",

@@ -339,6 +339,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_workspace,
             desktop::desktop_snapshot,
+            desktop::set_quake_chat_shortcut,
             save_workspace,
             list_documents,
             open_document,

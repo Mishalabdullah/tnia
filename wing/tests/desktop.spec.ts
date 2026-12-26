@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 type Snapshot = {
+  pickers?: { model: string };
   chats?: { id: string; title: string; provider: string; project: string; running: boolean }[];
   dock: boolean;
   dockSide: "left" | "right";
@@ -117,6 +118,11 @@ async function openDesktop(page: Page, options: { connected?: boolean; workspace
         },
         unregisterCallback(id: number) { callbacks.delete(id); },
         async invoke(command: string, args: any) {
+          if (command === "set_quake_chat_shortcut") {
+            if (args.key === 8) throw new Error("Shortcut unavailable.");
+            sessionStorage.setItem("registeredShortcut", JSON.stringify(args));
+            return null;
+          }
           if (command === "load_workspace") return { revision, workspace: initial };
           if (command === "save_workspace") {
             if (failSave) throw new Error("Workspace SQLite unavailable");
@@ -564,6 +570,69 @@ test("blocked snapshots explain why panel sends are unavailable", async ({ page 
   await page.waitForTimeout(100);
   expect(await runCount(page)).toBe(0);
   expect((await latest(page)).ack).toBe("");
+});
+
+test("Quake Chat switches providers into a new chat and selects its model", async ({ page }) => {
+  await openDesktop(page, { workspace: {
+    folders: [], drafts: {}, paths: {}, defaultProvider: "codex",
+    view: { chatId: "chat-a", provider: "codex", folderId: null },
+    connections: {
+      codex: { model: null, models: [{ id: "original", name: "Original" }] },
+      opencode: { model: null, models: [{ id: "test", name: "Test model" }] },
+    },
+    chats: [{ id: "chat-a", title: "Earlier", folderId: null, workingDirectory: null, provider: "codex",
+      model: null, sessionId: null, messages: [{ role: "user", text: "Existing question" }] }],
+  } });
+  await waitForSnapshot(page, s => s.active === "chat-a" && !s.blocked);
+  await dispatch(page, { type: "provider", provider: "codex", active: "chat-a", id: "opencode" });
+  await waitForSnapshot(page, s => !s.active && s.provider === "opencode");
+  await dispatch(page, { type: "model", provider: "opencode", active: "", id: "test" });
+  await waitForSnapshot(page, s => s.pickers?.model === "test");
+  await dispatch(page, { type: "send", active: "", token: "quake-test", text: "Hello" });
+  await expect.poll(() => runCount(page)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as TestWindow).__runs[0])).toMatchObject({ provider: "opencode", model: "test" });
+  await expect(page.getByText("Earlier", { exact: true }).first()).toBeVisible();
+});
+
+test("Quake Chat records, restores and resets its global shortcut independently of Edge chat", async ({ page }) => {
+  await openDesktop(page);
+  const binding = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("registeredShortcut") || "null"));
+  await expect.poll(binding).toEqual({ key: 50, modifiers: 4096 });
+  const open = async () => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("tab", { name: "Desktop" }).click();
+  };
+  await open();
+  const button = page.getByRole("button", { name: "Change Quake Chat shortcut" });
+  await button.click();
+  await button.press("a");
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await button.press("Escape");
+  await expect(button).toHaveText("Ctrl + `");
+  await button.click();
+  await button.press("Control+Shift+KeyJ");
+  await expect(button).toHaveText("Ctrl + Shift + J");
+  await expect.poll(binding).toEqual({ key: 38, modifiers: 4608 });
+  await button.click();
+  await button.press("Control+KeyC");
+  await expect(page.getByText(/Shortcut unavailable/)).toBeVisible();
+  await expect(button).toHaveText("Ctrl + Shift + J");
+  await page.getByRole("switch", { name: "Edge chat" }).click();
+  await waitForSnapshot(page, item => !item.dock && item.messages.length > 0);
+  const toggle = page.getByRole("switch", { name: "Quake Chat" });
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect.poll(binding).toEqual({ key: 38, modifiers: 0 });
+  await waitForSnapshot(page, item => !item.dock && !item.messages.length);
+  await page.evaluate(() => sessionStorage.removeItem("registeredShortcut"));
+  await page.reload();
+  await expect.poll(binding).toEqual({ key: 38, modifiers: 0 });
+  await open();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect.poll(binding).toEqual({ key: 38, modifiers: 4608 });
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect.poll(binding).toEqual({ key: 50, modifiers: 4096 });
 });
 
 test("desktop settings default on, update snapshots, and persist locally", async ({ page }) => {
