@@ -4,7 +4,7 @@ Wing is a desktop chat app for Codex, Claude Code, Google Antigravity, and OpenC
 
 ## Run the desktop app
 
-From `app/`:
+From `wing/`:
 
 ```sh
 npm ci
@@ -16,6 +16,18 @@ On macOS, run desktop development from Terminal.app or a plain Ghostty tab outsi
 1. Install and sign in to the CLIs you want to use in your terminal.
 2. Open **Settings** in Wing and click **Connect** next to each harness you want to use. If Wing cannot find a CLI, enter its absolute executable path and try again. Antigravity requires `agy` version 1.5.24 or later.
 3. Choose a connected harness and search its models in the top bar. Select **CLI default** to let the CLI choose a model. Reopen a chat from the sidebar to continue its CLI session.
+
+## Desktop releases
+
+Every push to `main`, including a merged pull request, runs [Release Wing](../.github/workflows/release.yml). GitHub Actions builds these installers in parallel:
+
+- macOS: one universal DMG for Apple Silicon and Intel
+- Windows x64: NSIS EXE and MSI
+- Linux x64: AppImage, DEB, and RPM
+
+The workflow publishes a GitHub Release with all six installers and `SHA256SUMS.txt` only after every build succeeds. The tag points at the triggering commit. The major and minor version come from `src-tauri/tauri.conf.json`; the patch number is the workflow run number. For example, run 1 with base version `0.1.0` publishes `v0.1.1`. Rerunning a failed workflow keeps its version.
+
+GitHub Actions must be enabled and the publish job needs `contents: write`. The workflow does not use developer signing certificates or Apple notarization, so macOS and Windows may show security warnings.
 
 ## Chat with interactive previews
 
