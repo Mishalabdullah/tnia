@@ -1,4 +1,5 @@
 import { edgeReply } from "./A2uiMessage";
+import type { panelPalette } from "./appearance";
 
 export type DockSide = "left" | "right";
 
@@ -62,6 +63,7 @@ export type DesktopSnapshot = {
   blocked: string;
   completion: number;
   accent: string;
+  palette?: ReturnType<typeof panelPalette>;
   ack: string;
   imageError?: string;
 };

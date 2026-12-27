@@ -2695,59 +2695,28 @@ kbd {
   font-size: 12px;
 }
 
-.accent-grid {
+.scheme-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+  gap: 9px;
 }
 
-.accent-swatch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 7px 10px;
-  border: 1px solid var(--glass-rim-soft);
+.scheme-option {
+  display: grid;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
-  background: var(--glass-panel);
-  color: var(--text-soft);
   font-size: 12.5px;
   font-weight: 500;
-  text-align: left;
-  transition:
-    background 140ms var(--ease),
-    border-color 140ms var(--ease),
-    color 140ms var(--ease);
 }
-
-.accent-swatch:hover {
-  border-color: var(--glass-rim);
-  background: var(--glass-panel-hover);
-  color: var(--text-strong);
-}
-
-.accent-swatch[aria-pressed="true"] {
-  border-color: var(--accent-line);
-  background: var(--accent-wash);
-  color: var(--text-strong);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
-}
-
-.accent-dot {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-}
-
-.accent-dot svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2.6;
-}
+.scheme-option:hover { border-color: currentColor; }
+.scheme-option[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.scheme-title { display: flex; align-items: center; justify-content: space-between; min-height: 16px; }
+.scheme-title svg { width: 15px; height: 15px; }
+.scheme-stripe { display: flex; gap: 3px; }
+.scheme-stripe span { flex: 1; height: 7px; border-radius: 2px; }
+.scheme-stripe span:first-child { flex: 2; }
 
 .theme-options {
   display: grid;
@@ -2755,6 +2724,7 @@ kbd {
   gap: 8px;
 }
 
+.scheme-filter,
 .edge-side-options {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -2799,60 +2769,6 @@ kbd {
 
 .theme-option[aria-pressed="true"] svg {
   color: var(--accent-strong);
-}
-
-.appearance-preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--glass-rim-soft);
-  border-radius: 12px;
-  background: var(--glass-panel);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
-}
-
-.preview-dot {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: 0 2px 8px var(--accent-glow);
-}
-
-.preview-dot svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2;
-}
-
-.preview-pill {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--accent-wash-strong);
-  color: var(--accent-strong);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.preview-text {
-  color: var(--accent-strong);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.preview-button {
-  margin-left: auto;
-  padding: 7px 12px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .settings-shortcuts .shortcut-groups,
@@ -3301,10 +3217,6 @@ kbd {
   .settings-tab {
     width: auto;
     white-space: nowrap;
-  }
-
-  .accent-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .shortcut-groups {

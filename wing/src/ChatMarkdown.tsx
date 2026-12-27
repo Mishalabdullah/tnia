@@ -3,6 +3,53 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 
 const markdown = new MarkdownIt({ html: false }).disable("image");
+for (const rule of ["fence", "code_block"] as const) {
+  const render = markdown.renderer.rules[rule]!;
+  markdown.renderer.rules[rule] = (...args) => {
+    const language = args[0][args[1]].info.trim().split(/\s+/)[0];
+    const label = /^(md|markdown)$/i.test(language) ? "Copy Markdown" : "Copy code";
+    return `<div class="copy-block"><button type="button" class="chat-copy" aria-label="${label}" title="${label}"></button>${render(...args)}</div>`;
+  };
+}
+
+export async function copyText(button: HTMLButtonElement, text: string) {
+  const label = button.getAttribute("aria-label")!;
+  if (button.dataset.feedback) return;
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+    else {
+      // Local file web views may lack the asynchronous Clipboard API.
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;opacity:0;top:0";
+      document.body.append(field);
+      try {
+        field.select();
+        if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+      } finally {
+        field.remove();
+        button.focus({ preventScroll: true });
+      }
+    }
+    button.dataset.feedback = "Copied";
+  } catch {
+    button.dataset.feedback = "Copy failed";
+  }
+  button.title = button.dataset.feedback;
+  button.setAttribute("aria-label", button.title);
+  setTimeout(() => {
+    delete button.dataset.feedback;
+    button.title = label;
+    button.setAttribute("aria-label", label);
+  }, 1600);
+}
+
+function copyBlock(event: MouseEvent) {
+  const button = event.target;
+  if (!(button instanceof HTMLButtonElement) || !button.matches(".copy-block > .chat-copy")) return;
+  const code = button.nextElementSibling?.querySelector("code");
+  if (code) void copyText(button, code.textContent ?? "");
+}
 // Read TeX delimiters before Markdown consumes backslash escapes.
 markdown.inline.ruler.before("escape", "math", (state, silent) => {
   const { src, pos, posMax } = state;
@@ -57,5 +104,5 @@ export function renderMarkdown(text: string) {
 }
 
 export default function ChatMarkdown(props: { text: string }) {
-  return <div class="message-text chat-markdown" innerHTML={renderMarkdown(props.text)} onKeyDown={scrollTable} />;
+  return <div class="message-text chat-markdown" innerHTML={renderMarkdown(props.text)} onClick={copyBlock} onKeyDown={scrollTable} />;
 }

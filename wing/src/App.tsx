@@ -3,7 +3,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { decodeWorkspace, emptyWorkspace, folderTrail, isProvider, legacyStorageKey, providers, readLegacyWorkspace, responseStyles } from "./workspace";
 import type { Chat, ChatMessage, Connections, Folder, ModelOption, Provider, TurnEvent, TurnResult, Workspace } from "./workspace";
-import { accentColor, accentInk, accents, applyAppearance, readLocalAppearance, writeLocalAppearance, type AccentId, type ThemeMode } from "./appearance";
+import { applyAppearance, panelPalette, readLocalAppearance, schemeFor, schemes, writeLocalAppearance } from "./appearance";
 import { buildDesktopTranscript, desktopHistory, readLocalDesktopSettings, writeLocalDesktopSettings, type DesktopAction, type DesktopSettings, type DesktopSnapshot, type DockSide } from "./desktop";
 import { matchesShortcut, modLabel, shortcutText } from "./shortcuts";
 import ShortcutKeys from "./ShortcutKeys";
@@ -34,11 +34,6 @@ const settingsCategories = [
   { id: "desktop", label: "Desktop", icon: "monitor" },
 ] as const;
 type SettingsCategory = typeof settingsCategories[number]["id"];
-const themeOptions: { id: ThemeMode; label: string; icon: "monitor" | "sun" | "moon" }[] = [
-  { id: "system", label: "System", icon: "monitor" },
-  { id: "light", label: "Light", icon: "sun" },
-  { id: "dark", label: "Dark", icon: "moon" },
-];
 const dockSideOptions: { id: DockSide; label: string }[] = [
   { id: "left", label: "Left" },
   { id: "right", label: "Right" },
@@ -75,8 +70,7 @@ function App() {
   const [documentWidth, setDocumentWidth] = createSignal(480);
   const [expandedDocument, setExpandedDocument] = createSignal(false);
   const localAppearance = readLocalAppearance();
-  const [accent, setAccent] = createSignal<AccentId>(localAppearance.accent ?? initial.view.accent);
-  const [themeMode, setThemeMode] = createSignal<ThemeMode>(localAppearance.theme ?? initial.view.theme);
+  const [themeMode, setThemeMode] = createSignal(localAppearance ?? initial.view.theme);
   const [autoMemory, setAutoMemory] = createSignal(initial.view.autoMemory);
   const [responseStyle, setResponseStyle] = createSignal(initial.view.responseStyle);
   const [desktopSettings, setDesktopSettings] = createSignal<DesktopSettings>(readLocalDesktopSettings());
@@ -88,8 +82,7 @@ function App() {
     setChats(items => items.map(chat => chat.sessionId ? { ...chat, sessionId: null } : chat));
     setMemoryRevision(value => value + 1);
   }
-  const [systemLight, setSystemLight] = createSignal(typeof window !== "undefined"
-    && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches);
+  const [schemeFilter, setSchemeFilter] = createSignal(schemeFor(themeMode()).mode);
   const [settingsCategory, setSettingsCategory] = createSignal<SettingsCategory>("providers");
   const [switcherOpen, setSwitcherOpen] = createSignal(false);
   const [settingsMounted, setSettingsMounted] = createSignal(false);
@@ -215,13 +208,13 @@ function App() {
     folders: folders(), chats: chats(), drafts: drafts(), draftAttachments: draftAttachments(), paths: paths(), connections: connections(), defaultProvider: defaultProvider(),
     view: {
       chatId: activeChat(), folderId: activeFolderId(), collapsedFolders: collapsedFolders(), provider: selectedProvider(), sidebar: sidebar(),
-      documentWidth: documentWidth(), accent: accent(), theme: themeMode(), autoMemory: autoMemory(),
+      documentWidth: documentWidth(), theme: themeMode(), autoMemory: autoMemory(),
       responseStyle: responseStyle(),
     },
   }));
 
-  createEffect(() => { applyAppearance(accent(), themeMode(), systemLight()); });
-  createEffect(() => { writeLocalAppearance(accent(), themeMode()); });
+  createEffect(() => { applyAppearance(themeMode()); });
+  createEffect(() => { writeLocalAppearance(themeMode()); });
   createEffect(() => { writeLocalDesktopSettings(desktopSettings()); });
   createEffect(() => {
     activeChat();
@@ -236,6 +229,7 @@ function App() {
   const panelEnabled = () => desktop && (desktopSettings().dock || quakeEnabled());
   const pickerProvider = createMemo(provider);
   const pickerModel = createMemo(model);
+  const desktopPalette = createMemo(() => panelPalette(themeMode()));
   const pickers = createMemo(() => ({
     providers: connectedProviders().map(({ id, name }) => ({ id, name })),
     models: pickerProvider() ? connections()[pickerProvider()!]?.models ?? [] : [],
@@ -272,7 +266,8 @@ function App() {
       busy: Boolean(current && currentRun()),
       blocked: sendBlockedReason(),
       completion: completion(),
-      accent: accentColor(accent()),
+      accent: schemeFor(themeMode()).accent,
+      palette: desktopPalette(),
       ack: ack(),
       ...(panelImageError() ? { imageError: panelImageError() } : {}),
     };
@@ -355,12 +350,6 @@ function App() {
 
   onMount(() => {
     void openWorkspace();
-    const media = window.matchMedia?.("(prefers-color-scheme: light)");
-    if (media) {
-      const updateSystemTheme = (event: MediaQueryListEvent) => setSystemLight(event.matches);
-      media.addEventListener("change", updateSystemTheme);
-      onCleanup(() => media.removeEventListener("change", updateSystemTheme));
-    }
     const protectUnbackedDraft = (event: BeforeUnloadEvent) => {
       if (documents.hasUnprotectedDraft()) {
         event.preventDefault();
@@ -643,7 +632,6 @@ function App() {
         setSelectedProvider(saved.view.provider);
         setSidebar(saved.view.sidebar);
         setDocumentWidth(saved.view.documentWidth ?? 480);
-        setAccent(saved.view.accent);
         setThemeMode(saved.view.theme);
         setAutoMemory(saved.view.autoMemory);
         setResponseStyle(saved.view.responseStyle);
@@ -1118,7 +1106,7 @@ function App() {
       return { title: "Memory", description: "Stored on this Mac without sync. Your provider receives core details and any search matches." };
     }
     if (category === "appearance") {
-      return { title: "Appearance settings", description: "Pick an accent color and theme. Changes apply instantly and are saved with your workspace." };
+      return { title: "Appearance settings", description: `Current scheme: ${schemes.find(item => item.id === themeMode())?.name}` };
     }
     if (category === "shortcuts") {
       return { title: "Keyboard shortcuts", description: "Work without leaving the keyboard. Press ? outside a text box to open this guide anywhere." };
@@ -1130,6 +1118,7 @@ function App() {
   }
 
   function selectSettingsCategory(category: SettingsCategory, focus = false) {
+    if (category === "appearance") setSchemeFilter(schemeFor(themeMode()).mode);
     setSettingsCategory(category);
     if (focus) queueMicrotask(() => {
       settings?.querySelector<HTMLButtonElement>(`#settings-tab-${category}`)?.focus();
@@ -1521,40 +1510,31 @@ function App() {
                 <Match when={settingsCategory() === "appearance"}>
                   <div class="settings-group">
                     <div class="settings-group-heading">
-                      <h3>Accent color</h3>
-                      <p>Used for highlights, focus rings, and primary actions across Wing.</p>
+                      <h3>Omarchy color schemes</h3>
                     </div>
-                    <div class="accent-grid" role="group" aria-label="Accent color">
-                      <For each={accents}>{(item) =>
-                        <button type="button" class="accent-swatch" aria-pressed={accent() === item.id}
-                          onClick={() => setAccent(item.id)}>
-                          <span class="accent-dot" style={{ background: item.color, color: accentInk(item.color) }}>
-                            <Show when={accent() === item.id}><Icon name="check" /></Show>
-                          </span>
-                          <span>{item.name}</span>
+                    <div class="theme-options scheme-filter" role="group" aria-label="Filter schemes">
+                      <For each={["dark", "light"]}>{mode =>
+                        <button type="button" class="theme-option" aria-pressed={schemeFilter() === mode}
+                          onClick={() => setSchemeFilter(mode)}>
+                          <Icon name={mode === "dark" ? "moon" : "sun"} />{mode === "dark" ? "Dark" : "Light"}
                         </button>
                       }</For>
                     </div>
-                  </div>
-                  <div class="settings-group">
-                    <div class="settings-group-heading">
-                      <h3>Theme</h3>
-                      <p>System follows your device’s light or dark appearance.</p>
-                    </div>
-                    <div class="theme-options" role="group" aria-label="Theme">
-                      <For each={themeOptions}>{(item) =>
-                        <button type="button" class="theme-option" aria-pressed={themeMode() === item.id}
-                          onClick={() => setThemeMode(item.id)}><Icon name={item.icon} /><span>{item.label}</span></button>
+                    <div class="scheme-grid" role="group" aria-label="Omarchy color schemes">
+                      <For each={schemes.filter(item => item.mode === schemeFilter())}>{scheme =>
+                        <button type="button" class="scheme-option" data-scheme={scheme.id}
+                          style={{ background: scheme.background, color: scheme.foreground }}
+                          aria-pressed={themeMode() === scheme.id} onClick={() => setThemeMode(scheme.id)}>
+                          <span class="scheme-title">{scheme.name}
+                            <Show when={themeMode() === scheme.id}><Icon name="check" /></Show>
+                          </span>
+                          <span class="scheme-stripe" aria-hidden="true">
+                            <For each={[scheme.accent, scheme.magenta, scheme.red, scheme.yellow, scheme.green, scheme.cyan, scheme.blue]}>
+                              {color => <span style={{ background: color }} />}
+                            </For>
+                          </span>
+                        </button>
                       }</For>
-                    </div>
-                  </div>
-                  <div class="settings-group">
-                    <div class="settings-group-heading"><h3>Preview</h3></div>
-                    <div class="appearance-preview" aria-hidden="true">
-                      <span class="preview-dot"><Icon name="arrow" /></span>
-                      <span class="preview-pill">Highlight</span>
-                      <span class="preview-text">Accent text</span>
-                      <span class="preview-button">Primary action</span>
                     </div>
                   </div>
                 </Match>

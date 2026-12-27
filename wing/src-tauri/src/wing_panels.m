@@ -78,7 +78,7 @@ static CGFloat WingLuminance(NSColor *color) {
 
 static NSColor *WingInkForAccent(NSColor *accent) {
     // Mirrors the frontend's accentInk: readable ink for content placed on the accent.
-    return WingLuminance(accent) > 0.33 ? WingRGBA(0.09, 0.075, 0.04, 1.0) : WingWhite(1.0, 1.0);
+    return WingLuminance(accent) > 0.18 ? WingWhite(0.031, 1.0) : WingWhite(1.0, 1.0);
 }
 
 static NSColor *WingWarningColor(void) {
@@ -86,31 +86,42 @@ static NSColor *WingWarningColor(void) {
 }
 
 // Palette tokens mirrored from Wing's main window (see src/App.css).
+// Edge and Quake share a single AppKit panel on the main thread.
+static NSDictionary<NSString *, NSColor *> *WingPalette;
+static NSString *WingSchemeID;
+
 static NSColor *WingCanvasColor(void) {
+    if (WingPalette[@"background"]) return WingPalette[@"background"];
     return WingRGBA(0.070588, 0.070588, 0.070588, 1.0); // #121212
 }
 
 static NSColor *WingUserBubbleColor(void) {
+    if (WingPalette[@"bubble"]) return WingPalette[@"bubble"];
     return WingRGBA(0.164706, 0.164706, 0.164706, 1.0); // #2a2a2a
 }
 
 static NSColor *WingStrongTextColor(void) {
+    if (WingPalette[@"strong"]) return WingPalette[@"strong"];
     return WingRGBA(0.964706, 0.964706, 0.964706, 1.0); // #f6f6f6
 }
 
 static NSColor *WingBodyTextColor(void) {
+    if (WingPalette[@"foreground"]) return WingPalette[@"foreground"];
     return WingRGBA(0.823529, 0.823529, 0.823529, 1.0); // #d2d2d2
 }
 
 static NSColor *WingMutedTextColor(void) {
+    if (WingPalette[@"muted"]) return WingPalette[@"muted"];
     return WingRGBA(0.603922, 0.603922, 0.603922, 1.0); // #9a9a9a
 }
 
 static NSColor *WingNoticeTextColor(void) {
+    if (WingPalette[@"notice"]) return WingPalette[@"notice"];
     return WingRGBA(0.847059, 0.764706, 0.647059, 1.0); // #d8c3a5
 }
 
 static NSColor *WingNoticeLabelColor(void) {
+    if (WingPalette[@"notice"]) return WingPalette[@"notice"];
     return WingRGBA(0.788235, 0.643137, 0.435294, 1.0); // #c9a46f
 }
 
@@ -343,6 +354,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
 @property (nonatomic, copy) NSString *accent;
 @property (nonatomic, copy) NSString *ack;
 @property (nonatomic, copy) NSString *imageError;
+@property (nonatomic, copy) NSDictionary<NSString *, NSString *> *palette;
 @property (nonatomic, copy) NSDictionary *pickers;
 + (instancetype)snapshotFromJSON:(NSString *)json;
 @end
@@ -395,6 +407,7 @@ static void WingConfigurePanel(NSPanel *panel, NSWindowLevel level, BOOL hasShad
     snapshot.accent = WingJSONString(dictionary, @"accent", @"#4285f4");
     snapshot.ack = WingJSONString(dictionary, @"ack", @"");
     snapshot.imageError = WingJSONString(dictionary, @"imageError", @"");
+    if ([dictionary[@"palette"] isKindOfClass:NSDictionary.class]) snapshot.palette = dictionary[@"palette"];
     if ([dictionary[@"pickers"] isKindOfClass:NSDictionary.class]) snapshot.pickers = dictionary[@"pickers"];
     id rawMessages = dictionary[@"messages"];
     if ([rawMessages isKindOfClass:[NSArray class]]) {
@@ -1225,7 +1238,7 @@ typedef NS_ENUM(NSInteger, WingNotchMode) {
     [NSGraphicsContext saveGraphicsState];
     [shape addClip];
 
-    // Flat near-black canvas matching Wing's main window (#121212).
+    // Match the workspace canvas.
     [WingCanvasColor() setFill];
     [shape fill];
 
@@ -2695,7 +2708,8 @@ static NSArray<WingChatItem *> *WingFilterChats(NSArray<WingChatItem *> *chats, 
 
     [NSGraphicsContext saveGraphicsState];
     [shape addClip];
-    [WingCanvasColor() setFill];
+    // The switcher's custom controls use a fixed light-on-dark appearance.
+    [WingWhite(0.071, 1.0) setFill];
     [shape fill];
     [NSGraphicsContext restoreGraphicsState];
 
@@ -3388,7 +3402,7 @@ static NSArray<WingDraftImage *> *WingMergeDraftImages(NSArray<WingDraftImage *>
 
     NSColor *border = self.focused
         ? [(self.accentColor ?: WingRGBA(0.259, 0.522, 0.957, 1.0)) colorWithAlphaComponent:0.50]
-        : WingWhite(1.0, 0.145);
+        : [WingBodyTextColor() colorWithAlphaComponent:0.22];
     [border setStroke];
     path.lineWidth = self.focused ? 1.2 : 1.0;
     [path stroke];
@@ -3449,7 +3463,7 @@ static NSMutableAttributedString *WingInlineMarkdown(NSString *source, NSDiction
                     NSMutableDictionary *attributes = [baseAttributes mutableCopy];
                     NSFont *bold = [NSFont systemFontOfSize:baseFont.pointSize weight:NSFontWeightBold];
                     attributes[NSFontAttributeName] = [[NSFontManager sharedFontManager] convertFont:bold toHaveTrait:NSFontItalicTrait] ?: bold;
-                    attributes[NSForegroundColorAttributeName] = WingWhite(1.0, 0.98);
+                    attributes[NSForegroundColorAttributeName] = WingStrongTextColor();
                     [out appendAttributedString:WingInlineMarkdown(inner, attributes)];
                     index = NSMaxRange(close);
                     continue;
@@ -3462,7 +3476,7 @@ static NSMutableAttributedString *WingInlineMarkdown(NSString *source, NSDiction
                     NSString *inner = [source substringWithRange:NSMakeRange(index + 2, close.location - (index + 2))];
                     NSMutableDictionary *attributes = [baseAttributes mutableCopy];
                     attributes[NSFontAttributeName] = [NSFont systemFontOfSize:baseFont.pointSize weight:NSFontWeightBold];
-                    attributes[NSForegroundColorAttributeName] = WingWhite(1.0, 0.98);
+                    attributes[NSForegroundColorAttributeName] = WingStrongTextColor();
                     [out appendAttributedString:WingInlineMarkdown(inner, attributes)];
                     index = NSMaxRange(close);
                     continue;
@@ -3567,7 +3581,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
             CGFloat headingSize = MIN(23.0, MAX(bodyFont.pointSize, bodyFont.pointSize * headingScale));
             NSDictionary *attributes = @{
                 NSFontAttributeName: [NSFont systemFontOfSize:headingSize weight:NSFontWeightBold],
-                NSForegroundColorAttributeName: WingWhite(0.97, 0.98),
+                NSForegroundColorAttributeName: WingStrongTextColor(),
                 NSParagraphStyleAttributeName: headingParagraph
             };
             appendLine(WingInlineMarkdown(heading, attributes), headingParagraph);
@@ -3713,7 +3727,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
 }
 - (void)renderReply {
     if (!self.ready) return;
-    NSData *args = [NSJSONSerialization dataWithJSONObject:@[self.text] options:0 error:nil];
+    NSData *args = [NSJSONSerialization dataWithJSONObject:@[self.text, @NO, WingSchemeID ?: @"tokyo-night"] options:0 error:nil];
     NSString *json = [[NSString alloc] initWithData:args encoding:NSUTF8StringEncoding];
     [self.reply evaluateJavaScript:[NSString stringWithFormat:@"window.renderReply(...%@)", json] completionHandler:nil];
 }
@@ -3765,7 +3779,7 @@ static NSAttributedString *WingMarkdownAttributedString(NSString *text, NSFont *
     self.reply = [[WingReplyWebView alloc] initWithFrame:self.textField.frame configuration:config];
     self.reply.navigationDelegate = self;
     self.reply.hidden = YES;
-    if (@available(macOS 12.0, *)) self.reply.underPageBackgroundColor = WingRGBA(0.071, 0.071, 0.071, 1);
+    if (@available(macOS 12.0, *)) self.reply.underPageBackgroundColor = WingCanvasColor();
     [self addSubview:self.reply];
     [self.reply loadFileURL:page allowingReadAccessToURL:page.URLByDeletingLastPathComponent];
 }
@@ -4941,6 +4955,32 @@ int32_t wing_set_shortcut(uint32_t key, uint32_t modifiers) {
 
 #pragma mark Accent and header
 
+- (void)applyPanelPalette:(NSDictionary<NSString *, NSString *> *)palette {
+    WingSchemeID = palette[@"id"];
+    NSMutableDictionary *colors = [NSMutableDictionary dictionary];
+    for (NSString *key in @[@"background", @"bubble", @"foreground", @"strong", @"muted", @"notice"]) {
+        if (palette[key]) colors[key] = WingAccentFromHex(palette[key]);
+    }
+    WingPalette = [colors copy];
+    BOOL light = [palette[@"mode"] isEqualToString:@"light"];
+    self.chatPanel.appearance = [NSAppearance appearanceNamed:light ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
+    self.titleLabel.textColor = WingStrongTextColor();
+    self.composerBox.placeholderLabel.textColor = WingMutedTextColor();
+    self.composerBox.textView.textColor = WingStrongTextColor();
+    for (WingIconButton *button in @[self.composeButton, self.closeButton, self.openButton]) {
+        button.tintColor = WingBodyTextColor();
+    }
+    NSMutableAttributedString *empty = [self.transcriptView.emptyLabel.attributedStringValue mutableCopy];
+    [empty addAttribute:NSForegroundColorAttributeName value:WingBodyTextColor() range:NSMakeRange(0, empty.length)];
+    self.transcriptView.emptyLabel.attributedStringValue = empty;
+    for (WingBubbleView *bubble in self.transcriptView.bubbles) {
+        [bubble configureWithRole:bubble.role text:bubble.text provider:bubble.provider accent:self.accentColor];
+        if (@available(macOS 12.0, *)) bubble.reply.underPageBackgroundColor = WingCanvasColor();
+    }
+    [self.chatRoot setNeedsDisplay:YES];
+    [self.composerBox setNeedsDisplay:YES];
+}
+
 - (void)applyAccentColor:(NSColor *)color {
     if (!color) color = WingAccentFromHex(@"#4285f4");
     self.accentColor = color;
@@ -4993,7 +5033,7 @@ int32_t wing_set_shortcut(uint32_t key, uint32_t modifiers) {
     }
     NSColor *tint = self.pinned
         ? WingBlend(self.accentColor, WingWhite(1.0, 1.0), 0.26)
-        : WingWhite(0.86, 0.92);
+        : WingBodyTextColor();
     [self.pinButton setTintColor:tint];
 }
 
@@ -5156,13 +5196,13 @@ int32_t wing_set_shortcut(uint32_t key, uint32_t modifiers) {
         color = WingNoticeTextColor();
     } else if (self.pendingSend) {
         text = @"Sending…";
-        color = WingWhite(1.0, 0.66);
+        color = WingMutedTextColor();
     } else if (self.stopRequested) {
         text = @"Stopping…";
-        color = WingWhite(1.0, 0.70);
+        color = WingMutedTextColor();
     } else if (self.snapshot.busy) {
         text = @"Responding…";
-        color = WingBlend(self.accentColor, WingWhite(1.0, 1.0), 0.32);
+        color = WingBlend(self.accentColor, WingStrongTextColor(), 0.48);
     }
     BOOL visible = text.length > 0;
     self.statusLabel.stringValue = text;
@@ -6127,8 +6167,10 @@ int32_t wing_set_shortcut(uint32_t key, uint32_t modifiers) {
 
     // Accent updates.
     NSString *accentHex = next.accent.length > 0 ? next.accent : @"#4285f4";
-    if (![accentHex isEqualToString:self.accentHex] || !self.accentColor) {
+    BOOL paletteChanged = ![(next.palette ?: @{}) isEqualToDictionary:(old.palette ?: @{})];
+    if (paletteChanged || ![accentHex isEqualToString:self.accentHex] || !self.accentColor) {
         self.accentHex = accentHex;
+        [self applyPanelPalette:next.palette];
         [self applyAccentColor:WingAccentFromHex(accentHex)];
     }
 

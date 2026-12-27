@@ -1,5 +1,5 @@
 import { For, Index, Match, Switch, createMemo, createSignal, createUniqueId, onMount } from "solid-js";
-import ChatMarkdown from "./ChatMarkdown";
+import ChatMarkdown, { copyText } from "./ChatMarkdown";
 import Icon from "./Icon";
 import { createSurfaceData, finite, formatValue, record, bindingKey, dataKey, readData, readResult } from "./a2uiValues";
 import type { ResultText, SurfaceData } from "./a2uiValues";
@@ -383,7 +383,7 @@ function partArtifact(part: Part) {
 export default function A2uiMessage(props: { text: string; streaming?: boolean; onOpenArtifact?: OpenArtifact }) {
   const parts = createMemo(() => splitMessage(props.text, props.streaming ?? false, Boolean(props.onOpenArtifact)));
   // Index keeps streamed Markdown mounted in place instead of remounting it for every chunk.
-  return <Index each={parts()}>{(part) =>
+  return <><Index each={parts()}>{(part) =>
     <Switch>
       <Match when={partText(part())}>
         {(text) => <ChatMarkdown text={text()} />}
@@ -404,5 +404,8 @@ export default function A2uiMessage(props: { text: string; streaming?: boolean; 
       </Match>
       <Match when={part().kind === "invalid"}><div class="message-text">This interactive preview could not be displayed.</div></Match>
     </Switch>
-  }</Index>;
+  }</Index>
+    {!props.streaming && props.text && <button type="button" class="chat-copy" title="Copy response" aria-label="Copy response"
+      onClick={event => void copyText(event.currentTarget, props.text)} />}
+  </>;
 }

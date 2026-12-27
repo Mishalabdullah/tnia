@@ -113,6 +113,18 @@ function interest(compound: boolean) {
   ], { principal: compound ? 3400 : 3800, rate: compound ? 12.5 : 10, years: compound ? 3 : 11, periods: 12 });
 }
 
+test("copies the response source and individual Markdown and code blocks", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async (text: string) => { document.body.dataset.copied = text; } },
+  }));
+  const reply = "**Example**\n\n```md\n# Heading\n```\n\n```ts\n  x < y && z\n```";
+  await openTranscript(page, [reply]);
+  for (const [name, expected] of [["Copy response", reply], ["Copy Markdown", "# Heading\n"], ["Copy code", "  x < y && z\n"]]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied", expected);
+  }
+});
+
 test("renders Markdown around a saved preview and keeps model HTML inert", async ({ page }) => {
   const preview = surface([{ id: "root", component: "Text", text: "Chart details" }]);
   await openTranscript(page, [`## Simple interest\n\n**Interest** = \`P × r × t\`.\n\n${preview}\n\n- First item\n- Second item\n\n`

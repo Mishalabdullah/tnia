@@ -1,5 +1,5 @@
 import { isLocalId } from "./localId";
-import { isAccentId, isThemeMode, type AccentId, type ThemeMode } from "./appearance";
+import { defaultTheme, restoreScheme, type SchemeId } from "./appearance";
 import { isAttachmentRef, type AttachmentRef } from "./attachments";
 import { decodeSummary, type DocumentSummary } from "./documents/types";
 
@@ -62,7 +62,7 @@ export type Workspace = {
   draftAttachments?: Record<string, AttachmentRef[]>;
   view: {
     chatId: string | null; folderId: string | null; collapsedFolders: string[]; provider: Provider | null;
-    sidebar: boolean; documentWidth?: number; accent: AccentId; theme: ThemeMode; autoMemory: boolean;
+    sidebar: boolean; documentWidth?: number; theme: SchemeId; autoMemory: boolean;
     responseStyle: typeof responseStyles[number]["id"];
   };
 };
@@ -70,7 +70,7 @@ export type Workspace = {
 export const legacyStorageKey = "tnia.workspace.v1";
 export const emptyWorkspace: Workspace = {
   folders: [], chats: [], paths: {}, connections: {}, defaultProvider: null, drafts: {},
-  view: { chatId: null, folderId: null, collapsedFolders: [], provider: null, sidebar: true, accent: "blue", theme: "system", autoMemory: true, responseStyle: "default" },
+  view: { chatId: null, folderId: null, collapsedFolders: [], provider: null, sidebar: true, theme: defaultTheme, autoMemory: true, responseStyle: "default" },
 };
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -198,8 +198,7 @@ export function decodeWorkspace(saved: unknown): Workspace {
       sidebar: view.sidebar !== false,
       documentWidth: typeof view.documentWidth === "number" && Number.isInteger(view.documentWidth)
         && view.documentWidth >= 320 && view.documentWidth <= 1600 ? view.documentWidth : 480,
-      accent: isAccentId(view.accent) ? view.accent : "blue",
-      theme: isThemeMode(view.theme) ? view.theme : "system",
+      theme: restoreScheme(view.theme),
       autoMemory: view.autoMemory !== false,
       responseStyle: responseStyles.find(style => style.id === view.responseStyle)?.id ?? "default",
     },

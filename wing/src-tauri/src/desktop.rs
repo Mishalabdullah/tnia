@@ -26,6 +26,8 @@ pub(crate) struct Snapshot {
     blocked: String,
     completion: u64,
     accent: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    palette: Option<std::collections::HashMap<String, String>>,
     ack: String,
     #[serde(rename = "imageError", skip_serializing_if = "Option::is_none")]
     image_error: Option<String>,

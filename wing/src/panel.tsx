@@ -2,6 +2,7 @@ import { batch, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import "./panel.css";
 import A2uiMessage from "./A2uiMessage";
+import { applyAppearance, isScheme } from "./appearance";
 
 type WingHandlers = {
   replyHeight?: { postMessage(height: number): void };
@@ -30,7 +31,10 @@ body.replaceChildren();
 render(Panel, body);
 
 Object.assign(window, {
-  renderReply(nextText: string, nextStreaming?: boolean | { streaming?: boolean }) {
+  renderReply(nextText: string, nextStreaming?: boolean | { streaming?: boolean }, scheme?: string) {
+    if (isScheme(scheme)) {
+      applyAppearance(scheme);
+    }
     batch(() => {
       setText(typeof nextText === "string" ? nextText : "");
       setStreaming(typeof nextStreaming === "boolean" ? nextStreaming : nextStreaming?.streaming === true);

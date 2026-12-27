@@ -223,7 +223,7 @@ test("publishes a complete bounded snapshot and coalesces live text while the ma
   const snapshot = await waitForSnapshot(page, (item) => item.active === "chat-a" && item.blocked === "");
   expect(snapshot).toMatchObject({
     dock: true, dockSide: "right", notch: true, chime: true, active: "chat-a", title: "Moon phases", provider: "codex",
-    running: 0, busy: false, blocked: "", completion: 0, accent: "#4285f4", ack: "",
+    running: 0, busy: false, blocked: "", completion: 0, accent: "#7aa2f7", ack: "",
   });
   expect(snapshot.messages.length).toBeLessThanOrEqual(24);
   expect(snapshot.messages.length).toBeLessThan(24);
@@ -674,8 +674,8 @@ test("desktop settings default on, update snapshots, and persist locally", async
   expect(stored).toEqual({ dock: false, dockSide: "left", notch: true, chime: false });
 
   await settings.getByRole("tab", { name: "Appearance" }).click();
-  await settings.getByRole("button", { name: "Rose" }).click();
-  await waitForSnapshot(page, (item) => item.accent === "#f43f5e");
+  await settings.getByRole("button", { name: "Nord" }).click();
+  await waitForSnapshot(page, (item) => item.accent === "#81a1c1");
 
   await page.reload();
   await expect(page.locator(".composer")).toBeVisible();

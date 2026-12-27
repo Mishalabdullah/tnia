@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import palettes from "../src/omarchy.json" with { type: "json" };
 
 const mod = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -80,41 +81,49 @@ async function savedWorkspace(page: Page) {
   });
 }
 
-test("accent color and theme apply live, persist in the workspace, and survive reload", async ({ page }) => {
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await openWorkspace(page);
+test("Tokyo Night is the default and all Omarchy schemes apply, reset and persist", async ({ page }) => {
+  await page.setViewportSize({ width: 980, height: 720 });
+  await openWorkspace(page, { view: { theme: null, accent: null } });
   const root = page.locator("html");
-  await expect(root).toHaveAttribute("data-theme", "dark");
-  expect(await root.evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim())).toBe("#4285f4");
-
+  await expect(root).toHaveAttribute("data-theme-mode", "tokyo-night");
+  await expect(page.locator("main.workspace")).toHaveCSS("background-color", "rgb(26, 27, 38)");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Provider settings" })).toBeVisible();
   const settings = page.locator("dialog.settings-dialog");
   await settings.getByRole("tab", { name: "Appearance" }).click();
-  await expect(page.getByRole("dialog", { name: "Appearance settings" })).toBeVisible();
-
-  await settings.getByRole("button", { name: "Violet", exact: true }).click();
-  await expect(settings.getByRole("button", { name: "Violet", exact: true })).toHaveAttribute("aria-pressed", "true");
-  expect(await root.evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim())).toBe("#8b5cf6");
-  await expect(settings.locator(".preview-button")).toHaveCSS("background-color", "rgb(139, 92, 246)");
-
-  await settings.getByRole("button", { name: "Light", exact: true }).click();
-  await expect(root).toHaveAttribute("data-theme", "light");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 244, 245)");
-  await expect(settings.locator(".primary-button").filter({ hasText: "Done" })).toHaveCSS("background-color", "rgb(139, 92, 246)");
-
-  await expect.poll(async () => {
-    const saved = await savedWorkspace(page);
-    return saved ? [saved.view.accent, saved.view.theme] : null;
-  }).toEqual(["violet", "light"]);
-
-  await settings.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(settings).toBeHidden();
-
+  const buttons = settings.getByRole("group", { name: "Omarchy color schemes" }).getByRole("button");
+  await expect(buttons).toHaveCount(19);
+  await expect(settings.locator(".appearance-preview, .accent-grid")).toHaveCount(0);
+  const filter = (name: string) => settings.getByRole("button", { name, exact: true }).click();
+  await filter("Light");
+  await expect(buttons).toHaveCount(5);
+  await expect(root).toHaveAttribute("data-theme-mode", "tokyo-night");
+  for (const [name, palette] of Object.entries(palettes)) {
+    await filter(palette.mode === "light" ? "Light" : "Dark");
+    const button = settings.locator(`[data-scheme="${name}"]`);
+    await expect(button.locator(".scheme-stripe span")).toHaveCount(7);
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(root).toHaveAttribute("data-theme-mode", name);
+    await expect(root).toHaveAttribute("data-theme", palette.mode);
+    expect(await root.evaluate(el => ["--workspace-bg", "--text", "--accent"].map(key =>
+      getComputedStyle(el).getPropertyValue(key).trim()))).toEqual([palette.background, palette.foreground, palette.accent]);
+  }
+  await filter("Dark");
+  await settings.getByRole("button", { name: "Nord", exact: true }).click();
+  await expect.poll(async () => (await savedWorkspace(page))?.view.theme).toBe("nord");
   await page.reload();
-  await expect(page.locator(".composer")).toBeVisible();
-  await expect(root).toHaveAttribute("data-theme", "light");
-  expect(await root.evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim())).toBe("#8b5cf6");
+  await expect(root).toHaveAttribute("data-theme-mode", "nord");
+  await expect(page.locator("main.workspace")).toHaveCSS("background-color", "rgb(46, 52, 64)");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await settings.getByRole("tab", { name: "Appearance" }).click();
+  await expect(root).toHaveCSS("--accent", palettes.nord.accent);
+  await expect(buttons).toHaveCount(19);
+});
+
+test("legacy light settings migrate to a light scheme without accent overrides", async ({ page }) => {
+  await openWorkspace(page, { view: { theme: "light", accent: "violet" } });
+  await expect(page.locator("html")).toHaveAttribute("data-theme-mode", "catppuccin-latte");
+  await expect(page.locator("html")).toHaveCSS("--accent", palettes["catppuccin-latte"].accent);
 });
 
 test("keyboard shortcuts toggle the sidebar, open dialogs, and respect modal focus", async ({ page }) => {
@@ -343,10 +352,10 @@ test("connected home stays minimal and send activates with text", async ({ page 
   const send = page.getByRole("button", { name: "Send message" });
   await expect(send).toBeDisabled();
   await expect(send).toHaveCSS("border-radius", "50%");
-  await expect(send).not.toHaveCSS("background-color", "rgb(66, 133, 244)");
+  await expect(send).not.toHaveCSS("background-color", "rgb(122, 162, 247)");
   await editor.fill("Ready");
   await expect(send).toBeEnabled();
-  await expect(send).toHaveCSS("background-color", "rgb(66, 133, 244)");
+  await expect(send).toHaveCSS("background-color", "rgb(122, 162, 247)");
   await editor.clear();
   await expect(page.getByRole("button", { name: /prompts/i })).toHaveCount(0);
 });

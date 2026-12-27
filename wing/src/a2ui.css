@@ -294,3 +294,42 @@
     transition: none;
   }
 }
+.chat-copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: 28px;
+  height: 28px;
+  margin-top: 4px;
+  padding: 5px;
+  background: transparent;
+  color: var(--muted, currentColor);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font: 12px system-ui;
+}
+.chat-copy:hover, .chat-copy:focus-visible { background: var(--control-hover, #8882); color: var(--text-strong); }
+.chat-copy:not([data-feedback])::before {
+  content: "";
+  width: 10px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  transform: translate(2px, 2px);
+}
+.chat-copy:not([data-feedback])::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 1.5px 0 0 1.5px;
+  border-top-left-radius: 3px;
+  transform: translate(-2px, -2px);
+}
+.chat-copy[data-feedback]::before { content: attr(data-feedback); }
+.copy-block { position: relative; }
+.copy-block .chat-copy { position: absolute; top: 2px; right: 5px; background: var(--code-bg); }
+.chat-markdown .copy-block pre { padding-top: 36px; }
