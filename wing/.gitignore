@@ -1,0 +1,7 @@
+node_modules
+dist
+test-results/
+playwright-report/
+public/pdf-resources/
+reader-test-dist/
+src-tauri/panel/

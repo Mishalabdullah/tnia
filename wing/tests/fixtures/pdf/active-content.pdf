@@ -1,0 +1,45 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /OpenAction 6 0 R /AcroForm << /Fields [8 0 R] >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R /Annots [7 0 R 8 0 R] /AA << /O 6 0 R >> >>
+endobj
+5 0 obj
+<< /Length 61 >>
+stream
+BT /F1 12 Tf 30 100 Td (Active content must stay inert) Tj ET
+endstream
+endobj
+6 0 obj
+<< /S /JavaScript /JS (globalThis.__PDF_EXECUTED=true;) >>
+endobj
+7 0 obj
+<< /Type /Annot /Subtype /Link /Rect [20 20 180 60] /A << /S /URI /URI (https://pdf-fixture.invalid/leak) >> >>
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (inert-field) /Rect [20 120 180 150] /P 4 0 R /AA << /K 6 0 R >> >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000114 00000 n 
+0000000171 00000 n 
+0000000241 00000 n 
+0000000408 00000 n 
+0000000519 00000 n 
+0000000593 00000 n 
+0000000720 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+847
+%%EOF

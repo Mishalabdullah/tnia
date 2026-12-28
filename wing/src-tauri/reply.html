@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src data:; script-src 'self'; base-uri 'none'">
+<link rel="stylesheet" href="panel/panel.css">
+<style>
+  html {
+    overflow: hidden; color-scheme: dark; background: var(--bg, #121212);
+    --text: #dedede; --text-soft: #c2c2c2; --text-strong: #fafafa; --muted: #aaa;
+    --border: #383838; --border-strong: #515151; --bg-raised: #222; --surface-bg: #191919;
+    --accent: #649bff; --accent-strong: #9ac0ff; --accent-line: #42669b;
+    --accent-wash: #1c2a41; --accent-wash-strong: #283d60; --accent-glow: #4285f433;
+    --radius-md: 12px; --radius-sm: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box }
+  body { display: flow-root; margin: 0; color: var(--text-soft); font: 15px/1.6 -apple-system, sans-serif; overflow-wrap: anywhere }
+  body > :first-child, li > :first-child { margin-top: 0 }
+  body > :last-child, li > :last-child { margin-bottom: 0 }
+  p, ol, ul, li { margin-block: .75em }
+  ol, ul { padding-left: 1.6em }
+  .katex-display, pre, .markdown-table-scroll { overflow-x: auto; padding-block: .25em }
+  .katex-display > .katex { width: max-content; margin-inline: auto }
+  a { color: #91bcff }
+</style>
+<body><script src="panel/panel.js"></script></body>

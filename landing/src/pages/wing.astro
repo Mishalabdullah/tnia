@@ -1,0 +1,324 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import WingAppDemo from '../components/WingAppDemo.astro';
+---
+
+<Layout
+  title="Wing — A local desktop chat app for my AI CLIs · Tnia"
+  description="I built Wing, a local desktop chat app for Codex, Claude Code, Google Antigravity, and OpenCode. Tauri targets macOS, Windows, and Linux; Windows and Linux builds are not validated yet. In development: no public download, macOS source builds only."
+  path="/wing"
+>
+  <Header current="wing" />
+
+  <main>
+    <div class="page wing-head">
+      <section class="product-head" aria-labelledby="wing-title" data-demo-inert>
+        <img class="wing-icon" src="/wing-icon.png" alt="" width="64" height="64" />
+        <div class="wing-heading">
+          <h1 id="wing-title">Wing</h1>
+          <p class="wing-meta">In development</p>
+        </div>
+        <p class="wing-desc">
+          A local desktop chat app for the AI CLIs you already sign&nbsp;in to. On macOS, it waits at the screen edge
+          as a floating panel. Try the real app with a local sample workspace below.
+        </p>
+      </section>
+    </div>
+
+    <WingAppDemo />
+
+    <div class="page wing-details">
+      <section class="facts" aria-label="Wing details" data-demo-inert>
+        <dl class="fact-list">
+          <div class="fact">
+            <dt>CLIs</dt>
+            <dd>Wing runs Codex, Claude Code, Google Antigravity, and OpenCode using your existing terminal sign-ins.</dd>
+          </div>
+          <div class="fact">
+            <dt>Platforms</dt>
+            <dd>
+              Built with Tauri, targeting macOS, Windows, and Linux. Wing is developed and tested on macOS; Windows and
+              Linux builds are not validated yet.
+            </dd>
+          </div>
+          <div class="fact">
+            <dt>Availability</dt>
+            <dd><strong>In development.</strong> No public download; running Wing requires source access.</dd>
+          </div>
+          <div class="fact">
+            <dt>Privacy</dt>
+            <dd>
+              Projects, chats, and history stay on your device; each CLI keeps its own credentials and talks directly to
+              its provider.
+            </dd>
+          </div>
+        </dl>
+
+        <details class="build">
+          <summary>Build from source (macOS)</summary>
+          <div class="build-body">
+            <p>
+              Running from source needs an existing copy of this repository, Node.js, and Tauri’s macOS build
+              prerequisites.
+            </p>
+            <pre class="setup-code"><code>cd wing
+npm ci
+npm run tauri dev</code></pre>
+            <p class="build-note">
+              On macOS, run from Terminal.app or a plain Ghostty tab, outside background multiplexers such as Herdr.
+            </p>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <Footer />
+</Layout>
+
+<style>
+  .wing-head {
+    padding-top: clamp(36px, 7vw, 56px);
+  }
+
+  .product-head {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+  }
+
+  .wing-icon {
+    grid-column: 1;
+    grid-row: 1;
+    width: 64px;
+    height: 64px;
+    border-radius: 15px;
+    box-shadow: 0 0 0 1px var(--rule);
+  }
+
+  .wing-heading {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .wing-heading h1 {
+    color: var(--ink);
+    font-size: clamp(1.9rem, 4.4vw, 2.25rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+  }
+
+  .wing-meta {
+    margin-top: 7px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .wing-desc {
+    grid-column: 1 / -1;
+    max-width: 54ch;
+    margin-top: 18px;
+    color: var(--ink-soft);
+    font-size: 16px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .facts {
+    margin-top: clamp(38px, 6vw, 54px);
+  }
+
+  .fact-list {
+    border-top: 1px solid var(--rule);
+  }
+
+  .fact {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 24px;
+    padding: 15px 0;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  .fact:first-child {
+    border-top: 0;
+  }
+
+  .fact dt {
+    padding-top: 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+    text-transform: uppercase;
+  }
+
+  .fact dd {
+    min-width: 0;
+    color: var(--ink-soft);
+    font-size: 14px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .fact strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .build {
+    border-top: 1px solid var(--rule-soft);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .build summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    list-style: none;
+    cursor: pointer;
+    transition: color 140ms ease;
+  }
+
+  .build summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .build summary::after {
+    content: "+";
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1;
+    transition: color 140ms ease;
+  }
+
+  .build[open] summary::after {
+    content: "−";
+    color: var(--ink);
+  }
+
+  .build summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  .build-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 544px;
+    padding: 3px 0 18px;
+    color: var(--ink-soft);
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  @media (hover: hover) {
+    .build summary:hover,
+    .build summary:hover::after {
+      color: var(--accent);
+    }
+  }
+
+  .build-body p {
+    text-wrap: pretty;
+  }
+
+  .build-note {
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .setup-code {
+    max-width: 340px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  @media (max-width: 560px) {
+    .wing-head {
+      padding-top: 32px;
+    }
+
+    .product-head {
+      grid-template-columns: 56px minmax(0, 1fr);
+      column-gap: 14px;
+    }
+
+    .wing-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 13px;
+    }
+
+    .wing-heading h1 {
+      font-size: 2rem;
+    }
+
+    .wing-meta {
+      margin-top: 5px;
+      font-size: 11.5px;
+    }
+
+    .wing-desc {
+      margin-top: 14px;
+      font-size: 15px;
+    }
+
+    .facts {
+      margin-top: 34px;
+    }
+
+    .fact {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 5px;
+      padding: 13px 0;
+    }
+
+    .fact dt {
+      padding-top: 0;
+    }
+
+    .fact dd {
+      font-size: 13.5px;
+    }
+
+    .build summary {
+      padding: 13px 0;
+      font-size: 13px;
+    }
+
+    .build-body {
+      padding-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .build-note {
+      font-size: 12px;
+    }
+  }
+</style>

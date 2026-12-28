@@ -1,0 +1,82 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  path?: string;
+}
+
+const { title, description, path = '/' } = Astro.props;
+const canonical = new URL(path, 'https://tnia.xyz').href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f4ef" />
+    <style is:inline>
+      :root {
+        color-scheme: light dark;
+        background-color: #f5f4ef;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          background-color: #141412;
+        }
+      }
+      html[data-theme="light"] {
+        color-scheme: light;
+        background-color: #f5f4ef;
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        background-color: #141412;
+      }
+    </style>
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var key = 'tnia-theme';
+        var pref = null;
+        try {
+          var stored = localStorage.getItem(key);
+          if (stored === 'system' || stored === 'light' || stored === 'dark') pref = stored;
+        } catch (error) {}
+        if (!pref) {
+          try {
+            var match = document.cookie.match(/(?:^|;\s*)tnia-theme=(system|light|dark)(?:;|$)/);
+            if (match) pref = match[1];
+          } catch (error) {}
+        }
+        if (!pref) pref = 'system';
+        var dark = false;
+        try {
+          dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch (error) {}
+        var theme = pref === 'system' ? (dark ? 'dark' : 'light') : pref;
+        root.dataset.theme = theme;
+        root.dataset.themePref = pref;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#141412' : '#f5f4ef');
+      })();
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tnia" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body id="top">
+    <slot />
+  </body>
+</html>
