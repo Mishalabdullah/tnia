@@ -2,7 +2,6 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import WingAppDemo from '../components/WingAppDemo.astro';
 ---
 
 <Layout
@@ -14,7 +13,7 @@ import WingAppDemo from '../components/WingAppDemo.astro';
 
   <main>
     <div class="page wing-head">
-      <section class="product-head" aria-labelledby="wing-title" data-demo-inert>
+      <section class="product-head" aria-labelledby="wing-title">
         <img class="wing-icon" src="/wing-icon.png" alt="" width="64" height="64" />
         <div class="wing-heading">
           <h1 id="wing-title">Wing</h1>
@@ -22,15 +21,13 @@ import WingAppDemo from '../components/WingAppDemo.astro';
         </div>
         <p class="wing-desc">
           A local desktop chat app for the AI CLIs you already sign&nbsp;in to. On macOS, it waits at the screen edge
-          as a floating panel. Try the real app with a local sample workspace below.
+          as a floating panel.
         </p>
       </section>
     </div>
 
-    <WingAppDemo />
-
     <div class="page wing-details">
-      <section class="facts" aria-label="Wing details" data-demo-inert>
+      <section class="facts" aria-label="Wing details">
         <dl class="fact-list">
           <div class="fact">
             <dt>CLIs</dt>
