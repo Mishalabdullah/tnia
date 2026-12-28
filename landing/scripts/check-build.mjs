@@ -380,7 +380,7 @@ group('home content and voice', () => {
   for (const phrase of [
     'Use them if you want. Think you can do better? Fork them and prove it.',
     'My goal: free and open source software for macOS, Windows, and Linux.',
-    'A local desktop chat app for the AI CLIs you already sign in to.',
+    'Desktop chat for your AI CLIs, with LaTeX equations, charts, and interactive calculators.',
     'Wing',
     'Tools',
   ]) {
@@ -405,8 +405,11 @@ group('wing content, downloads, and answer sections', () => {
   equal(h1s[0], 'Wing', 'wing: h1 is Wing');
 
   for (const phrase of [
-    'Wing is a local desktop chat app for the AI CLIs you already sign in to.',
-    'On macOS, open Wing from the edge of your screen.',
+    'Interactive calculators',
+    'LaTeX equations',
+    'Charts and tables',
+    'Markdown and code',
+    'Quick chat on macOS',
     'Supported CLIs',
     'Codex',
     'Claude Code',

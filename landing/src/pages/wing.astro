@@ -19,14 +19,46 @@ import { PAGES, REPO_URL } from '../lib/site';
         <img class="wing-icon" src="/wing-icon.png" alt="" width="96" height="96" />
         <h1 id="wing-title">Wing</h1>
         <p class="wing-desc">
-          Wing is a local desktop chat app for the AI CLIs you already sign in to.
-          On macOS, open Wing from the edge of your screen.
+          Turn replies from your AI command-line tools into readable equations, charts, and interactive controls in one desktop app.
         </p>
       </section>
 
       <div class="downloads" id="download">
         <WingDownloads />
       </div>
+
+      <section class="features" aria-labelledby="features-title">
+        <h2 id="features-title">What you can do in a reply</h2>
+        <div class="example">
+          <div>
+            <h3>Interactive calculators</h3>
+            <p>Ask for a calculator, then move a slider to explore different values. Results update locally without sending another prompt.</p>
+          </div>
+          <div class="calculator">
+            <label for="side">Side of a square</label>
+            <output for="side" id="area">A = 5² = 25 m²</output>
+            <input id="side" type="range" min="1" max="10" value="5" aria-valuetext="5 meters" hidden />
+          </div>
+        </div>
+        <div class="feature-grid">
+          <div>
+            <h3>LaTeX equations</h3>
+            <p>Read fractions, integrals, and exponents as typeset math alongside the explanation.</p>
+          </div>
+          <div>
+            <h3>Charts and tables</h3>
+            <p>Compare values in a bar chart, see proportions in a pie chart, or check exact figures in a table.</p>
+          </div>
+          <div>
+            <h3>Markdown and code</h3>
+            <p>Copy a single code block to your editor or save the whole reply with its Markdown formatting intact.</p>
+          </div>
+          <div>
+            <h3>Quick chat on macOS</h3>
+            <p>Open a floating chat panel at the edge of your screen while keeping your work in view.</p>
+          </div>
+        </div>
+      </section>
 
       <section class="details" aria-label="About Wing">
         <section class="detail" id="supported-clis" aria-labelledby="supported-clis-title">
@@ -92,7 +124,66 @@ import { PAGES, REPO_URL } from '../lib/site';
   <Footer />
 </Layout>
 
+<script>
+  const side = document.querySelector<HTMLInputElement>('#side')!;
+  const area = document.querySelector<HTMLOutputElement>('#area')!;
+  function updateArea() {
+    const n = side.valueAsNumber;
+    side.setAttribute('aria-valuetext', `${n} ${n === 1 ? 'meter' : 'meters'}`);
+    area.value = `A = ${n}² = ${n * n} m²`;
+  }
+  side.addEventListener('input', updateArea);
+  updateArea();
+  side.hidden = false;
+</script>
+
 <style>
+  .features {
+    margin-top: clamp(40px, 6vw, 56px);
+  }
+  .features h2 {
+    font-size: 22px;
+    letter-spacing: -0.03em;
+  }
+  .features h3 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .features p {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .example, .feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+    gap: 24px 32px;
+    margin-top: 24px;
+  }
+  .example {
+    align-items: center;
+  }
+  .calculator {
+    display: grid;
+    gap: 6px;
+    padding: 14px 20px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .calculator output {
+    color: var(--ink);
+    font: italic 24px Georgia, serif;
+  }
+  .calculator input {
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
   .wing {
     padding-top: clamp(36px, 5vw, 52px);
   }
