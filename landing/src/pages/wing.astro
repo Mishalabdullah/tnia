@@ -3,32 +3,33 @@ import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import WingDownloads from '../components/WingDownloads.astro';
+import { PAGES, REPO_URL } from '../lib/site';
 ---
 
 <Layout
-  title="Wing — A local desktop chat app for my AI CLIs · Tnia"
-  description="Download Wing for macOS, Windows, or Linux. Chat locally with Codex, Claude Code, Google Antigravity, and OpenCode using your existing CLI sign-ins."
-  path="/wing"
+  title={PAGES.wing.title}
+  description={PAGES.wing.description}
+  path={PAGES.wing.path}
 >
   <Header current="wing" />
 
   <main>
     <div class="page wing">
-      <section class="hero" aria-labelledby="wing-title">
+      <section class="hero" id="what-is-wing" aria-labelledby="wing-title">
         <img class="wing-icon" src="/wing-icon.png" alt="" width="96" height="96" />
         <h1 id="wing-title">Wing</h1>
         <p class="wing-desc">
-          Chat with your AI command-line tools in one desktop app.
+          Wing is a local desktop chat app for the AI CLIs you already sign in to.
           On macOS, open Wing from the edge of your screen.
         </p>
       </section>
 
-      <div class="downloads">
+      <div class="downloads" id="download">
         <WingDownloads />
       </div>
 
       <section class="details" aria-label="About Wing">
-        <div class="detail">
+        <section class="detail" id="supported-clis" aria-labelledby="supported-clis-title">
           <span class="detail-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="4.5" width="18" height="15" rx="3" />
@@ -36,15 +37,31 @@ import WingDownloads from '../components/WingDownloads.astro';
             </svg>
           </span>
           <div class="detail-copy">
-            <h2>Supported CLIs</h2>
+            <h2 id="supported-clis-title">Supported CLIs</h2>
             <p>
-              Works with Codex, Claude Code, Google Antigravity, and OpenCode, using the sign-ins you already have in
-              your terminal.
+              Wing runs Codex, Claude Code, Google Antigravity, and OpenCode from the CLI tools installed in your
+              terminal, using the sign-ins you already have.
             </p>
           </div>
-        </div>
+        </section>
 
-        <div class="detail">
+        <section class="detail" id="platforms" aria-labelledby="platforms-title">
+          <span class="detail-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4.5" width="18" height="12" rx="2.5" />
+              <path d="M8.5 20h7M12 16.5V20" />
+            </svg>
+          </span>
+          <div class="detail-copy">
+            <h2 id="platforms-title">Platforms</h2>
+            <p>
+              Wing publishes installers for macOS (Apple silicon and Intel), Windows x64, and Linux x64. It is
+              developed and tested on macOS today; Windows and Linux builds are not validated yet.
+            </p>
+          </div>
+        </section>
+
+        <section class="detail" id="local-history" aria-labelledby="local-history-title">
           <span class="detail-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3l7-2.8z" />
@@ -52,14 +69,15 @@ import WingDownloads from '../components/WingDownloads.astro';
             </svg>
           </span>
           <div class="detail-copy">
-            <h2>Local chat history</h2>
+            <h2 id="local-history-title">Local history vs. inference</h2>
             <p>
-              Wing stores projects and chat history on your device. Each CLI sends requests directly to its provider.
+              Wing stores projects and chat history on your device. It does not run model inference: each CLI keeps
+              its own credentials and sends requests directly to its provider.
             </p>
           </div>
-        </div>
+        </section>
 
-        <a class="detail repo" href="https://github.com/Mishalabdullah/tnia">
+        <a class="detail repo" href={REPO_URL}>
           <span class="detail-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M8.5 8L4 12l4.5 4M15.5 8L20 12l-4.5 4M13.5 5.5l-3 13" />
@@ -77,6 +95,10 @@ import WingDownloads from '../components/WingDownloads.astro';
 <style>
   .wing {
     padding-top: clamp(36px, 5vw, 52px);
+  }
+
+  .wing [id] {
+    scroll-margin-top: 24px;
   }
 
   .hero {

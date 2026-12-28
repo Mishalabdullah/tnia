@@ -1,5 +1,6 @@
 ---
 import ThemeSwitch from './ThemeSwitch.astro';
+import { ROUTES } from '../lib/site';
 
 interface Props {
   current?: 'home' | 'wing';
@@ -14,7 +15,7 @@ const { current = 'home' } = Astro.props;
       current === 'home' ? (
         <span class="wordmark">Tnia</span>
       ) : (
-        <a class="wordmark wordmark-back" href="/">
+        <a class="wordmark wordmark-back" href={ROUTES.home}>
           <span class="sr-only">Back to </span>
           <span class="back-arrow" aria-hidden="true">←</span>
           <span>Tnia</span>

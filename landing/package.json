@@ -9,6 +9,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "check": "node scripts/check-build.mjs",
+    "test": "npm run build && npm run check",
     "astro": "astro"
   },
   "dependencies": {

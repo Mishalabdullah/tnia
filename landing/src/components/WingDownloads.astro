@@ -1,6 +1,8 @@
 ---
-const version = '0.1.1';
-const releases = 'https://github.com/Mishalabdullah/tnia/releases';
+import { REPO_URL, WING_VERSION } from '../lib/site';
+
+const version = WING_VERSION;
+const releases = `${REPO_URL}/releases`;
 const assets = `${releases}/download/v${version}`;
 
 const platforms = [

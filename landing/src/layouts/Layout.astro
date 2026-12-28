@@ -1,5 +1,13 @@
 ---
 import '../styles/global.css';
+import {
+  OG_IMAGE,
+  ROUTES,
+  SITE_NAME,
+  buildJsonLd,
+  canonicalUrl,
+  serializeJsonLd,
+} from '../lib/site';
 
 interface Props {
   title: string;
@@ -7,8 +15,10 @@ interface Props {
   path?: string;
 }
 
-const { title, description, path = '/' } = Astro.props;
-const canonical = new URL(path, 'https://tnia.xyz').href;
+const { title, description, path = ROUTES.home } = Astro.props;
+const canonical = canonicalUrl(path);
+const ogImage = canonicalUrl(OG_IMAGE.path);
+const jsonLd = serializeJsonLd(buildJsonLd({ path, title, description }));
 ---
 
 <!doctype html>
@@ -67,14 +77,24 @@ const canonical = new URL(path, 'https://tnia.xyz').href;
         if (meta) meta.setAttribute('content', theme === 'dark' ? '#141412' : '#f5f4ef');
       })();
     </script>
+    <link rel="canonical" href={canonical} />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Tnia" />
+    <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content={OG_IMAGE.type} />
+    <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+    <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+    <meta property="og:image:alt" content={OG_IMAGE.alt} />
     <meta name="twitter:card" content="summary" />
-    <link rel="canonical" href={canonical} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={OG_IMAGE.alt} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script type="application/ld+json" set:html={jsonLd} />
   </head>
   <body id="top">
     <slot />

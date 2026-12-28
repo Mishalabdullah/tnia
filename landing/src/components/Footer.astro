@@ -1,4 +1,6 @@
 ---
+import { AUTHOR_URL } from '../lib/site';
+
 interface Props {
   showByline?: boolean;
 }
@@ -12,7 +14,7 @@ const { showByline = true } = Astro.props;
       showByline && (
         <p class="footer-byline">
           Built by{' '}
-          <a href="https://mishalabdullah.com" target="_blank" rel="noopener noreferrer">Mishal</a>
+          <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">Mishal</a>
         </p>
       )
     }
