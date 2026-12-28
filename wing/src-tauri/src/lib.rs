@@ -20,8 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use database::{
-    Database, Document, DocumentSummary, Memory, MemoryAction, MemoryKind, NewDocument,
-    SaveDraftResult, StageDraft, StoredWorkspace, memory_fingerprint,
+    Database, Document, DocumentSummary, Memory, MemoryAction, MemoryExpectation, MemoryKind,
+    NewDocument, SaveDraftResult, StageDraft, StoredWorkspace, memory_fingerprint,
 };
 use providers::{Provider, TurnEvent, TurnRequest, TurnResult};
 use tauri::{Manager, ipc::Channel};
@@ -137,19 +137,24 @@ async fn add_memory(
 async fn update_memory(
     app: tauri::AppHandle,
     id: i64,
+    expected: MemoryExpectation,
     key: Option<String>,
     text: Option<String>,
     kind: Option<MemoryKind>,
 ) -> Result<Vec<Memory>, String> {
     with_document_store(app, move |database| {
-        database.update_memory(id, key.as_deref(), text.as_deref(), kind)
+        database.update_memory(id, &expected, key.as_deref(), text.as_deref(), kind)
     })
     .await
 }
 
 #[tauri::command]
-async fn delete_memory(app: tauri::AppHandle, id: i64) -> Result<Vec<Memory>, String> {
-    with_document_store(app, move |database| database.delete_memory(id)).await
+async fn delete_memory(
+    app: tauri::AppHandle,
+    id: i64,
+    expected: MemoryExpectation,
+) -> Result<Vec<Memory>, String> {
+    with_document_store(app, move |database| database.delete_memory(id, &expected)).await
 }
 
 #[tauri::command]
@@ -284,19 +289,21 @@ async fn run_turn(
                 let applied = with_document_store(app.clone(), move |database| {
                     database.apply_memory_actions(&memories, &actions)
                 })
-                .await?;
-                if applied {
-                    result.mark_memory_changed();
-                }
+                .await;
+                result.apply_auto_memory_result(applied);
             }
         }
         if let Some(session_id) = result.session_id() {
             let session_id = session_id.to_owned();
             let provider_key = request.provider.key();
             let fingerprint = fingerprint.clone();
-            with_document_store(app.clone(), move |database| {
+            let recorded = with_document_store(app.clone(), move |database| {
                 database.record_session(provider_key, &session_id, &fingerprint)
-            }).await?;
+            })
+            .await;
+            if recorded.is_err() {
+                result.record_session_failure();
+            }
         }
         Ok(result)
     }.await;

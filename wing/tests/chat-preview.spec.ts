@@ -12,8 +12,11 @@ function surface(components: unknown[], dataModel?: Record<string, number>, upda
   ])}\n${fence}`;
 }
 
-async function openTranscript(page: Page, replies: string[], streamed?: string, savedModel: string | null = null) {
-  await page.addInitScript(({ texts, stream, savedModel }) => {
+async function openTranscript(
+  page: Page, replies: string[], streamed?: string, savedModel: string | null = null,
+  failureNotice: string | null = null,
+) {
+  await page.addInitScript(({ texts, stream, savedModel, notice }) => {
     const callbacks = new Map<number, (message: unknown) => void>();
     let callbackId = 0;
     const workspace = {
@@ -57,14 +60,14 @@ async function openTranscript(page: Page, replies: string[], streamed?: string, 
             await new Promise((resolve) => window.addEventListener("finish-test-turn", resolve, { once: true }));
             window.removeEventListener("append-test-turn", append);
             callback?.({ index, end: true });
-            return { text, sessionId: "native-test", notice: null,
-              memoryChanged: args.request.autoMemory && stream === "Metric units it is." };
+            return { text, sessionId: "native-test", notice,
+              memoryChanged: !notice && args.request.autoMemory && stream === "Metric units it is." };
           }
           throw new Error(`Unexpected desktop command: ${command}`);
         },
       },
     });
-  }, { texts: replies, stream: streamed, savedModel });
+  }, { texts: replies, stream: streamed, savedModel, notice: failureNotice });
   await page.goto("/");
 }
 
@@ -91,6 +94,20 @@ test("memory confirmation appears only after a successful write", async ({ page 
   await expect(page.getByText(/Memory updated/)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("finish-test-turn")));
   await expect(page.getByText(/Memory updated/)).toBeVisible();
+});
+
+test("failed automatic memory save keeps the completed answer and shows a safe notice", async ({ page }) => {
+  const notice = "Your answer is shown, but Wing couldn't save memory updates. Review your memories in Settings → Memory.";
+  await openTranscript(page, [], "Completed answer.", null, notice);
+  const editor = page.getByRole("textbox", { name: "Message" });
+  await editor.fill("Remember this.");
+  await editor.press("Enter");
+  await expect(page.getByText("Completed answer.")).toBeVisible();
+  await expect(page.getByText(notice)).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-test-turn")));
+  await expect(page.getByText(notice)).toBeVisible();
+  await expect(page.getByText("Completed answer.")).toBeVisible();
+  await expect(page.getByText(/Memory updated/)).toHaveCount(0);
 });
 
 function interest(compound: boolean) {

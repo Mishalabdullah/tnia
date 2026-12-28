@@ -454,6 +454,29 @@ pub(crate) struct Memory {
     pub kind: MemoryKind,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct MemoryExpectation {
+    pub key: String,
+    pub text: String,
+    pub kind: MemoryKind,
+}
+
+impl From<&Memory> for MemoryExpectation {
+    fn from(memory: &Memory) -> Self {
+        Self {
+            key: memory.key.clone(),
+            text: memory.text.clone(),
+            kind: memory.kind,
+        }
+    }
+}
+
+const MEMORY_UPDATE_CONFLICT: &str =
+    "This memory changed since you started editing. Refresh memories and review your changes before saving.";
+const MEMORY_DELETE_CONFLICT: &str =
+    "This memory changed since you opened delete. Refresh memories and review before deleting.";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum MemoryAction {
     Search {
@@ -1690,16 +1713,18 @@ impl Database {
     pub(crate) fn update_memory(
         &mut self,
         id: i64,
+        expected: &MemoryExpectation,
         key: Option<&str>,
         text: Option<&str>,
         kind: Option<MemoryKind>,
     ) -> Result<Vec<Memory>, String> {
-        self.update_memory_at(id, key, text, kind, now_unix())
+        self.update_memory_at(id, expected, key, text, kind, now_unix())
     }
 
     fn update_memory_at(
         &mut self,
         id: i64,
+        expected: &MemoryExpectation,
         key: Option<&str>,
         text: Option<&str>,
         kind: Option<MemoryKind>,
@@ -1731,12 +1756,18 @@ impl Database {
             )
             .optional()
             .map_err(memory_error)?;
-        let Some((current_key, current_text, current_kind)) = current else {
+        let Some((current_key, current_text, raw_kind)) = current else {
             return Err("That memory no longer exists.".into());
         };
-        let Some(current_kind) = MemoryKind::parse(&current_kind) else {
+        let Some(current_kind) = MemoryKind::parse(&raw_kind) else {
             return Err("A saved memory is invalid.".into());
         };
+        if current_key != expected.key
+            || current_text != expected.text
+            || current_kind != expected.kind
+        {
+            return Err(MEMORY_UPDATE_CONFLICT.into());
+        }
         let new_key = key.unwrap_or_else(|| current_key.clone());
         let new_text = text.unwrap_or_else(|| current_text.clone());
         let new_kind = kind.unwrap_or(current_kind);
@@ -1755,12 +1786,21 @@ impl Database {
             if duplicate.is_some() {
                 return Err("A memory with this key already exists.".into());
             }
-            transaction
+            let changed_rows = transaction
                 .execute(
                     "UPDATE memories
                      SET key = ?1, text = ?2, kind = ?3, updated_at = ?4
-                     WHERE id = ?5",
-                    params![new_key, new_text, new_kind.as_str(), now, id],
+                     WHERE id = ?5 AND key = ?6 AND text = ?7 AND kind = ?8",
+                    params![
+                        new_key,
+                        new_text,
+                        new_kind.as_str(),
+                        now,
+                        id,
+                        current_key,
+                        current_text,
+                        current_kind.as_str()
+                    ],
                 )
                 .map_err(|error| {
                     if error.to_string().contains("UNIQUE") {
@@ -1769,6 +1809,9 @@ impl Database {
                         memory_error(error)
                     }
                 })?;
+            if changed_rows != 1 {
+                return Err(MEMORY_UPDATE_CONFLICT.into());
+            }
             if new_kind == MemoryKind::Core {
                 ensure_core_budget(&transaction)?;
             }
@@ -1778,7 +1821,11 @@ impl Database {
         Ok(memories)
     }
 
-    pub(crate) fn delete_memory(&mut self, id: i64) -> Result<Vec<Memory>, String> {
+    pub(crate) fn delete_memory(
+        &mut self,
+        id: i64,
+        expected: &MemoryExpectation,
+    ) -> Result<Vec<Memory>, String> {
         if id <= 0 {
             return Err("Invalid memory ID.".into());
         }
@@ -1786,11 +1833,40 @@ impl Database {
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(memory_error)?;
-        let changed = transaction
-            .execute("DELETE FROM memories WHERE id = ?1", [id])
+        let current = transaction
+            .query_row(
+                "SELECT key, text, kind FROM memories WHERE id = ?1",
+                [id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()
             .map_err(memory_error)?;
-        if changed == 0 {
+        let Some((current_key, current_text, raw_kind)) = current else {
             return Err("That memory no longer exists.".into());
+        };
+        let Some(current_kind) = MemoryKind::parse(&raw_kind) else {
+            return Err("A saved memory is invalid.".into());
+        };
+        if current_key != expected.key
+            || current_text != expected.text
+            || current_kind != expected.kind
+        {
+            return Err(MEMORY_DELETE_CONFLICT.into());
+        }
+        let changed = transaction
+            .execute(
+                "DELETE FROM memories WHERE id = ?1 AND key = ?2 AND text = ?3 AND kind = ?4",
+                params![id, expected.key, expected.text, expected.kind.as_str()],
+            )
+            .map_err(memory_error)?;
+        if changed != 1 {
+            return Err(MEMORY_DELETE_CONFLICT.into());
         }
         let memories = read_memories(&transaction)?;
         transaction.commit().map_err(memory_error)?;
@@ -2070,6 +2146,36 @@ mod tests {
         }
     }
 
+    fn expectation_for(database: &Database, id: i64) -> MemoryExpectation {
+        database
+            .list_memories()
+            .unwrap()
+            .into_iter()
+            .find(|memory| memory.id == id)
+            .map(|memory| MemoryExpectation::from(&memory))
+            .unwrap_or(MemoryExpectation {
+                key: String::new(),
+                text: String::new(),
+                kind: MemoryKind::Memory,
+            })
+    }
+
+    fn update_existing(
+        database: &mut Database,
+        id: i64,
+        key: Option<&str>,
+        text: Option<&str>,
+        kind: Option<MemoryKind>,
+    ) -> Result<Vec<Memory>, String> {
+        let expected = expectation_for(database, id);
+        database.update_memory(id, &expected, key, text, kind)
+    }
+
+    fn delete_existing(database: &mut Database, id: i64) -> Result<Vec<Memory>, String> {
+        let expected = expectation_for(database, id);
+        database.delete_memory(id, &expected)
+    }
+
     fn set_updated_at(database: &Database, id: i64, updated_at: i64) {
         database
             .connection
@@ -2156,45 +2262,40 @@ mod tests {
             .unwrap();
         assert_eq!(normalized.last().unwrap().key, "a b");
 
-        let updated = database
-            .update_memory(permanent_id, Some("Favorite Sport"), Some("Skiing"), None)
+        let updated = update_existing(&mut database, permanent_id, Some("Favorite Sport"), Some("Skiing"), None)
             .unwrap();
         assert_eq!(updated.len(), 4);
         assert_eq!(
             updated[0],
             memory(permanent_id, "favorite sport", "Skiing", MemoryKind::Memory)
         );
-        let promoted = database
-            .update_memory(core_id, None, Some("Alex Rivera"), Some(MemoryKind::Memory))
+        let promoted = update_existing(&mut database, core_id, None, Some("Alex Rivera"), Some(MemoryKind::Memory))
             .unwrap();
         assert_eq!(
             promoted.iter().find(|memory| memory.id == core_id).unwrap().kind,
             MemoryKind::Memory
         );
 
-        let conflict = database
-            .update_memory(permanent_id, Some("NAME"), None, None)
+        let conflict = update_existing(&mut database, permanent_id, Some("NAME"), None, None)
             .unwrap_err();
         assert!(conflict.contains("already exists"), "{conflict}");
-        let duplicate = database
-            .update_memory(permanent_id, Some("A B"), None, None)
+        let duplicate = update_existing(&mut database, permanent_id, Some("A B"), None, None)
             .unwrap_err();
         assert!(duplicate.contains("already exists"), "{duplicate}");
         assert_eq!(database.list_memories().unwrap()[0].key, "favorite sport");
 
-        assert!(database.update_memory(0, None, Some("x"), None).is_err());
-        assert!(database.update_memory(permanent_id, None, None, None).is_err());
-        assert!(database.update_memory(9999, Some("missing"), None, None).is_err());
-        assert!(database.update_memory(permanent_id, Some(" "), None, None).is_err());
-        assert!(database
-            .update_memory(permanent_id, None, Some(&"x".repeat(501)), None)
+        assert!(update_existing(&mut database, 0, None, Some("x"), None).is_err());
+        assert!(update_existing(&mut database, permanent_id, None, None, None).is_err());
+        assert!(update_existing(&mut database, 9999, Some("missing"), None, None).is_err());
+        assert!(update_existing(&mut database, permanent_id, Some(" "), None, None).is_err());
+        assert!(update_existing(&mut database, permanent_id, None, Some(&"x".repeat(501)), None)
             .is_err());
 
-        let after_delete = database.delete_memory(core_id).unwrap();
+        let after_delete = delete_existing(&mut database, core_id).unwrap();
         assert_eq!(after_delete.len(), 3);
         assert!(!after_delete.iter().any(|memory| memory.id == core_id));
-        assert!(database.delete_memory(core_id).is_err());
-        assert!(database.delete_memory(0).is_err());
+        assert!(delete_existing(&mut database, core_id).is_err());
+        assert!(delete_existing(&mut database, 0).is_err());
         drop(database);
 
         let reopened = Database::open(&path).unwrap();
@@ -2251,8 +2352,7 @@ mod tests {
 
         // Moving one core entry back to normal frees budget for another core entry.
         let core_id = core[0].id;
-        let moved = database
-            .update_memory(core_id, None, None, Some(MemoryKind::Memory))
+        let moved = update_existing(&mut database, core_id, None, None, Some(MemoryKind::Memory))
             .unwrap();
         assert_eq!(moved.len(), 100 + accepted_core);
         let added = database
@@ -2556,8 +2656,7 @@ mod tests {
         assert_eq!(database.list_memories().unwrap(), current);
 
         // Stale snapshots, invalid payloads and secret payloads are rejected atomically.
-        let manually_edited = database
-            .update_memory(preference_id, None, Some("Use Kelvin"), None)
+        let manually_edited = update_existing(&mut database, preference_id, None, Some("Use Kelvin"), None)
             .unwrap();
         assert!(
             !database
@@ -2694,6 +2793,300 @@ mod tests {
     }
 
     #[test]
+    fn memory_expectation_wire_contract_requires_key_text_and_kind() {
+        let expected: MemoryExpectation = serde_json::from_value(serde_json::json!({
+            "key": "units",
+            "text": "Metric",
+            "kind": "memory"
+        }))
+        .unwrap();
+        assert_eq!(
+            expected,
+            MemoryExpectation {
+                key: "units".into(),
+                text: "Metric".into(),
+                kind: MemoryKind::Memory,
+            }
+        );
+        assert_eq!(
+            serde_json::to_value(&expected).unwrap(),
+            serde_json::json!({"key": "units", "text": "Metric", "kind": "memory"})
+        );
+        for invalid in [
+            serde_json::json!({"key": "units", "text": "Metric"}),
+            serde_json::json!({"key": "units", "kind": "memory"}),
+            serde_json::json!({"text": "Metric", "kind": "memory"}),
+            serde_json::json!({"key": "units", "text": "Metric", "kind": "other"}),
+        ] {
+            assert!(serde_json::from_value::<MemoryExpectation>(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn manual_update_and_delete_require_matching_original_fields_and_persist_conflicts() {
+        let dir = TestDir::new();
+        let path = dir.database();
+        let mut database = Database::open(&path).unwrap();
+        let added = database
+            .add_memory("preference", "Metric", MemoryKind::Memory)
+            .unwrap();
+        let id = added[0].id;
+        let original = MemoryExpectation::from(&added[0]);
+
+        for stale in [
+            MemoryExpectation {
+                key: "other".into(),
+                ..original.clone()
+            },
+            MemoryExpectation {
+                text: "Other".into(),
+                ..original.clone()
+            },
+            MemoryExpectation {
+                kind: MemoryKind::Core,
+                ..original.clone()
+            },
+        ] {
+            let error = database
+                .update_memory(id, &stale, None, Some("Changed"), None)
+                .unwrap_err();
+            assert!(error.contains("changed"), "{error}");
+            let error = database.delete_memory(id, &stale).unwrap_err();
+            assert!(error.contains("changed"), "{error}");
+            assert_eq!(database.list_memories().unwrap(), added);
+        }
+
+        let updated = database
+            .update_memory(
+                id,
+                &original,
+                Some("Units"),
+                Some("Celsius"),
+                Some(MemoryKind::Core),
+            )
+            .unwrap();
+        assert_eq!(updated[0], memory(id, "units", "Celsius", MemoryKind::Core));
+
+        // Once an entry changes, the previous version cannot overwrite or delete it.
+        let error = database
+            .update_memory(id, &original, None, Some("Kelvin"), None)
+            .unwrap_err();
+        assert!(error.contains("changed"), "{error}");
+        let error = database.delete_memory(id, &original).unwrap_err();
+        assert!(error.contains("changed"), "{error}");
+        assert_eq!(database.list_memories().unwrap(), updated);
+
+        let current = MemoryExpectation::from(&updated[0]);
+        for stale in [
+            MemoryExpectation {
+                key: "preference".into(),
+                ..current.clone()
+            },
+            MemoryExpectation {
+                text: "Metric".into(),
+                ..current.clone()
+            },
+            MemoryExpectation {
+                kind: MemoryKind::Memory,
+                ..current.clone()
+            },
+        ] {
+            let error = database.delete_memory(id, &stale).unwrap_err();
+            assert!(error.contains("changed"), "{error}");
+            assert_eq!(database.list_memories().unwrap(), updated);
+        }
+
+        assert!(database.delete_memory(id, &current).unwrap().is_empty());
+        let error = database.delete_memory(id, &current).unwrap_err();
+        assert!(error.contains("no longer exists"), "{error}");
+        drop(database);
+
+        let reopened = Database::open(&path).unwrap();
+        assert!(reopened.list_memories().unwrap().is_empty());
+    }
+
+    #[test]
+    fn manual_concurrent_writers_serialize_and_reject_stale_expectations() {
+        let dir = TestDir::new();
+        let path = dir.database();
+        let mut seed = Database::open(&path).unwrap();
+        let initial = seed
+            .add_memory("shared", "Original", MemoryKind::Memory)
+            .unwrap();
+        let id = initial[0].id;
+        let original = MemoryExpectation::from(&initial[0]);
+        drop(seed);
+
+        let mut first = Database::open(&path).unwrap();
+        let mut second = Database::open(&path).unwrap();
+        first
+            .update_memory(id, &original, None, Some("First"), None)
+            .unwrap();
+        let error = second
+            .update_memory(id, &original, None, Some("Second"), None)
+            .unwrap_err();
+        assert!(error.contains("changed"), "{error}");
+        let error = second.delete_memory(id, &original).unwrap_err();
+        assert!(error.contains("changed"), "{error}");
+        let after_first = second.list_memories().unwrap();
+        assert_eq!(after_first.len(), 1);
+        assert_eq!(after_first[0].text, "First");
+
+        let shared_expected = MemoryExpectation::from(&after_first[0]);
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let first_barrier = std::sync::Arc::clone(&barrier);
+        let first_expected = shared_expected.clone();
+        let first_handle = std::thread::spawn(move || {
+            first_barrier.wait();
+            first.update_memory(id, &first_expected, None, Some("Alpha"), None)
+        });
+        let second_barrier = std::sync::Arc::clone(&barrier);
+        let second_expected = shared_expected;
+        let second_handle = std::thread::spawn(move || {
+            second_barrier.wait();
+            second.update_memory(id, &second_expected, None, Some("Beta"), None)
+        });
+
+        let mut succeeded = 0;
+        let mut conflicted = 0;
+        for result in [first_handle.join().unwrap(), second_handle.join().unwrap()] {
+            match result {
+                Ok(memories) => {
+                    assert_eq!(memories.len(), 1);
+                    assert!(matches!(memories[0].text.as_str(), "Alpha" | "Beta"));
+                    succeeded += 1;
+                }
+                Err(error) => {
+                    assert!(error.contains("changed"), "{error}");
+                    conflicted += 1;
+                }
+            }
+        }
+        assert_eq!((succeeded, conflicted), (1, 1));
+
+        let reopened = Database::open(&path).unwrap();
+        let stored = reopened.list_memories().unwrap();
+        assert_eq!(stored.len(), 1);
+        assert!(matches!(stored[0].text.as_str(), "Alpha" | "Beta"));
+    }
+
+    #[test]
+    fn stale_automatic_updates_are_noop_and_write_failures_roll_back_atomically() {
+        let dir = TestDir::new();
+        let path = dir.database();
+        let mut primary = Database::open(&path).unwrap();
+        let initial = primary
+            .add_memory_at("plan", "Draft A", MemoryKind::Memory, 100)
+            .unwrap();
+        let plan_id = initial[0].id;
+        let snapshot = primary.list_memories().unwrap();
+        let mut other = Database::open(&path).unwrap();
+        let expected = MemoryExpectation::from(&snapshot[0]);
+        let manual = other
+            .update_memory(plan_id, &expected, None, Some("Manual edit"), None)
+            .unwrap();
+
+        // A stale automatic batch is rejected atomically instead of overwriting a manual edit.
+        assert!(
+            !primary
+                .apply_memory_actions(
+                    &snapshot,
+                    &[
+                        MemoryAction::Save {
+                            key: "plan".into(),
+                            text: "Stale auto".into(),
+                            kind: MemoryKind::Memory,
+                        },
+                        MemoryAction::Save {
+                            key: "extra".into(),
+                            text: "Should not appear".into(),
+                            kind: MemoryKind::Memory,
+                        },
+                    ],
+                )
+                .unwrap()
+        );
+        assert_eq!(primary.list_memories().unwrap(), manual);
+        assert_eq!(other.list_memories().unwrap(), manual);
+
+        // A no-op automatic batch does not rewrite rows or bump updated_at.
+        set_updated_at(&primary, plan_id, 4_242);
+        let current = primary.list_memories().unwrap();
+        assert!(
+            !primary
+                .apply_memory_actions(
+                    &current,
+                    &[
+                        MemoryAction::Save {
+                            key: "PLAN".into(),
+                            text: "Manual edit".into(),
+                            kind: MemoryKind::Memory,
+                        },
+                        MemoryAction::Update {
+                            id: plan_id,
+                            text: Some("Manual edit".into()),
+                            key: Some("plan".into()),
+                            kind: Some(MemoryKind::Memory),
+                        },
+                    ],
+                )
+                .unwrap()
+        );
+        assert_eq!(primary.list_memories().unwrap(), current);
+        let updated_at: i64 = primary
+            .connection
+            .query_row(
+                "SELECT updated_at FROM memories WHERE id = ?1",
+                [plan_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(updated_at, 4_242);
+
+        // A write error after an earlier action must roll back the entire batch.
+        primary
+            .connection
+            .execute_batch(
+                "CREATE TRIGGER fail_memory_update BEFORE UPDATE ON memories
+                 BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END;",
+            )
+            .unwrap();
+        let error = primary
+            .apply_memory_actions_at(
+                &current,
+                &[
+                    MemoryAction::Save {
+                        key: "temporary".into(),
+                        text: "Rollback me".into(),
+                        kind: MemoryKind::Memory,
+                    },
+                    MemoryAction::Update {
+                        id: plan_id,
+                        text: Some("Triggered edit".into()),
+                        key: None,
+                        kind: None,
+                    },
+                ],
+                5_000,
+            )
+            .unwrap_err();
+        assert!(error.contains("simulated write failure"), "{error}");
+        assert_eq!(primary.list_memories().unwrap(), current);
+        primary
+            .connection
+            .execute_batch("DROP TRIGGER fail_memory_update;")
+            .unwrap();
+        drop(other);
+        drop(primary);
+
+        let reopened = Database::open(&path).unwrap();
+        let stored = reopened.list_memories().unwrap();
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].id, plan_id);
+        assert_eq!(stored[0].text, "Manual edit");
+    }
+
+    #[test]
     fn memory_search_scans_all_durable_rows_and_returns_bounded_matches_with_ids() {
         let dir = TestDir::new();
         let mut database = Database::open(&dir.database()).unwrap();
@@ -2797,25 +3190,22 @@ mod tests {
         let first = fingerprint(&one);
         assert_ne!(first, empty);
 
-        let two = database
-            .update_memory(one[0].id, Some("full name"), None, None)
+        let two = update_existing(&mut database, one[0].id, Some("full name"), None, None)
             .unwrap();
         let second = fingerprint(&two);
         assert_ne!(second, first);
 
-        let three = database
-            .update_memory(one[0].id, None, Some("Alex Rivera"), Some(MemoryKind::Memory))
+        let three = update_existing(&mut database, one[0].id, None, Some("Alex Rivera"), Some(MemoryKind::Memory))
             .unwrap();
         let third = fingerprint(&three);
         assert_ne!(third, second);
 
-        let four = database
-            .update_memory(one[0].id, None, Some("Alex R."), None)
+        let four = update_existing(&mut database, one[0].id, None, Some("Alex R."), None)
             .unwrap();
         let fourth = fingerprint(&four);
         assert_ne!(fourth, third);
 
-        let deleted = database.delete_memory(one[0].id).unwrap();
+        let deleted = delete_existing(&mut database, one[0].id).unwrap();
         assert_eq!(fingerprint(&deleted), empty);
     }
 
@@ -3119,11 +3509,9 @@ mod tests {
             .unwrap();
         assert_eq!(allowed.len(), 4);
         let preference_id = allowed[3].id;
-        assert!(database
-            .update_memory(preference_id, Some("response_style"), Some("concise"), None)
+        assert!(update_existing(&mut database, preference_id, Some("response_style"), Some("concise"), None)
             .is_err());
-        assert!(database
-            .update_memory(preference_id, None, Some("Prefers concise answers"), None)
+        assert!(update_existing(&mut database, preference_id, None, Some("Prefers concise answers"), None)
             .is_err());
         assert_eq!(database.list_memories().unwrap(), allowed);
 

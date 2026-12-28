@@ -13,8 +13,8 @@ pub(crate) use attachments::AttachmentKind;
 pub(crate) use documents::{Document, DocumentSummary, NewDocument, SaveDraftResult, StageDraft};
 pub(crate) use documents::{MAX_PDF_BYTES, MAX_PDF_JSON, PdfImport};
 pub(crate) use memories::{
-    CORE_PROFILE_BUDGET_CHARS, MAX_MEMORY_ACTIONS, Memory, MemoryAction, MemoryKind,
-    encode_memories, fingerprint as memory_fingerprint, parse_memory_actions,
+    CORE_PROFILE_BUDGET_CHARS, MAX_MEMORY_ACTIONS, Memory, MemoryAction, MemoryExpectation,
+    MemoryKind, encode_memories, fingerprint as memory_fingerprint, parse_memory_actions,
 };
 
 const SCHEMA_VERSION: i64 = 8;

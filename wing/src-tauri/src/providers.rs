@@ -674,12 +674,36 @@ impl TurnResult {
         self.memory_changed = true;
     }
 
+    pub(crate) fn apply_auto_memory_result(&mut self, result: Result<bool, String>) {
+        match result {
+            Ok(true) => self.mark_memory_changed(),
+            Ok(false) => {}
+            Err(_) => {
+                self.memory_changed = false;
+                if self.notice.is_none() {
+                    self.notice = Some(AUTO_MEMORY_FAILURE_NOTICE.into());
+                }
+            }
+        }
+    }
+
+    pub(crate) fn record_session_failure(&mut self) {
+        if self.notice.is_none() {
+            self.notice = Some(SESSION_RECORD_FAILURE_NOTICE.into());
+        }
+    }
+
     pub(crate) fn inherit_session(&mut self, session_id: Option<String>) {
         if self.session_id.is_none() {
             self.session_id = session_id;
         }
     }
 }
+
+const AUTO_MEMORY_FAILURE_NOTICE: &str =
+    "Your answer is shown, but Wing couldn't save memory updates. Review your memories in Settings → Memory.";
+const SESSION_RECORD_FAILURE_NOTICE: &str =
+    "Your answer is shown, but Wing couldn't save this session. Your next message may start a new session.";
 
 const MEMORY_FENCE_OPEN: &str = "```wing-memory";
 
@@ -1153,7 +1177,7 @@ mod tests {
     };
     use crate::database::{
         AttachmentData, AttachmentRef, CORE_PROFILE_BUDGET_CHARS, Database, Memory, MemoryAction,
-        MemoryKind, ResolvedAttachment, memory_fingerprint,
+        MemoryExpectation, MemoryKind, ResolvedAttachment, memory_fingerprint,
     };
     use std::path::{Path, PathBuf};
 
@@ -1164,6 +1188,42 @@ mod tests {
             text: text.into(),
             kind,
         }
+    }
+
+    fn update_existing(
+        database: &mut Database,
+        id: i64,
+        key: Option<&str>,
+        text: Option<&str>,
+        kind: Option<MemoryKind>,
+    ) -> Result<Vec<Memory>, String> {
+        let expected = database
+            .list_memories()
+            .unwrap()
+            .into_iter()
+            .find(|memory| memory.id == id)
+            .map(|memory| MemoryExpectation::from(&memory))
+            .unwrap_or(MemoryExpectation {
+                key: String::new(),
+                text: String::new(),
+                kind: MemoryKind::Memory,
+            });
+        database.update_memory(id, &expected, key, text, kind)
+    }
+
+    fn delete_existing(database: &mut Database, id: i64) -> Result<Vec<Memory>, String> {
+        let expected = database
+            .list_memories()
+            .unwrap()
+            .into_iter()
+            .find(|memory| memory.id == id)
+            .map(|memory| MemoryExpectation::from(&memory))
+            .unwrap_or(MemoryExpectation {
+                key: String::new(),
+                text: String::new(),
+                kind: MemoryKind::Memory,
+            });
+        database.delete_memory(id, &expected)
     }
 
     fn make_request(provider:Provider) -> TurnRequest {
@@ -1475,8 +1535,7 @@ mod tests {
         );
         assert!(first.contains("First preference"));
 
-        database
-            .update_memory(added[0].id, None, Some("Second preference"), None)
+        update_existing(&mut database, added[0].id, None, Some("Second preference"), None)
             .unwrap();
         let (_, retrieved) = database.memories_for_turn().unwrap();
         let second = stdin_text(
@@ -1486,7 +1545,7 @@ mod tests {
         assert!(second.contains("Second preference"));
         assert!(!second.contains("First preference"));
 
-        database.delete_memory(added[0].id).unwrap();
+        delete_existing(&mut database, added[0].id).unwrap();
         let (_, retrieved) = database.memories_for_turn().unwrap();
         let third = stdin_text(
             Provider::Codex,
@@ -1529,8 +1588,7 @@ mod tests {
             assert!(!resumes(provider, &fresh, "session-1"), "{provider:?}: {fresh:?}");
         }
 
-        let edited = database
-            .update_memory(memories[0].id, None, Some("Prefer Celsius"), None)
+        let edited = update_existing(&mut database, memories[0].id, None, Some("Prefer Celsius"), None)
             .unwrap();
         let second = memory_fingerprint(&edited);
         assert_ne!(first, second);
@@ -1554,7 +1612,7 @@ mod tests {
         }
 
         // Deleting memories still invalidates sessions that saw the deleted state.
-        database.delete_memory(edited[0].id).unwrap();
+        delete_existing(&mut database, edited[0].id).unwrap();
         let empty = memory_fingerprint(&[]);
         for provider in providers {
             assert_eq!(resumable_session(&database, provider, Some("session-2"), &empty, false).unwrap(), None);
@@ -1792,6 +1850,68 @@ mod tests {
         assert!(attachment_text.contains("never emit memory actions"));
         assert!(attachment_text.contains("never request memory_search"));
         assert!(attachment_text.contains("attachments are present"));
+    }
+
+    #[test]
+    fn failed_auto_memory_persistence_preserves_answer_with_safe_notice_and_no_false_success() {
+        let sensitive =
+            "Couldn't access local memories: /Users/alex/private/tnia.sqlite password=hunter2";
+        let mut failed = TurnResult {
+            text: "Completed answer".into(),
+            ..TurnResult::default()
+        };
+        failed.apply_auto_memory_result(Err(sensitive.into()));
+        assert_eq!(failed.text, "Completed answer");
+        assert_eq!(
+            failed.notice.as_deref(),
+            Some(super::AUTO_MEMORY_FAILURE_NOTICE)
+        );
+        assert!(!failed.memory_changed);
+        assert!(!failed.succeeded());
+        let wire = serde_json::to_value(&failed).unwrap();
+        assert_eq!(wire["text"], "Completed answer");
+        assert_eq!(wire["notice"], super::AUTO_MEMORY_FAILURE_NOTICE);
+        assert_eq!(wire["memoryChanged"], false);
+        let encoded = wire.to_string();
+        assert!(!encoded.contains("private"));
+        assert!(!encoded.contains("hunter2"));
+
+        let mut unchanged = TurnResult {
+            text: "Completed answer".into(),
+            ..TurnResult::default()
+        };
+        unchanged.apply_auto_memory_result(Ok(false));
+        assert_eq!(unchanged.text, "Completed answer");
+        assert!(unchanged.notice.is_none());
+        assert!(!unchanged.memory_changed);
+
+        let mut applied = TurnResult {
+            text: "Completed answer".into(),
+            ..TurnResult::default()
+        };
+        applied.apply_auto_memory_result(Ok(true));
+        assert_eq!(applied.text, "Completed answer");
+        assert!(applied.notice.is_none());
+        assert!(applied.memory_changed);
+
+        let mut session_failed = TurnResult {
+            text: "Completed answer".into(),
+            ..TurnResult::default()
+        };
+        session_failed.record_session_failure();
+        assert_eq!(session_failed.text, "Completed answer");
+        assert_eq!(
+            session_failed.notice.as_deref(),
+            Some(super::SESSION_RECORD_FAILURE_NOTICE)
+        );
+        assert!(!session_failed.memory_changed);
+
+        // A memory failure notice is not overwritten by a later session save failure.
+        failed.record_session_failure();
+        assert_eq!(
+            failed.notice.as_deref(),
+            Some(super::AUTO_MEMORY_FAILURE_NOTICE)
+        );
     }
 
     #[test]

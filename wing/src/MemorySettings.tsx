@@ -7,7 +7,12 @@ import { downloadMemoryExport, serializeMemoryExport } from "./memoryExport";
 type Fields = { key: string; text: string; kind: "core" | "memory" };
 type Memory = Fields & { id: number };
 type Command = { name: "list_memories" } | ({ name: "add_memory" } & Fields)
-  | ({ name: "update_memory"; id: number } & Fields) | { name: "delete_memory"; id: number };
+  | ({ name: "update_memory"; id: number; expected: Fields } & Fields)
+  | { name: "delete_memory"; id: number; expected: Fields };
+
+function fieldsOf(memory: Memory): Fields {
+  return { key: memory.key, text: memory.text, kind: memory.kind };
+}
 
 export default function MemorySettings(props: {
   automatic: boolean; onToggle: (value: boolean) => void; revision: number; onChanged: () => void;
@@ -31,14 +36,14 @@ export default function MemorySettings(props: {
     const search = query().trim().toLowerCase();
     return search ? library().filter(m => `${m.key} ${m.text}`.toLowerCase().includes(search)) : library();
   });
-  let original: Memory | undefined;
-  const [deleting, setDeleting] = createSignal<number>();
+  let original: Fields | undefined;
+  const [deleting, setDeleting] = createSignal<Memory>();
   let editor!: HTMLTextAreaElement;
 
   function edit(entry?: Memory, target?: Fields["kind"]) {
     setDraft(entry?.text ?? "");
     setEditing(entry?.id);
-    original = entry;
+    original = entry ? fieldsOf(entry) : undefined;
     setKey(entry?.key ?? "");
     setKind(entry?.kind ?? target ?? "memory");
     setShowEditor(Boolean(entry || target));
@@ -68,6 +73,15 @@ export default function MemorySettings(props: {
         original = undefined;
         setError("This memory changed while you were editing. Your draft is still here. Review the saved memories before adding it.");
       }
+      if (name === "list_memories") {
+        const pendingDelete = deleting();
+        const currentDelete = pendingDelete && result.find(entry => entry.id === pendingDelete.id);
+        if (pendingDelete && (!currentDelete || currentDelete.text !== pendingDelete.text
+          || currentDelete.key !== pendingDelete.key || currentDelete.kind !== pendingDelete.kind)) {
+          setDeleting(undefined);
+          setError("This memory changed while you were about to delete it. Review the saved memories and try again.");
+        }
+      }
       if (name !== "list_memories") props.onChanged();
       if (name === "delete_memory") setDeleting(undefined);
       else if (name !== "list_memories") {
@@ -75,7 +89,7 @@ export default function MemorySettings(props: {
         edit();
       }
     } catch (reason) {
-      setError(String(reason));
+      setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setBusy(false);
     }
@@ -113,15 +127,17 @@ export default function MemorySettings(props: {
   function row(entry: Memory) {
     return <article classList={{ "core-row": entry.kind === "core" }}>
       <div class="memory-pair"><strong>{entry.key.replace(/_/g, " ")}</strong><p>{entry.text}</p></div>
-      <Show when={deleting() === entry.id} fallback={<>
+      <Show when={deleting()?.id === entry.id} fallback={<>
         <button class="icon-button" title="Edit" aria-label={`Edit ${entry.key}`} disabled={busy() || showEditor()}
           onClick={() => edit(entry)}><Icon name="edit" /></button>
         <button class="icon-button" title="Delete" aria-label={`Delete ${entry.key}`} disabled={busy() || showEditor()}
-          onClick={() => setDeleting(entry.id)}><Icon name="trash" /></button>
+          onClick={() => setDeleting({ id: entry.id, ...fieldsOf(entry) })}><Icon name="trash" /></button>
       </>}>
         <button class="secondary-button" disabled={busy()} onClick={() => setDeleting(undefined)}>Cancel</button>
-        <button class="secondary-button" disabled={busy()}
-          onClick={() => void run({ name: "delete_memory", id: entry.id })}>Confirm delete</button>
+        <button class="secondary-button" disabled={busy()} onClick={() => {
+          const snapshot = deleting();
+          if (snapshot) void run({ name: "delete_memory", id: snapshot.id, expected: fieldsOf(snapshot) });
+        }}>Confirm delete</button>
       </Show>
     </article>;
   }
@@ -145,8 +161,11 @@ export default function MemorySettings(props: {
       <Show when={showEditor()}><form onSubmit={event => {
         event.preventDefault();
         const id = editing();
+        const expected = original;
         const fields = { key: key().trim(), text: draft().trim(), kind: kind() };
-        if (fields.text && fields.key) void run(id === undefined ? { name: "add_memory", ...fields } : { name: "update_memory", id, ...fields });
+        if (!fields.text || !fields.key) return;
+        if (id === undefined) void run({ name: "add_memory", ...fields });
+        else if (expected) void run({ name: "update_memory", id, expected, ...fields });
       }}>
         <div class="memory-fields">
           <input aria-label="Memory key" placeholder="Key, e.g. occupation" value={key()} disabled={busy()}

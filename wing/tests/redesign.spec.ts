@@ -45,17 +45,35 @@ async function openWorkspace(page: Page, fixture: Fixture = {}) {
     };
     const storageKey = "fixture-redesign-workspace";
     type Fields = { key: string; text: string; kind: string };
-    let memories: (Fields & { id: number })[] = [];
+    type Memory = Fields & { id: number };
+    const matchesExpected = (memory: Memory | undefined, expected: Fields | undefined) =>
+      Boolean(memory && expected && memory.key === expected.key
+        && memory.text === expected.text && memory.kind === expected.kind);
+    let memories: Memory[] = [];
     Object.assign(globalThis, {
       isTauri: true,
       __TAURI_INTERNALS__: {
-        async invoke(command: string, args: Fields & { revision: number; workspace: unknown; id: number }) {
+        async invoke(command: string, args: Fields & {
+          revision: number; workspace: unknown; id: number; expected?: Fields;
+        }) {
           if (command === "list_memories") return memories;
-          if (command === "add_memory" || command === "update_memory") {
-            const entry = { ...args, id: args.id ?? memories.length + 1 };
-            return memories = command === "add_memory" ? [...memories, entry] : memories.map(m => m.id === args.id ? entry : m);
+          if (command === "add_memory") {
+            const entry = { id: args.id ?? memories.length + 1, key: args.key, text: args.text, kind: args.kind };
+            return memories = [...memories, entry];
           }
-          if (command === "delete_memory") return memories = memories.filter(m => m.id !== args.id);
+          if (command === "update_memory") {
+            if (!matchesExpected(memories.find(m => m.id === args.id), args.expected)) {
+              throw new Error("This memory changed since you started editing.");
+            }
+            const entry = { id: args.id, key: args.key, text: args.text, kind: args.kind };
+            return memories = memories.map(m => m.id === args.id ? entry : m);
+          }
+          if (command === "delete_memory") {
+            if (!matchesExpected(memories.find(m => m.id === args.id), args.expected)) {
+              throw new Error("This memory changed since you opened delete.");
+            }
+            return memories = memories.filter(m => m.id !== args.id);
+          }
           if (command === "load_workspace") {
             const stored = sessionStorage.getItem(storageKey);
             return { revision: 0, workspace: stored ? JSON.parse(stored) : initial };
