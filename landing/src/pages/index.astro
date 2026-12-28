@@ -1,0 +1,267 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<Layout
+  title="Tnia — I build tools for myself"
+  description="I build tools for myself. Use them if you want. Think you can do better? Fork them and prove it. My goal: free and open source software for macOS, Windows, and Linux. First: Wing, a local desktop chat app for the AI CLIs you already sign in to."
+  path="/"
+>
+  <Header current="home" />
+
+  <main>
+    <div class="page home">
+      <section class="intro" aria-label="About Mishal">
+        <h1 class="intro-lead">I build tools for myself.</h1>
+        <p class="intro-copy">Use them if you want. Think you can do better? Fork them and prove it.</p>
+        <p class="intro-byline">
+          Built by <a href="https://mishalabdullah.com" target="_blank" rel="noopener noreferrer">Mishal</a>
+        </p>
+        <p class="intro-goal">My goal: free and open source software for macOS, Windows, and Linux.</p>
+      </section>
+
+      <section class="products" aria-labelledby="tools-title">
+        <div class="section-head">
+          <h2 class="eyebrow" id="tools-title">Tools</h2>
+        </div>
+
+        <ul class="product-list">
+          <li>
+            <a class="product-row" href="/wing">
+              <img class="product-icon" src="/wing-icon.png" alt="" width="48" height="48" />
+              <span class="product-copy">
+                <span class="product-name">Wing</span>
+                <span class="product-desc">A local desktop chat app for the AI CLIs you already sign&nbsp;in to.</span>
+                <span class="product-meta">In development</span>
+              </span>
+              <svg
+                class="product-arrow"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M3.5 10h12M11 5.5l4.5 4.5-4.5 4.5" />
+              </svg>
+            </a>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <Footer showByline={false} />
+</Layout>
+
+<style>
+  .home {
+    padding-top: clamp(48px, 10vw, 88px);
+  }
+
+  .intro-lead {
+    max-width: 22ch;
+    color: var(--ink);
+    font-size: clamp(1.6rem, 4vw, 2.05rem);
+    font-weight: 500;
+    letter-spacing: -0.032em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .intro-copy {
+    max-width: 68ch;
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .intro-byline {
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .intro-byline a {
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    transition:
+      color 140ms ease,
+      text-decoration-color 140ms ease;
+  }
+
+  .intro-byline a:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
+  .intro-byline a:focus-visible {
+    border-radius: 2px;
+  }
+
+  .intro-goal {
+    max-width: 54ch;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .products {
+    margin-top: clamp(50px, 9vw, 78px);
+  }
+
+  .product-list {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .product-row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 20px;
+    align-items: center;
+    column-gap: 16px;
+    margin: 0 -10px;
+    padding: 16px 10px;
+    border-radius: 10px;
+    transition: background-color 150ms ease;
+  }
+
+  .product-row:hover {
+    background: var(--surface);
+  }
+
+  .product-row:active {
+    background: var(--rule-soft);
+  }
+
+  .product-row:focus-visible {
+    border-radius: 10px;
+  }
+
+  .product-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 11px;
+    box-shadow: 0 0 0 1px var(--rule);
+  }
+
+  .product-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .product-name {
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+  }
+
+  .product-row:hover .product-name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .product-desc {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .product-meta {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .product-arrow {
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+    transition:
+      color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .product-row:hover .product-arrow {
+    color: var(--accent);
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 480px) {
+    .home {
+      padding-top: 44px;
+    }
+
+    .intro-lead {
+      font-size: clamp(1.5rem, 6.4vw, 1.8rem);
+    }
+
+    .intro-copy {
+      margin-top: 12px;
+      font-size: 15px;
+    }
+
+    .intro-byline {
+      margin-top: 14px;
+    }
+
+    .intro-goal {
+      font-size: 12.5px;
+    }
+
+    .products {
+      margin-top: 46px;
+    }
+
+    .product-row {
+      grid-template-columns: 44px minmax(0, 1fr) 18px;
+      column-gap: 13px;
+      margin: 0 -8px;
+      padding: 14px 8px;
+    }
+
+    .product-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+    }
+
+    .product-name {
+      font-size: 15.5px;
+    }
+
+    .product-desc {
+      font-size: 13.5px;
+    }
+
+    .product-meta {
+      margin-top: 7px;
+      font-size: 11.5px;
+    }
+
+    .product-arrow {
+      width: 18px;
+      height: 18px;
+    }
+  }
+</style>

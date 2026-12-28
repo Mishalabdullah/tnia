@@ -1,0 +1,116 @@
+name: Release Wing
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: version
+        name: Select a unique patch version for this release
+        run: |
+          base=$(jq -r '.version | split(".") | .[0:2] | join(".")' wing/src-tauri/tauri.conf.json)
+          echo "version=$base.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS-universal
+            runner: macos-15
+            target: universal-apple-darwin
+            bundles: dmg
+          - platform: Windows-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - platform: Linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+    defaults:
+      run:
+        working-directory: wing
+    env:
+      WING_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: wing/package-lock.json
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libssl-dev libfuse2t64 rpm
+      - name: Set up Rust
+        run: rustup default stable
+      - name: Install both macOS architectures
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - name: Set the bundle version in the temporary checkout
+        shell: bash
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const path = 'src-tauri/tauri.conf.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          config.version = process.env.WING_VERSION;
+          fs.writeFileSync(path, JSON.stringify(config));
+          JS
+      - name: Build installers
+        shell: bash
+        run: npm run tauri -- build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Verify and collect every requested installer
+        shell: bash
+        run: |
+          node scripts/collect-installers.mjs "${{ matrix.target }}" "${{ matrix.bundles }}" "${{ matrix.platform }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wing-${{ matrix.platform }}
+          path: wing/installers/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Wing-*
+          path: installers
+          merge-multiple: true
+      - name: Publish installers and SHA-256 checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cd installers
+          sha256sum Wing-* > SHA256SUMS.txt
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Wing $VERSION" --generate-notes \
+            --notes "macOS: universal DMG (Apple Silicon and Intel). Windows x64: EXE or MSI. Linux x64: AppImage, DEB or RPM. These builds are not developer-signed or notarized." \
+            Wing-* SHA256SUMS.txt

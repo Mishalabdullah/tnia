@@ -1,0 +1,166 @@
+<fieldset class="theme-switch">
+  <legend class="sr-only">Color theme</legend>
+  <label class="theme-option">
+    <input type="radio" name="tnia-theme" value="system" checked />
+    <span class="theme-face">System</span>
+  </label>
+  <label class="theme-option">
+    <input type="radio" name="tnia-theme" value="light" />
+    <span class="theme-face">Light</span>
+  </label>
+  <label class="theme-option">
+    <input type="radio" name="tnia-theme" value="dark" />
+    <span class="theme-face">Dark</span>
+  </label>
+</fieldset>
+
+<style>
+  .theme-switch {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 2px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .theme-option {
+    position: relative;
+    display: block;
+  }
+
+  .theme-option input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .theme-face {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 8px;
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .theme-option:hover .theme-face {
+    color: var(--ink);
+  }
+
+  .theme-option input:checked + .theme-face {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .theme-option input:focus-visible + .theme-face {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 420px) {
+    .theme-face {
+      padding: 0 7px;
+      font-size: 11px;
+    }
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const storageKey = 'tnia-theme';
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="tnia-theme"]'));
+  const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+
+  type ThemePreference = 'system' | 'light' | 'dark';
+
+  const isPreference = (value: unknown): value is ThemePreference =>
+    value === 'system' || value === 'light' || value === 'dark';
+
+  const readStored = (): ThemePreference => {
+    try {
+      const stored = window.localStorage.getItem(storageKey);
+      if (isPreference(stored)) return stored;
+    } catch {
+      /* storage unavailable */
+    }
+
+    try {
+      const match = document.cookie.match(/(?:^|;\s*)tnia-theme=(system|light|dark)(?:;|$)/);
+      if (match && isPreference(match[1])) return match[1];
+    } catch {
+      /* cookies unavailable */
+    }
+
+    return 'system';
+  };
+
+  const writeStored = (preference: ThemePreference) => {
+    try {
+      window.localStorage.setItem(storageKey, preference);
+    } catch {
+      /* fall through to cookie */
+    }
+
+    try {
+      document.cookie = `${storageKey}=${preference}; Max-Age=31536000; Path=/; SameSite=Lax`;
+    } catch {
+      /* preference still applies for this view */
+    }
+  };
+
+  const resolveTheme = (preference: ThemePreference): 'light' | 'dark' =>
+    preference === 'system' ? (darkQuery.matches ? 'dark' : 'light') : preference;
+
+  const applyTheme = (preference: ThemePreference, persist = false) => {
+    const next = isPreference(preference) ? preference : 'system';
+    const resolved = resolveTheme(next);
+
+    root.dataset.theme = resolved;
+    root.dataset.themePref = next;
+    if (persist) writeStored(next);
+
+    inputs.forEach((input) => {
+      input.checked = input.value === next;
+    });
+
+    metaThemeColor?.setAttribute('content', resolved === 'dark' ? '#141412' : '#f5f4ef');
+  };
+
+  applyTheme(readStored());
+
+  inputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (input.checked && isPreference(input.value)) applyTheme(input.value, true);
+    });
+  });
+
+  darkQuery.addEventListener('change', () => {
+    if (root.dataset.themePref === 'system') applyTheme('system');
+  });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === storageKey) applyTheme(readStored());
+  });
+
+  window.addEventListener('pageshow', () => {
+    applyTheme(readStored());
+  });
+</script>

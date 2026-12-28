@@ -1,0 +1,321 @@
+/* Standalone styles for the native Edge chat reply panel. Base layout comes
+   from the workspace stylesheet; a2ui.css supplies the refined preview styles. */
+
+.message-text {
+  color: var(--text-soft, #c2c2c2);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-markdown {
+  white-space: normal;
+}
+
+.chat-markdown > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.chat-markdown :is(p, ul, ol, blockquote, pre, .markdown-table-scroll) {
+  margin-block: 0.7em;
+}
+
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1em 0 0.35em;
+  color: var(--text-strong, #fafafa);
+  line-height: 1.35;
+}
+
+.chat-markdown h1 { font-size: 1.45em; }
+.chat-markdown h2 { font-size: 1.25em; }
+.chat-markdown h3 { font-size: 1.12em; }
+.chat-markdown :is(h4, h5, h6) { font-size: 1em; }
+.chat-markdown :is(ul, ol) { padding-inline-start: 1.6em; }
+.chat-markdown a { color: var(--accent-strong, #9ac0ff); text-decoration: underline; }
+
+.chat-markdown blockquote {
+  margin-inline: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--accent-line, #42669b);
+}
+
+.chat-markdown code {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--hover-bg, rgba(255, 255, 255, 0.06));
+  font-family: ui-monospace, monospace;
+}
+
+.chat-markdown pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border, #383838);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--code-bg, #171717);
+  font-size: 0.89em;
+  line-height: 1.6;
+}
+
+.chat-markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.chat-markdown table {
+  width: max-content;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.chat-markdown :is(th, td) {
+  max-width: 28ch;
+  padding: 5px 9px;
+  border: 1px solid var(--border-strong, #515151);
+}
+
+.chat-markdown th {
+  background: var(--table-head-bg, #1e1e1e);
+  color: var(--text-strong, #fafafa);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.chat-markdown tbody tr:nth-child(even) {
+  background: var(--row-alt, rgba(255, 255, 255, 0.025));
+}
+
+/* A2UI previews: same base layout as the workspace transcript. */
+
+.a2ui-surface,
+.a2ui-card {
+  border: 1px solid var(--border-strong, #515151);
+  border-radius: var(--radius-sm, 8px);
+  padding: 14px;
+}
+
+.a2ui-surface {
+  margin: 5px 0;
+  border-color: var(--accent-line, #42669b);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-bg, #191919);
+  color: var(--text, #dedede);
+  overflow-wrap: anywhere;
+}
+
+.a2ui-surface > .a2ui-card {
+  padding: 0;
+  border: 0;
+}
+
+.a2ui-column {
+  display: grid;
+  gap: 12px;
+}
+
+.a2ui-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.a2ui-row > * {
+  min-width: 0;
+}
+
+.a2ui-slider {
+  display: grid;
+  gap: 2px;
+  color: var(--text-soft, #c2c2c2);
+}
+
+.a2ui-slider > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.a2ui-slider output {
+  flex: 0 1 auto;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--accent-wash-strong, #283d60);
+  color: var(--accent-strong, #9ac0ff);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.a2ui-slider input {
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  accent-color: var(--accent, #649bff);
+}
+
+.a2ui-result {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-line, #42669b);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--accent-wash, #1c2a41);
+  color: var(--accent-strong, #9ac0ff);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.a2ui-chart {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border-strong, #515151);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-raised, #222);
+}
+
+.a2ui-row > :is(.a2ui-chart, .a2ui-card) {
+  flex: 1 1 17rem;
+}
+
+.a2ui-chart figcaption {
+  color: var(--text-strong, #fafafa);
+  font-weight: 600;
+}
+
+.a2ui-chart ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: var(--text-soft, #c2c2c2);
+}
+
+.a2ui-bar-chart ul,
+.a2ui-pie-layout {
+  margin-top: 12px;
+}
+
+.a2ui-bar-chart li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.a2ui-chart-value {
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.a2ui-bar-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--border-strong, #515151);
+}
+
+.a2ui-bar,
+.a2ui-bar-zero {
+  position: absolute;
+  height: 100%;
+}
+
+.a2ui-bar {
+  border-radius: inherit;
+  background: var(--accent, #649bff);
+}
+
+.a2ui-bar-zero {
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--muted, #aaa);
+}
+
+.a2ui-pie-layout {
+  display: flex;
+  flex: 1 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.a2ui-pie {
+  width: min(100%, 124px);
+  aspect-ratio: 1;
+  border: 1px solid var(--border-strong, #515151);
+  border-radius: 50%;
+}
+
+.a2ui-pie-legend {
+  flex: 1 1 128px;
+  min-width: 0;
+}
+
+.a2ui-pie-legend li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) fit-content(55%);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.a2ui-pie-key {
+  height: 8px;
+  align-self: center;
+  border-radius: 2px;
+}
+
+.a2ui-pie-legend .a2ui-chart-value span {
+  color: var(--muted, #aaa);
+}
+
+/* Artifact offers rendered by A2uiMessage use the shared card treatment. */
+
+.artifact-offer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 10px 13px;
+  border: 1px solid var(--accent-line, #42669b);
+  border-radius: var(--radius-md, 12px);
+  color: var(--text, #dedede);
+  background: var(--accent-wash, #1c2a41);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.artifact-offer:hover {
+  border-color: var(--accent, #649bff);
+}
+
+.artifact-offer svg {
+  flex: none;
+  color: var(--accent, #649bff);
+}
+
+.artifact-offer small {
+  display: block;
+  color: var(--text-soft, #c2c2c2);
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .tile { fill: #191816; }
+    .letter { fill: #f5f4ef; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #f1efe8; }
+      .letter { fill: #141412; }
+    }
+  </style>
+  <rect class="tile" width="32" height="32" rx="7" />
+  <path class="letter" d="M13 6h4v5h5v4h-5v7a1 1 0 0 0 1 1h4v4h-5a4 4 0 0 1-4-4v-8h-4v-4h4z" />
+</svg>

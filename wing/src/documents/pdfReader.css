@@ -1,0 +1,16 @@
+.pdf-reader { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; overflow:hidden; }
+.pdf-tools { display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px; padding:6px 12px; border-bottom:1px solid var(--border); font-size:12px; }
+.pdf-tools button,.pdf-tools select,.pdf-tools input { padding:3px 5px; border:1px solid var(--border-strong); border-radius:4px; background:var(--bg); color:var(--text); }
+.pdf-tools button:disabled { opacity:.45; }
+.pdf-tools input { width:52px; }
+.pdf-help,.pdf-message { flex:none; margin:4px 12px; font-size:12px; overflow-wrap:anywhere; }
+.pdf-help { color:var(--muted); }
+.pdf-scroll { flex:1; min-height:100px; overflow:auto; padding:12px; background:var(--bg); }
+.pdf-surface { position:relative; width:fit-content; margin:0 auto; background:white; color:black; }
+.pdf-render canvas { display:block; }
+/* Text positioning rules match pdfjs-dist 6.5.438 web/pdf_viewer.css. */
+.pdf-surface .textLayer { color-scheme:only light; position:absolute; text-align:initial; inset:0; overflow:clip; opacity:1; line-height:1; letter-spacing:normal; word-spacing:normal; -webkit-text-size-adjust:none; text-size-adjust:none; forced-color-adjust:none; transform-origin:0 0; caret-color:CanvasText; z-index:0; --min-font-size:1; --text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv:calc(1 / var(--min-font-size)); }
+.pdf-surface .textLayer :is(span,br) { color:transparent; position:absolute; white-space:pre; cursor:text; transform-origin:0% 0%; -webkit-user-select:text; user-select:text; }
+.pdf-surface .textLayer > :not(.markedContent),.pdf-surface .textLayer .markedContent span:not(.markedContent) { z-index:1; --font-height:0; font-size:calc(var(--text-scale-factor) * var(--font-height)); --scale-x:1; --rotate:0deg; transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.pdf-surface .textLayer .markedContent { display:contents; }
+.pdf-surface .textLayer ::selection { background:rgb(0 80 255 / .35); color:transparent; }
