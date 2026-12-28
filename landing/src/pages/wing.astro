@@ -59,29 +59,14 @@ import WingDownloads from '../components/WingDownloads.astro';
           </div>
         </div>
 
-        <details class="build">
-          <summary>
-            <span class="detail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M8.5 8L4 12l4.5 4M15.5 8L20 12l-4.5 4M13.5 5.5l-3 13" />
-              </svg>
-            </span>
-            <span class="build-title">Build from source</span>
-            <span class="build-meta">macOS</span>
-            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M6.5 9.5L12 15l5.5-5.5" />
+        <a class="detail repo" href="https://github.com/Mishalabdullah/tnia">
+          <span class="detail-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8.5 8L4 12l4.5 4M15.5 8L20 12l-4.5 4M13.5 5.5l-3 13" />
             </svg>
-          </summary>
-          <div class="build-body">
-            <p>
-              Clone the <a href="https://github.com/Mishalabdullah/tnia">Tnia repository</a> and install Node.js and
-              <a href="https://v2.tauri.app/start/prerequisites/#macos">Tauri’s macOS prerequisites</a>.
-            </p>
-            <pre class="setup-code"><code>cd wing
-npm ci
-npm run tauri dev</code></pre>
-          </div>
-        </details>
+          </span>
+          <span>View on GitHub <span aria-hidden="true">↗</span></span>
+        </a>
       </section>
     </div>
   </main>
@@ -180,94 +165,14 @@ npm run tauri dev</code></pre>
     text-wrap: pretty;
   }
 
-  .build {
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .build summary {
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) auto 18px;
+  .repo {
     align-items: center;
-    column-gap: 16px;
-    padding: 20px 0;
-    cursor: pointer;
-    list-style: none;
-  }
-
-  .build summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .build-title {
-    color: var(--ink);
     font-size: 14px;
     font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.5;
   }
 
-  .build-meta {
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
-  .chevron {
-    width: 18px;
-    height: 18px;
-    color: var(--muted);
-    transition:
-      color 140ms ease,
-      transform 160ms ease;
-  }
-
-  .build[open] .chevron {
-    color: var(--ink);
-    transform: rotate(180deg);
-  }
-
-  .build summary:focus-visible {
-    border-radius: 4px;
-  }
-
-  .build-body {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-width: 552px;
-    padding: 0 0 22px 52px;
-    color: var(--ink-soft);
-    font-size: 13.5px;
-    line-height: 1.6;
-  }
-
-  .build-body p {
-    text-wrap: pretty;
-  }
-
-  .setup-code {
-    max-width: 340px;
-    padding: 11px 13px;
-    overflow-x: auto;
-    border: 1px solid var(--rule);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 1.75;
-  }
-
-  .build-body a {
+  .repo:hover, .repo:focus-visible {
     color: var(--accent);
-    text-decoration: underline;
-  }
-
-  @media (hover: hover) {
-    .build summary:hover .build-title,
-    .build summary:hover .chevron {
-      color: var(--accent);
-    }
   }
 
   @media (max-width: 560px) {
@@ -310,22 +215,5 @@ npm run tauri dev</code></pre>
     .detail-copy p {
       font-size: 13px;
     }
-
-    .build summary {
-      grid-template-columns: 32px minmax(0, 1fr) auto 16px;
-      column-gap: 13px;
-      padding: 18px 0;
-    }
-
-    .chevron {
-      width: 16px;
-      height: 16px;
-    }
-
-    .build-body {
-      padding: 0 0 20px;
-      font-size: 13px;
-    }
-
   }
 </style>
